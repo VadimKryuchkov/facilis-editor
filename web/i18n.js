@@ -137,9 +137,10 @@ const STR = {
   }
 };
 
-let lang = (localStorage.getItem("facilis.lang")
-  || document.documentElement.dataset.lang
-  || (navigator.language || "en").toLowerCase().slice(0, 2) === "ru" ? "ru" : "en");
+const envLang = (document.documentElement.dataset.lang || "").replace("__LANG__", "");
+let lang = localStorage.getItem("facilis.lang")
+  || (envLang === "ru" || envLang === "en" ? envLang : "")
+  || ((navigator.language || "en").toLowerCase().slice(0, 2) === "ru" ? "ru" : "en");
 if (!STR[lang]) lang = "en";
 
 function t(key, params) {

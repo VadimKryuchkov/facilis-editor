@@ -20,9 +20,12 @@ pub fn check_config(base_url: &str, token: &str) -> Result<CheckResult, ApiError
         .set("Content-Type", "application/json")
         .timeout(std::time::Duration::from_secs(30))
         .send_string("{}")
-        .map_err(|e| match e {
-            ureq::Error::Status(_, _) => ApiError::new("check_failed"),
-            _ => ApiError::new("check_unavailable"),
+        .map_err(|e| {
+            eprintln!("check_config: {e}");
+            match e {
+                ureq::Error::Status(_, _) => ApiError::new("check_failed"),
+                _ => ApiError::new("check_unavailable"),
+            }
         })?;
     let body: serde_json::Value = resp.into_json().map_err(|_| ApiError::new("check_failed"))?;
     let s = |k: &str| body.get(k).and_then(|v| v.as_str()).map(|v| v.to_string());

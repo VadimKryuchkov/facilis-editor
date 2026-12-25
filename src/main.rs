@@ -255,7 +255,14 @@ async fn static_asset(uri: axum::http::Uri) -> Response {
                 Some("svg") => "image/svg+xml",
                 _ => "application/octet-stream",
             };
-            ([("content-type", mime)], file.data.into_owned()).into_response()
+            let mut body = file.data.into_owned();
+            if path == "index.html" {
+                let lang = std::env::var("FACILIS_LANG").unwrap_or_default();
+                let lang = if lang == "ru" || lang == "en" { lang } else { String::new() };
+                let html = String::from_utf8_lossy(&body).replace("__LANG__", &lang);
+                body = html.into_bytes();
+            }
+            ([("content-type", mime)], body).into_response()
         }
         None => StatusCode::NOT_FOUND.into_response(),
     }
@@ -275,12 +282,23 @@ async fn main() {
         if std::path::Path::new("/homeassistant").is_dir() { PathBuf::from("/homeassistant") } else { PathBuf::from("/config") }
     });
     let git_dir = std::env::var("GIT_DIR_FACILIS").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/data/config.git"));
-    let ha_base = std::env::var("HA_API_BASE").unwrap_or_else(|_| "http://supervisor/core/api".to_string());
+    let ha_base = std::env::var("HA_API_BASE").unwrap_or_else(|_| "http://172.30.32.2/core/api".to_string());
     let ha_token = std::env::var("SUPERVISOR_TOKEN").unwrap_or_default();
     let state = build_state(root, git_dir, ha_base, ha_token);
     println!("[{}] Facilis starting: config={}, git={}, port={}", log_level(), state.root.display(), state.git.dir.display(), port);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.expect("bind");
-    axum::serve(listener, app(state).into_make_service_with_connect_info::<SocketAddr>()).await.expect("serve");
+    // Корректное завершение по SIGTERM/SIGINT — Supervisor не ругается на «default signal handler».
+    let shutdown = async {
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("signal");
+        tokio::select! {
+            _ = term.recv() => {}
+            _ = tokio::signal::ctrl_c() => {}
+        }
+    };
+    axum::serve(listener, app(state).into_make_service_with_connect_info::<SocketAddr>())
+        .with_graceful_shutdown(shutdown)
+        .await
+        .expect("serve");
 }
 
 #[cfg(test)]
@@ -366,6 +384,19 @@ mod tests {
         assert_eq!(v["text"], "a: 1\n");
         let (_, v) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
         assert_eq!(v.as_array().unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn restore_after_delete_works() {
+        let (_r, _d, st) = state();
+        let (_s, v) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
+        let base = v.as_array().unwrap()[0]["hash"].as_str().unwrap().to_string();
+        let (s, _) = call(&st, "POST", "/api/delete", Some(serde_json::json!({"path":"configuration.yaml"}))).await;
+        assert_eq!(s, 200);
+        let (s, v) = call(&st, "POST", "/api/restore", Some(serde_json::json!({"path":"configuration.yaml","hash":base}))).await;
+        assert_eq!(s, 200, "{v}");
+        let (_s, v) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
+        assert_eq!(v["text"], "a: 1\n");
     }
 
     #[tokio::test]

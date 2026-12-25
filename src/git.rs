@@ -92,12 +92,15 @@ impl Git {
         self.cmd(&["diff", hash, "--", rel])
     }
 
-    /// Содержимое файла на коммите hash.
+    /// Содержимое файла на коммите hash (корень репозитория — work-tree, поэтому путь
+    /// файла указывается как есть: `<hash>:packages/x.yaml`).
     pub fn show(&self, rel: &str, hash: &str) -> Result<String, ApiError> {
         if !hash.chars().all(|c| c.is_ascii_hexdigit()) || hash.len() < 7 {
             return Err(ApiError::new("bad_request"));
         }
-        self.cmd(&["show", &format!("{hash}:{rel}")])
+        // Путь в индексе git — относительно work-tree (корня /homeassistant).
+        let out = self.cmd(&["show", &format!("{hash}:{rel}")])?;
+        Ok(out)
     }
 
     /// Байты файла в последнем коммите (для проверки restore).
@@ -164,6 +167,18 @@ mod tests {
         assert!(g.commit_all("restore configuration.yaml").unwrap());
         assert_eq!(std::fs::read_to_string(root.path().join("configuration.yaml")).unwrap(), orig);
         assert_eq!(g.head_blob("configuration.yaml").unwrap(), orig);
+    }
+
+    #[test]
+    fn show_nested_path_at_commit() {
+        let (root, _d, g) = setup();
+        std::fs::create_dir_all(root.path().join("packages")).unwrap();
+        std::fs::write(root.path().join("packages/p.yaml"), "p: 1\n").unwrap();
+        assert!(g.commit_all("add p").unwrap());
+        let h = g.history("packages/p.yaml", 5).unwrap();
+        assert!(!h.is_empty());
+        let blob = g.show("packages/p.yaml", &h[0].hash).unwrap();
+        assert_eq!(blob, "p: 1\n");
     }
 
     #[test]
