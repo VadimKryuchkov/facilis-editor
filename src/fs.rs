@@ -1,0 +1,325 @@
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use serde::Serialize;
+
+pub const TEXT_EXT: &[&str] = &[
+    "yaml", "yml", "json", "txt", "md", "py", "sh", "conf", "cfg", "ini", "env", "toml", "csv",
+    "html", "css", "js", "xml",
+];
+
+#[derive(Debug, Serialize)]
+pub struct ApiError {
+    pub code: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+impl ApiError {
+    pub fn new(code: &'static str) -> Self {
+        Self { code, message: None }
+    }
+    pub fn with(code: &'static str, m: impl Into<String>) -> Self {
+        Self { code, message: Some(m.into()) }
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let status = match self.code {
+            "denied" => StatusCode::FORBIDDEN,
+            "not_found" => StatusCode::NOT_FOUND,
+            "not_text" => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "exists" => StatusCode::CONFLICT,
+            "io" | "git_unavailable" | "git_failed" => StatusCode::INTERNAL_SERVER_ERROR,
+            "check_unavailable" | "check_failed" => StatusCode::BAD_GATEWAY,
+            _ => StatusCode::BAD_REQUEST,
+        };
+        (status, Json(self)).into_response()
+    }
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Entry {
+    pub name: String,
+    pub is_dir: bool,
+}
+
+pub fn has_text_ext(name: &str) -> bool {
+    match name.rsplit_once('.') {
+        Some((_, ext)) => TEXT_EXT.contains(&ext.to_ascii_lowercase().as_str()),
+        None => false,
+    }
+}
+
+/// Скрытые имена (с точки) и служебные каталоги/файлы не видны и не доступны.
+pub fn is_excluded_rel(rel: &str) -> bool {
+    if rel.is_empty() {
+        return false;
+    }
+    let parts: Vec<&str> = rel.split('/').collect();
+    if parts.iter().any(|p| p.starts_with('.')) {
+        return true;
+    }
+    for p in &parts {
+        if matches!(*p, "__pycache__" | "deps" | "tts" | "image") {
+            return true;
+        }
+    }
+    if rel == "www/community" || rel.starts_with("www/community/") {
+        return true;
+    }
+    let name = *parts.last().unwrap();
+    name.contains(".db") || name.contains(".log") || name.ends_with(".tar")
+}
+
+/// Нормализует относительный путь: без ведущего '/', без '..' и '\\'.
+pub fn rel_norm(rel: &str) -> Result<String, ApiError> {
+    let rel = rel.trim();
+    if rel.contains('\\') || rel.contains('\0') {
+        return Err(ApiError::new("denied"));
+    }
+    let rel = rel.trim_start_matches('/');
+    if rel.is_empty() {
+        return Ok(String::new());
+    }
+    let mut out: Vec<String> = Vec::new();
+    for c in Path::new(rel).components() {
+        match c {
+            Component::Normal(s) => out.push(s.to_str().ok_or_else(|| ApiError::new("denied"))?.to_string()),
+            Component::CurDir => {}
+            _ => return Err(ApiError::new("denied")),
+        }
+    }
+    Ok(out.join("/"))
+}
+
+/// Возвращает (нормализованный rel, абсолютный путь). Для несуществующего файла
+/// канонизируется родитель; всё обязано остаться внутри root.
+pub fn resolve(root: &Path, rel: &str) -> Result<(String, PathBuf), ApiError> {
+    let rel = rel_norm(rel)?;
+    if is_excluded_rel(&rel) {
+        return Err(ApiError::new("denied"));
+    }
+    let canon_root = root.canonicalize().map_err(|_| ApiError::new("io"))?;
+    let full = canon_root.join(&rel);
+    if full.exists() {
+        let c = full.canonicalize().map_err(|_| ApiError::new("denied"))?;
+        if !c.starts_with(&canon_root) {
+            return Err(ApiError::new("denied"));
+        }
+        return Ok((rel, c));
+    }
+    let name = full.file_name().ok_or_else(|| ApiError::new("bad_request"))?;
+    let parent = full.parent().unwrap_or(&canon_root);
+    let pc = parent.canonicalize().map_err(|_| ApiError::new("denied"))?;
+    if !pc.starts_with(&canon_root) {
+        return Err(ApiError::new("denied"));
+    }
+    Ok((rel, pc.join(name)))
+}
+
+pub fn list(root: &Path, rel: &str) -> Result<Vec<Entry>, ApiError> {
+    let (rel, dir) = resolve(root, rel)?;
+    if !dir.is_dir() {
+        return Err(ApiError::new("bad_request"));
+    }
+    let mut out = Vec::new();
+    for e in fs::read_dir(&dir).map_err(|_| ApiError::new("io"))? {
+        let e = e.map_err(|_| ApiError::new("io"))?;
+        let name = e.file_name().to_string_lossy().to_string();
+        let child_rel = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
+        if is_excluded_rel(&child_rel) {
+            continue;
+        }
+        let ft = e.file_type().map_err(|_| ApiError::new("io"))?;
+        if ft.is_symlink() {
+            continue;
+        }
+        if ft.is_dir() {
+            out.push(Entry { name, is_dir: true });
+        } else if has_text_ext(&name) {
+            out.push(Entry { name, is_dir: false });
+        }
+    }
+    out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then(a.name.cmp(&b.name)));
+    Ok(out)
+}
+
+pub fn read(root: &Path, rel: &str) -> Result<String, ApiError> {
+    let (_, p) = resolve(root, rel)?;
+    if p.is_dir() {
+        return Err(ApiError::new("bad_request"));
+    }
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    if !has_text_ext(&name) {
+        return Err(ApiError::new("not_text"));
+    }
+    let bytes = fs::read(&p).map_err(|_| ApiError::new("not_found"))?;
+    String::from_utf8(bytes).map_err(|_| ApiError::new("not_text"))
+}
+
+/// Атомарная запись: временный файл рядом + rename.
+pub fn write(root: &Path, rel: &str, text: &str) -> Result<(), ApiError> {
+    let (rel, p) = resolve(root, rel)?;
+    if rel.is_empty() || p.is_dir() {
+        return Err(ApiError::new("bad_request"));
+    }
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    if !has_text_ext(&name) {
+        return Err(ApiError::new("not_text"));
+    }
+    let dir = p.parent().ok_or_else(|| ApiError::new("bad_request"))?;
+    let tmp = dir.join(format!(".facilis-tmp-{}", std::process::id()));
+    fs::write(&tmp, text).map_err(|_| ApiError::new("io"))?;
+    fs::rename(&tmp, &p).map_err(|_| ApiError::new("io"))?;
+    Ok(())
+}
+
+pub fn mkdir(root: &Path, rel: &str) -> Result<(), ApiError> {
+    let (rel, p) = resolve(root, rel)?;
+    if rel.is_empty() {
+        return Err(ApiError::new("bad_request"));
+    }
+    if p.exists() {
+        return Err(ApiError::new("exists"));
+    }
+    fs::create_dir(&p).map_err(|_| ApiError::new("io"))
+}
+
+pub fn rename(root: &Path, from: &str, to: &str) -> Result<(), ApiError> {
+    let (_, src) = resolve(root, from)?;
+    let (to_rel, dst) = resolve(root, to)?;
+    if to_rel.is_empty() || !src.exists() {
+        return Err(ApiError::new("not_found"));
+    }
+    if dst.exists() {
+        return Err(ApiError::new("exists"));
+    }
+    if !src.is_dir() {
+        let name = dst.file_name().unwrap_or_default().to_string_lossy();
+        if !has_text_ext(&name) {
+            return Err(ApiError::new("not_text"));
+        }
+    }
+    fs::rename(&src, &dst).map_err(|_| ApiError::new("io"))
+}
+
+pub fn delete(root: &Path, rel: &str) -> Result<(), ApiError> {
+    let (rel, p) = resolve(root, rel)?;
+    if rel.is_empty() {
+        return Err(ApiError::new("denied"));
+    }
+    if !p.exists() {
+        return Err(ApiError::new("not_found"));
+    }
+    if p.is_dir() {
+        fs::remove_dir(&p).map_err(|_| ApiError::new("not_empty"))
+    } else {
+        fs::remove_file(&p).map_err(|_| ApiError::new("io"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        fs::create_dir_all(d.path().join("packages")).unwrap();
+        fs::write(d.path().join("configuration.yaml"), "homeassistant:\n").unwrap();
+        fs::write(d.path().join("packages/a.yaml"), "x: 1\n").unwrap();
+        fs::write(d.path().join("image.png"), [0u8, 1, 2]).unwrap();
+        fs::create_dir_all(d.path().join(".storage")).unwrap();
+        fs::write(d.path().join(".storage/core"), "{}").unwrap();
+        fs::write(d.path().join("home-assistant_v2.db"), "x").unwrap();
+        fs::write(d.path().join("secrets.yaml"), "k: v\n").unwrap();
+        d
+    }
+
+    #[test]
+    fn rejects_traversal_and_absolute() {
+        let d = setup();
+        assert_eq!(resolve(d.path(), "../etc/passwd").unwrap_err().code, "denied");
+        assert_eq!(resolve(d.path(), "/etc/passwd").unwrap_err().code, "denied");
+        assert_eq!(resolve(d.path(), "packages/../../x").unwrap_err().code, "denied");
+        assert_eq!(resolve(d.path(), "a\\b").unwrap_err().code, "denied");
+    }
+
+    #[test]
+    fn rejects_hidden_and_excluded() {
+        let d = setup();
+        assert_eq!(resolve(d.path(), ".storage/core").unwrap_err().code, "denied");
+        assert_eq!(resolve(d.path(), "home-assistant_v2.db").unwrap_err().code, "denied");
+    }
+
+    #[test]
+    fn symlink_outside_is_denied() {
+        let d = setup();
+        let out = tempfile::tempdir().unwrap();
+        fs::write(out.path().join("x.yaml"), "a: 1\n").unwrap();
+        std::os::unix::fs::symlink(out.path().join("x.yaml"), d.path().join("link.yaml")).unwrap();
+        assert_eq!(read(d.path(), "link.yaml").unwrap_err().code, "denied");
+    }
+
+    #[test]
+    fn tree_hides_service_and_binaries() {
+        let d = setup();
+        let names: Vec<String> = list(d.path(), "").unwrap().into_iter().map(|e| e.name).collect();
+        assert!(names.contains(&"packages".to_string()));
+        assert!(names.contains(&"configuration.yaml".to_string()));
+        assert!(!names.contains(&"image.png".to_string()));
+        assert!(!names.contains(&".storage".to_string()));
+        assert!(!names.contains(&"home-assistant_v2.db".to_string()));
+    }
+
+    #[test]
+    fn tree_lists_nested() {
+        let d = setup();
+        let l = list(d.path(), "packages").unwrap();
+        assert_eq!(l, vec![Entry { name: "a.yaml".into(), is_dir: false }]);
+    }
+
+    #[test]
+    fn read_write_roundtrip() {
+        let d = setup();
+        assert_eq!(read(d.path(), "secrets.yaml").unwrap(), "k: v\n");
+        write(d.path(), "secrets.yaml", "k: v2\n").unwrap();
+        assert_eq!(read(d.path(), "secrets.yaml").unwrap(), "k: v2\n");
+        write(d.path(), "packages/new.yaml", "n: 1\n").unwrap();
+        assert_eq!(read(d.path(), "packages/new.yaml").unwrap(), "n: 1\n");
+    }
+
+    #[test]
+    fn non_text_and_bad_utf8_rejected() {
+        let d = setup();
+        assert_eq!(read(d.path(), "image.png").unwrap_err().code, "not_text");
+        fs::write(d.path().join("bad.txt"), [0xff, 0xfe, 0x00]).unwrap();
+        assert_eq!(read(d.path(), "bad.txt").unwrap_err().code, "not_text");
+        assert_eq!(write(d.path(), "image.png", "x").unwrap_err().code, "not_text");
+    }
+
+    #[test]
+    fn mkdir_rename_delete() {
+        let d = setup();
+        mkdir(d.path(), "packages/sub").unwrap();
+        assert!(d.path().join("packages/sub").is_dir());
+        assert_eq!(mkdir(d.path(), "packages/sub").unwrap_err().code, "exists");
+        rename(d.path(), "packages/a.yaml", "packages/sub/b.yaml").unwrap();
+        assert!(d.path().join("packages/sub/b.yaml").exists());
+        assert_eq!(rename(d.path(), "packages/sub/b.yaml", "packages/sub/b.png").unwrap_err().code, "not_text");
+        delete(d.path(), "packages/sub/b.yaml").unwrap();
+        assert!(!d.path().join("packages/sub/b.yaml").exists());
+        assert_eq!(delete(d.path(), "packages/sub/../../x.yaml").unwrap_err().code, "denied");
+        assert_eq!(delete(d.path(), "").unwrap_err().code, "denied");
+    }
+
+    #[test]
+    fn delete_non_empty_dir_fails() {
+        let d = setup();
+        assert_eq!(delete(d.path(), "packages").unwrap_err().code, "not_empty");
+    }
+}

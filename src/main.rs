@@ -1,24 +1,399 @@
-use axum::{routing::get, Router};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
 
-fn app() -> Router {
-    Router::new().route("/health", get(|| async { "ok" }))
+use axum::extract::{ConnectInfo, FromRequestParts, Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use rust_embed::RustEmbed;
+use serde::Deserialize;
+use tokio::sync::Mutex;
+
+mod fs;
+mod git;
+mod ha;
+mod syntax;
+
+use crate::fs::ApiError;
+use crate::git::Git;
+
+#[derive(RustEmbed)]
+#[folder = "web/"]
+struct Assets;
+
+pub struct AppState {
+    pub root: PathBuf,
+    pub git: Git,
+    pub lock: Mutex<()>,
+    pub ha_base: String,
+    pub ha_token: String,
+}
+
+pub fn build_state(root: PathBuf, git_dir: PathBuf, ha_base: String, ha_token: String) -> Arc<AppState> {
+    let git = Git::new(git_dir, root.clone());
+    let _ = git.ensure_repo();
+    Arc::new(AppState { root, git, lock: Mutex::new(()), ha_base, ha_token })
+}
+
+pub fn app(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/health", get(|| async { "ok" }))
+        .route("/api/tree", get(tree))
+        .route("/api/file", get(read_file).post(save_file))
+        .route("/api/syntax", post(check_syntax))
+        .route("/api/mkdir", post(mkdir))
+        .route("/api/rename", post(rename))
+        .route("/api/delete", post(delete))
+        .route("/api/history", get(history))
+        .route("/api/diff", get(diff))
+        .route("/api/restore", post(restore))
+        .route("/api/check", post(check_ha))
+        .fallback(static_asset)
+        .with_state(state)
+}
+
+/// Ingress: пускаем только прокси Supervisor (172.30.32.2) и локальные проверки (health,
+/// тестовый вызов через oneshot без адреса). Остальным — 403.
+fn allowed(addr: Option<SocketAddr>) -> bool {
+    match addr {
+        None => true, // oneshot в тестах / адрес не пришёл
+        Some(a) => a.ip().to_string() == "172.30.32.2" || a.ip().is_loopback(),
+    }
+}
+
+/// Адрес клиента, если он есть (в oneshot-тестах его нет — это не отказ).
+pub struct Peer(pub Option<SocketAddr>);
+
+impl<S: Send + Sync> FromRequestParts<S> for Peer {
+    type Rejection = std::convert::Infallible;
+    async fn from_request_parts(parts: &mut axum::http::request::Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        Ok(Peer(parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0)))
+    }
+}
+
+macro_rules! guard {
+    ($info:expr) => {
+        if !allowed($info.0) {
+            return ApiError::new("forbidden").into_response();
+        }
+    };
+}
+
+#[derive(Deserialize)]
+struct PathQ {
+    #[serde(default)]
+    path: String,
+}
+
+async fn tree(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<PathQ>) -> Response {
+    guard!(info);
+    match fs::list(&st.root, &q.path) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+async fn read_file(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<PathQ>) -> Response {
+    guard!(info);
+    match fs::read(&st.root, &q.path) {
+        Ok(text) => Json(serde_json::json!({ "path": q.path, "text": text })).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct SaveBody {
+    path: String,
+    text: String,
+}
+
+async fn save_file(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<SaveBody>) -> Response {
+    guard!(info);
+    let _g = st.lock.lock().await;
+    if let Err(e) = fs::write(&st.root, &b.path, &b.text) {
+        return e.into_response();
+    }
+    let rel = fs::rel_norm(&b.path).unwrap_or_default();
+    let committed = st.git.commit_all(&format!("edit {rel}")).unwrap_or(false);
+    Json(serde_json::json!({ "ok": true, "committed": committed })).into_response()
+}
+
+async fn check_syntax(State(_st): State<Arc<AppState>>, info: Peer, Json(b): Json<SaveBody>) -> Response {
+    guard!(info);
+    match syntax::check(&b.path, &b.text) {
+        Ok(errors) => Json(serde_json::json!({ "errors": errors })).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct DirBody {
+    path: String,
+}
+
+async fn mkdir(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<DirBody>) -> Response {
+    guard!(info);
+    let _g = st.lock.lock().await;
+    if let Err(e) = fs::mkdir(&st.root, &b.path) {
+        return e.into_response();
+    }
+    let rel = fs::rel_norm(&b.path).unwrap_or_default();
+    let _ = st.git.commit_all(&format!("mkdir {rel}")).ok();
+    Json(serde_json::json!({ "ok": true })).into_response()
+}
+
+#[derive(Deserialize)]
+struct RenameBody {
+    from: String,
+    to: String,
+}
+
+async fn rename(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<RenameBody>) -> Response {
+    guard!(info);
+    let _g = st.lock.lock().await;
+    if let Err(e) = fs::rename(&st.root, &b.from, &b.to) {
+        return e.into_response();
+    }
+    let from = fs::rel_norm(&b.from).unwrap_or_default();
+    let to = fs::rel_norm(&b.to).unwrap_or_default();
+    let _ = st.git.commit_all(&format!("rename {from} -> {to}")).ok();
+    Json(serde_json::json!({ "ok": true })).into_response()
+}
+
+async fn delete(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<DirBody>) -> Response {
+    guard!(info);
+    let _g = st.lock.lock().await;
+    if let Err(e) = fs::delete(&st.root, &b.path) {
+        return e.into_response();
+    }
+    let rel = fs::rel_norm(&b.path).unwrap_or_default();
+    let _ = st.git.commit_all(&format!("delete {rel}")).ok();
+    Json(serde_json::json!({ "ok": true })).into_response()
+}
+
+#[derive(Deserialize)]
+struct HistoryQ {
+    path: String,
+    #[serde(default)]
+    hash: String,
+}
+
+async fn history(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<HistoryQ>) -> Response {
+    guard!(info);
+    let rel = match fs::resolve(&st.root, &q.path) {
+        Ok((rel, _)) => rel,
+        Err(e) => return e.into_response(),
+    };
+    match st.git.history(&rel, 20) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct DiffQ {
+    path: String,
+    hash: String,
+}
+
+async fn diff(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<DiffQ>) -> Response {
+    guard!(info);
+    let rel = match fs::resolve(&st.root, &q.path) {
+        Ok((rel, _)) => rel,
+        Err(e) => return e.into_response(),
+    };
+    match st.git.diff(&rel, &q.hash) {
+        Ok(d) => Json(serde_json::json!({ "diff": d })).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct RestoreBody {
+    path: String,
+    hash: String,
+}
+
+async fn restore(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<RestoreBody>) -> Response {
+    guard!(info);
+    let _g = st.lock.lock().await;
+    let rel = match fs::resolve(&st.root, &b.path) {
+        Ok((rel, _)) => rel,
+        Err(e) => return e.into_response(),
+    };
+    let text = match st.git.show(&rel, &b.hash) {
+        Ok(t) => t,
+        Err(e) => return e.into_response(),
+    };
+    if let Err(e) = fs::write(&st.root, &rel, &text) {
+        return e.into_response();
+    }
+    let _ = st.git.commit_all(&format!("restore {rel} to {}", &b.hash[..b.hash.len().min(7)])).ok();
+    Json(serde_json::json!({ "ok": true, "text": text })).into_response()
+}
+
+async fn check_ha(State(st): State<Arc<AppState>>, info: Peer) -> Response {
+    guard!(info);
+    match ha::check_config(&st.ha_base, &st.ha_token) {
+        Ok(r) => Json(r).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+async fn static_asset(uri: axum::http::Uri) -> Response {
+    let path = uri.path().trim_start_matches('/');
+    let path = if path.is_empty() { "index.html" } else { path };
+    match Assets::get(path) {
+        Some(file) => {
+            let mime = match path.rsplit_once('.').map(|(_, e)| e) {
+                Some("html") => "text/html; charset=utf-8",
+                Some("js") => "text/javascript; charset=utf-8",
+                Some("css") => "text/css; charset=utf-8",
+                Some("png") => "image/png",
+                Some("svg") => "image/svg+xml",
+                _ => "application/octet-stream",
+            };
+            ([("content-type", mime)], file.data.into_owned()).into_response()
+        }
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+fn log_level() -> String {
+    std::fs::read_to_string("/data/options.json").ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .and_then(|v| v.get("log_level").and_then(|x| x.as_str()).map(|x| x.to_string()))
+        .unwrap_or_else(|| "info".to_string())
 }
 
 #[tokio::main]
 async fn main() {
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8099);
+    let root = std::env::var("CONFIG_DIR").ok().map(PathBuf::from).unwrap_or_else(|| {
+        if std::path::Path::new("/homeassistant").is_dir() { PathBuf::from("/homeassistant") } else { PathBuf::from("/config") }
+    });
+    let git_dir = std::env::var("GIT_DIR_FACILIS").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/data/config.git"));
+    let ha_base = std::env::var("HA_API_BASE").unwrap_or_else(|_| "http://supervisor/core/api".to_string());
+    let ha_token = std::env::var("SUPERVISOR_TOKEN").unwrap_or_default();
+    let state = build_state(root, git_dir, ha_base, ha_token);
+    println!("[{}] Facilis starting: config={}, git={}, port={}", log_level(), state.root.display(), state.git.dir.display(), port);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.expect("bind");
-    axum::serve(listener, app()).await.expect("serve");
+    axum::serve(listener, app(state).into_make_service_with_connect_info::<SocketAddr>()).await.expect("serve");
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::body::Body;
+    use axum::http::Request;
+    use http_body_util::BodyExt;
     use tower::ServiceExt;
+
+    fn state() -> (tempfile::TempDir, tempfile::TempDir, Arc<AppState>) {
+        let root = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join("packages")).unwrap();
+        std::fs::write(root.path().join("configuration.yaml"), "a: 1\n").unwrap();
+        std::fs::write(root.path().join("packages/x.yaml"), "b: 2\n").unwrap();
+        let st = build_state(root.path().to_path_buf(), data.path().join("config.git"), "http://127.0.0.1:1/api".into(), String::new());
+        (root, data, st)
+    }
+
+    async fn call(st: &Arc<AppState>, method: &str, uri: &str, body: Option<serde_json::Value>) -> (StatusCode, serde_json::Value) {
+        let req = Request::builder().method(method).uri(uri).header("content-type", "application/json").body(match body {
+            Some(b) => Body::from(b.to_string()),
+            None => Body::empty(),
+        }).unwrap();
+        let resp = app(st.clone()).oneshot(req).await.unwrap();
+        let status = resp.status();
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        let v = serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null);
+        (status, v)
+    }
+
+    #[tokio::test]
+    async fn tree_and_file_roundtrip() {
+        let (_r, _d, st) = state();
+        let (s, v) = call(&st, "GET", "/api/tree?path=", None).await;
+        assert_eq!(s, 200);
+        assert!(v.to_string().contains("configuration.yaml"));
+        let (s, v) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
+        assert_eq!(s, 200);
+        assert_eq!(v["text"], "a: 1\n");
+        let (s, v) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a: 9\n"}))).await;
+        assert_eq!(s, 200);
+        assert_eq!(v["committed"], true);
+        let (_s, v) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
+        assert_eq!(v["text"], "a: 9\n");
+    }
+
+    #[tokio::test]
+    async fn traversal_denied_with_code() {
+        let (_r, _d, st) = state();
+        let (s, v) = call(&st, "GET", "/api/file?path=../x", None).await;
+        assert_eq!(s, 403);
+        assert_eq!(v["code"], "denied");
+    }
+
+    #[tokio::test]
+    async fn syntax_endpoint() {
+        let (_r, _d, st) = state();
+        let (s, v) = call(&st, "POST", "/api/syntax", Some(serde_json::json!({"path":"a.yaml","text":"a:\n\tb: 1"}))).await;
+        assert_eq!(s, 200);
+        assert_eq!(v["errors"][0]["code"], "tab_indent");
+        let (_, v) = call(&st, "POST", "/api/syntax", Some(serde_json::json!({"path":"a.md","text":"a:\n\tb: 1"}))).await;
+        assert_eq!(v["errors"].as_array().unwrap().len(), 0);
+    }
+
+    #[tokio::test]
+    async fn history_diff_restore_flow() {
+        let (_r, _d, st) = state();
+        call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a: 7\n"}))).await;
+        let (s, v) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
+        assert_eq!(s, 200);
+        let h = v.as_array().unwrap();
+        assert_eq!(h.len(), 2);
+        let base_hash = h[1]["hash"].as_str().unwrap().to_string();
+        let (s, v) = call(&st, "GET", &format!("/api/diff?path=configuration.yaml&hash={base_hash}"), None).await;
+        assert_eq!(s, 200);
+        assert!(v["diff"].as_str().unwrap().contains("+a: 7"));
+        let (s, v) = call(&st, "POST", "/api/restore", Some(serde_json::json!({"path":"configuration.yaml","hash":base_hash}))).await;
+        assert_eq!(s, 200);
+        assert_eq!(v["text"], "a: 1\n");
+        let (_, v) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
+        assert_eq!(v["text"], "a: 1\n");
+        let (_, v) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
+        assert_eq!(v.as_array().unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn mkdir_rename_delete() {
+        let (_r, _d, st) = state();
+        let (s, _) = call(&st, "POST", "/api/mkdir", Some(serde_json::json!({"path":"packages/sub"}))).await;
+        assert_eq!(s, 200);
+        let (s, _) = call(&st, "POST", "/api/rename", Some(serde_json::json!({"from":"packages/x.yaml","to":"packages/sub/y.yaml"}))).await;
+        assert_eq!(s, 200);
+        let (s, _) = call(&st, "POST", "/api/delete", Some(serde_json::json!({"path":"packages/sub/y.yaml"}))).await;
+        assert_eq!(s, 200);
+        let (s, v) = call(&st, "GET", "/api/file?path=packages/sub/y.yaml", None).await;
+        assert_eq!(s, 404);
+        assert_eq!(v["code"], "not_found");
+    }
+
+    #[tokio::test]
+    async fn check_without_token_reports_unavailable() {
+        let (_r, _d, st) = state();
+        let (s, v) = call(&st, "POST", "/api/check", None).await;
+        assert_eq!(s, 502);
+        assert_eq!(v["code"], "check_unavailable");
+    }
 
     #[tokio::test]
     async fn health_ok() {
-        let resp = app().oneshot(axum::http::Request::builder().uri("/health").body(axum::body::Body::empty()).unwrap()).await.unwrap();
+        let (_r, _d, st) = state();
+        let resp = app(st).oneshot(Request::builder().uri("/health").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(resp.status(), 200);
     }
 }

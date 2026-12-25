@@ -1,0 +1,55 @@
+#include <tunables/global>
+
+profile facilis flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+
+  # Capabilities
+  file,
+  signal (send) set=(kill,term,int,hup,cont),
+
+  # S6 overlay
+  /init ix,
+  /bin/** ix,
+  /usr/bin/** ix,
+  /run/{s6,s6-rc*,service}/** ix,
+  /package/** ix,
+  /command/** ix,
+  /etc/services.d/** rwix,
+  /etc/cont-init.d/** rwix,
+  /etc/cont-finish.d/** rwix,
+  /etc/s6-overlay/** rwix,
+  /run/{,**} rwk,
+  /dev/tty rw,
+
+  # Bashio
+  /usr/lib/bashio/** ix,
+  /tmp/** rwk,
+
+  # Данные аддона (git-репозиторий истории)
+  /data/** rw,
+
+  # /usr/bin/facilis — в своём, более строгом профиле
+  /usr/bin/facilis cx -> facilis_bin,
+
+  profile facilis_bin flags=(attach_disconnected,mediate_deleted) {
+    #include <abstractions/base>
+
+    signal (receive) peer=*_facilis,
+
+    # Конфиг HA и история
+    /homeassistant/** rw,
+    /config/** rw,
+    /data/** rw,
+
+    /usr/bin/facilis r,
+    /bin/bash rix,
+    /bin/sh rix,
+    /usr/bin/git rix,
+    /usr/lib/git-core/** rix,
+    /tmp/** rwk,
+    /etc/passwd r,
+    /etc/group r,
+    /dev/tty rw,
+    /dev/urandom r,
+  }
+}

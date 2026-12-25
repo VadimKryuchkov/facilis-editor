@@ -1,0 +1,8 @@
+#!/command/with-contenv bashio
+# Подготовка: /data для git-репозитория и выбранный язык интерфейса.
+bashio::log.info "Preparing Facilis data directory"
+mkdir -p /data
+LANG_OPT=$(bashio::config 'language' 'auto')
+if bashio::var.has_value "${LANG_OPT}" && [ "${LANG_OPT}" != "auto" ]; then
+    echo -n "${LANG_OPT}" > /var/run/s6/container_environment/FACILIS_LANG
+fi

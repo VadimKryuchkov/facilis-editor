@@ -1,0 +1,2 @@
+# .gitignore аддона: бинарник кладётся сборкой, в git не хранится.
+rootfs/usr/bin/facilis
