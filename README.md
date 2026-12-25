@@ -2,7 +2,25 @@
 
 Аддон Home Assistant с панелью в сайдбаре: дерево `/config`, вкладки, подсветка YAML/JSON с ошибками синтаксиса на лету, проверка конфига HA, история версий через git.
 
-**Статус:** черновик — спека и дизайн ждут утверждения Вадимом, код не начат.
+**Статус:** v0.1.0 работает — аддон установлен в HA (`local_facilis`, VM 100), панель «Facilis» в сайдбаре, рейтинг безопасности 8/8. Спека утверждена 26.12.2026.
+
+## Что уже есть (v0.1.0)
+
+- Rust-бэкенд (axum + tokio) и фронт на HTML/CSS/JS вшиты в один статический бинарник (musl, 3.3 МБ).
+- Дерево `/config` (`/homeassistant`), вкладки, подсветка YAML/JSON, ошибки синтаксиса на лету (`{line, column, code, message}`), Ctrl+S/Ctrl+F/Ctrl+W.
+- Кнопка «Проверить конфиг HA», история версий в git (`/data/config.git`), diff, восстановление, настройки (тема, размер шрифта, язык ru/en).
+- Аддон: `ghcr.io/home-assistant/base:3.24` + git, S6-сервис, `apparmor.txt` (8/8), `translations/` ru/en.
+
+## Сборка и установка
+
+```bash
+# в CT 116 (rustup + cc + git) или где есть cargo:
+cd /opt/facilis && /path/to/repo/tools/build.sh     # → facilis/rootfs/usr/bin/facilis
+# папка facilis/ копируется в /mnt/data/supervisor/apps/local/facilis внутри HAOS
+ha apps install local_facilis && ha apps start local_facilis
+# панель в сайдбаре: ingress_panel=true через supervisor/api /addons/local_facilis/options
+```
+
 
 ## Карта проекта
 
@@ -13,10 +31,10 @@
 | `.specify/specs/001-facilis-editor/design.md` | Дизайн: подходы, API, структура, риски |
 | `.specify/specs/001-facilis-editor/research.md` | Живые проверки HA/sandbox (пути, порты, объёмы) |
 | `.specify/specs/001-facilis-editor/plan.md` | План реализации по фазам Ф0–Ф7 |
-| `facilis/` | (будет) папка аддона: config.yaml, Dockerfile, run.sh, бинарник |
-| `src/` | (будет) Rust-крейт: main, fs, syntax, git, ha |
-| `web/` | (будет) фронт: index.html, app.js, style.css — вшиваются в бинарник |
-| `tests/` | (будет) тесты на tempdir |
+| `facilis/` | папка аддона: config.yaml, Dockerfile, rootfs/ (s6, бинарник), apparmor.txt, переводы, DOCS/CHANGELOG/LICENSE, иконки |
+| `src/` | Rust-крейт: main (axum, API, статика), fs, syntax, git, ha |
+| `web/` | фронт: index.html, app.js, i18n.js, style.css — вшиваются в бинарник |
+| `tools/build.sh` | сборка бинарника и укладка в `facilis/rootfs/usr/bin/facilis` |
 
 ## Ключевые факты (проверено 26.12.2026)
 
