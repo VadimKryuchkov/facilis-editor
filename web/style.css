@@ -58,7 +58,10 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .statusbar .ok { color: var(--ok); }
 .node { display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 4px; cursor: pointer; font-size: 12px; }
 .node:hover { background: var(--panel-2); }
-.node.dir::before { content: "▸"; color: var(--muted); display: inline-block; width: 10px; }
+/* стрелка раскрытия — только у папок, перед иконкой; иконки папок и файлов одного
+   уровня выровнены (у файлов тот же пустой слот ::before) */
+.node::before { content: ""; display: inline-block; width: 10px; flex: none; text-align: center; color: var(--muted); font-size: 10px; }
+.node.dir::before { content: "▸"; }
 .node.dir.open::before { content: "▾"; }
 .node .acts { margin-left: auto; display: none; gap: 2px; }
 .node:hover .acts { display: flex; }
@@ -81,7 +84,6 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .errbox small { color: var(--muted); display: block; }
 
 /* --- Дерево: иконки и шеврон --- */
-.node .chev { width: 10px; color: var(--muted); flex: none; font-size: 10px; }
 .node .ico { width: 15px; height: 15px; flex: none; display: inline-flex; align-items: center; }
 .node .ico svg { width: 15px; height: 15px; }
 .node .ico-dir { color: var(--accent); }
@@ -89,7 +91,6 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .node .ico-json { color: #6fc3a0; }
 .node .ico-file { color: var(--muted); }
 .node .ico-py { color: #4b8bbe; }
-.node.dir::before { content: none; }
 
 /* --- Направляющие отступов --- */
 .igl { background: linear-gradient(to right, transparent calc(50% - 0.5px), var(--border) calc(50% - 0.5px), var(--border) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
