@@ -57,11 +57,16 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq musl-tools
-          rustup target add "${ARCH}-unknown-linux-musl"
-          LINKER_VAR="CARGO_TARGET_$(echo "${ARCH}" | tr a-z A-Z)_UNKNOWN_LINUX_MUSL_LINKER"
+          # rust target names use the kernel arch name (amd64 -> x86_64)
+          case "${ARCH}" in
+            amd64) RUST_TARGET=x86_64-unknown-linux-musl ;;
+            aarch64) RUST_TARGET=aarch64-unknown-linux-musl ;;
+          esac
+          rustup target add "${RUST_TARGET}"
+          LINKER_VAR="CARGO_TARGET_$(echo "${RUST_TARGET}" | tr a-z- A-Z_)_LINKER"
           export "${LINKER_VAR}=musl-gcc"
-          cargo build --release --locked --target "${ARCH}-unknown-linux-musl"
-          install -D -m 0755 "target/${ARCH}-unknown-linux-musl/release/facilis" "facilis/rootfs/usr/bin/facilis-${ARCH}"
+          cargo build --release --locked --target "${RUST_TARGET}"
+          install -D -m 0755 "target/${RUST_TARGET}/release/facilis" "facilis/rootfs/usr/bin/facilis-${ARCH}"
 
       - name: Build image
         uses: home-assistant/builder/actions/build-image@2026.09.0
