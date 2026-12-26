@@ -295,6 +295,16 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(/#docVThumb \{/.test(css) && /#docHThumb \{/.test(css), "doc thumbs css");
 }
 
+
+// --- 19. Кнопки Check HA config в тулбаре нет; проверка — кликом по бейджу в статусе ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(!/id: "toolbar"[\s\S]{0,600}check_config/.test(appSrc), "no check button in toolbar");
+  assert(appSrc.includes("function renderHaBadge"), "ha badge function");
+  assert(/function renderHaBadge[\s\S]{0,900}checkHA\(\{ force: true \}\)/.test(appSrc), "badge click forces recheck");
+  assert(appSrc.includes("renderHaBadge(status);"), "badge rendered with and without tab");
+}
+
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });

@@ -567,9 +567,12 @@ function showEditor() {
   acClose();
   if (!tab) {
     ta.value = ""; ta.disabled = true;
-    status.innerHTML = "<span>" + esc(t("no_open_files")) + "</span>";
+    status.innerHTML = "";
+    status.append(el("span", {}, t("no_open_files")));
+    renderHaBadge(status);
     pre.innerHTML = ""; $("#gutter").innerHTML = "";
     $("#findBar").classList.remove("on");
+    drawDocScroll();
     return;
   }
   ta.disabled = false;
@@ -581,11 +584,36 @@ function showEditor() {
   renderStatus();
 }
 
+// Бейдж проверки конфига HA в статус-строке: клик по нему — принудительная перепроверка
+// (отдельной кнопки «Check HA config» в тулбаре больше нет).
+function renderHaBadge(status) {
+  if (haRunning) {
+    status.append(el("span", { class: "dim" }, t("check_running")));
+    return;
+  }
+  if (!S.haCheck) return;
+  const hc = S.haCheck;
+  const stale = haCheckedRev !== haRev || S.tabs.some(t2 => t2.text !== t2.saved);
+  const staleMark = stale ? " · " + t("check_stale") : "";
+  const recheck = () => checkHA({ force: true });
+  if (hc.result === "valid") {
+    status.append(el("span", { class: (stale ? "dim link" : "ok") + " link", title: stale ? t("check_stale_hint") : t("click_details"), onclick: recheck }, t("check_valid") + staleMark));
+  } else if (hc.result === "invalid") {
+    status.append(el("span", { class: "err link", title: t("click_details"), onclick: showCheckPopup }, t("check_invalid") + " ⓘ" + staleMark));
+  } else {
+    status.append(el("span", { class: "dim link", onclick: recheck }, (hc.errors || t("err_check_unavailable")) + staleMark));
+  }
+}
+
 function renderStatus() {
   const tab = S.tabs[S.active];
   const status = $("#status"), errBox = $("#errbox");
-  if (!tab) return;
   status.innerHTML = "";
+  if (!tab) {
+    // без открытой вкладки — всё равно показываем результат проверки конфига (клик = перепроверить)
+    renderHaBadge(status);
+    return;
+  }
   status.append(el("span", {}, tab.path));
   const dirty = tab.text !== tab.saved;
   status.append(el("span", { class: dirty ? "" : "ok" }, dirty ? t("not_saved") : t("saved")));
@@ -603,21 +631,7 @@ function renderStatus() {
       status.append(el("span", { class: "ok" }, t("syntax_ok")));
     }
   }
-  if (haRunning) {
-    status.append(el("span", { class: "dim" }, t("check_running")));
-  } else if (S.haCheck) {
-    const hc = S.haCheck;
-    const stale = haCheckedRev !== haRev || S.tabs.some(t2 => t2.text !== t2.saved);
-    const staleMark = stale ? " · " + t("check_stale") : "";
-    const recheck = () => checkHA({ force: true });
-    if (hc.result === "valid") {
-      status.append(el("span", { class: (stale ? "dim link" : "ok") + " link", title: stale ? t("check_stale_hint") : "", onclick: recheck }, t("check_valid") + staleMark));
-    } else if (hc.result === "invalid") {
-      status.append(el("span", { class: "err link", title: t("click_details"), onclick: showCheckPopup }, t("check_invalid") + " ⓘ" + staleMark));
-    } else {
-      status.append(el("span", { class: "dim link", onclick: recheck }, (hc.errors || t("err_check_unavailable")) + staleMark));
-    }
-  }
+  renderHaBadge(status);
   status.append(el("span", { class: "spacer", style: "flex:1" }));
 }
 
@@ -1317,7 +1331,6 @@ function build() {
   // Панель действий — над документами (справа от дерева)
   const toolbar = el("div", { id: "toolbar" },
     el("button", { class: "primary", onclick: saveActive, title: "Ctrl+S" }, t("save")),
-    el("button", { onclick: () => checkHA({ force: true }) }, t("check_config")),
     el("button", { onclick: showHistory }, t("history")),
     el("span", { class: "spacer" }),
     iconButton("gear", t("settings"), showSettings, "settings"));
