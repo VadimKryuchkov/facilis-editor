@@ -244,6 +244,7 @@ assert(/\.node \.name\s*\{[^}]*overflow:\s*hidden/.test(css), "name overflow hid
 assert(/\.node \.name\s*\{[^}]*text-overflow:\s*ellipsis/.test(css), "name ellipsis");
 assert(/\.node \.name\s*\{[^}]*min-width:\s*0/.test(css), "name min-width 0 (flex shrink)");
 assert(/\.node \.acts\s*\{[^}]*position:\s*absolute/.test(css), "acts absolute (over the row)");
+assert(!/\.node \.acts\s*\{[^}]*box-shadow/.test(css), "acts fade without colored box-shadow");
 assert(/\.node\s*\{[^}]*position:\s*relative/.test(css), "node relative for acts");
 assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("function tipShow"), "ellipsis tooltip only when truncated");
 
