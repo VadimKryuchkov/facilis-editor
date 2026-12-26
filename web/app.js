@@ -374,6 +374,20 @@ function tipHide() {
   if (tip) tip.style.display = "none";
 }
 
+// «Обновить»: перечитать с диска корень и все раскрытые папки (файлы могли появиться
+// извне), исчезнувшие папки убрать из раскрытых, заодно обновить список сущностей.
+async function refreshTree() {
+  S.dirCache.clear();
+  S.entities = [];
+  for (const d of [...S.expanded]) {
+    try { await loadDir(d); } catch (_) { S.expanded.delete(d); }
+  }
+  try { await loadDir(""); } catch (e) { uiAlert(e.message); return; }
+  renderTree();
+  loadEntities();
+  flash(t("refreshed"));
+}
+
 async function loadDir(dir) {
   const data = await api("tree?path=" + encodeURIComponent(dir));
   S.dirCache.set(dir, data);
@@ -1188,7 +1202,7 @@ function build() {
     el("button", { onclick: showHistory }, t("history")),
     el("button", { onclick: () => newFile("") }, t("new_file")),
     el("button", { onclick: () => newDir("") }, t("new_dir")),
-    el("button", { onclick: async () => { S.dirCache.clear(); await loadDir(""); renderTree(); } }, t("refresh")),
+    el("button", { onclick: refreshTree }, t("refresh")),
     el("span", { class: "spacer" }),
     el("button", { onclick: showSettings }, t("settings")));
 
