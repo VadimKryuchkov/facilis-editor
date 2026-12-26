@@ -706,28 +706,86 @@ function charWidth() {
 }
 
 function acRender() {
-  const box = $("#ac");
+  const box = $("#ac"), list = $("#acList"), thumb = $("#acThumb"), hthumb = $("#acHThumb");
   if (!box) return;
   const ac = S.ac;
-  box.innerHTML = "";
   if (!ac.on || !ac.items.length) { box.style.display = "none"; return; }
   box.style.display = "block";
+  list.innerHTML = "";
   ac.items.forEach((it, i) => {
     const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, it);
-    box.append(row);
+    list.append(row);
   });
+  // ширина — по самому длинному пункту (не обрезаем имена), но не шире поля редактора
+  const area = $("#codeArea").getBoundingClientRect();
+  const maxW = Math.max(160, area.width - 16);
+  box.style.width = "auto";
+  box.style.maxWidth = maxW + "px";
+  // сброс, чтобы измерить натуральную ширину
+  list.style.paddingRight = "";
+  box.classList.remove("vscroll", "hscroll");
+  // вертикальная прокрутка: свой ползунок + его ширина учитывается в отступе пунктов
+  const needV = list.scrollHeight > list.clientHeight + 1;
+  const needH = list.scrollWidth > list.clientWidth + 1;
+  box.classList.toggle("vscroll", needV);
+  box.classList.toggle("hscroll", needH);
+  if (needV) list.style.paddingRight = AC_SCROLL + "px" ;
+  if (needH) list.style.paddingBottom = AC_HSCROLL + "px";
+  // ползунки
+  const drawThumbs = () => {
+    if (needV) {
+      thumb.style.display = "block";
+      const track = list.clientHeight;
+      const th = Math.max(24, Math.round(track * track / list.scrollHeight));
+      thumb.style.height = th + "px";
+      const max = list.scrollHeight - list.clientHeight;
+      thumb.style.top = (max > 0 ? Math.round((track - th) * list.scrollTop / max) : 0) + "px";
+    } else thumb.style.display = "none";
+    if (needH) {
+      hthumb.style.display = "block";
+      const track = list.clientWidth;
+      const tw = Math.max(24, Math.round(track * track / list.scrollWidth));
+      hthumb.style.width = tw + "px";
+      const max = list.scrollWidth - list.clientWidth;
+      hthumb.style.left = (max > 0 ? Math.round((track - tw) * list.scrollLeft / max) : 0) + "px";
+    } else hthumb.style.display = "none";
+  };
+  list.onscroll = drawThumbs;
+  drawThumbs();
+  // позиционирование у курсора
   const ta = $("#editor");
   const before = ta.value.slice(0, ac.end);
   const line = before.split("\n").length - 1;
   const col = before.length - (before.lastIndexOf("\n") + 1);
   const lh = parseFloat(getComputedStyle(ta).lineHeight) || 21;
   const cw = charWidth();
-  const area = $("#codeArea").getBoundingClientRect();
   let x = 10 + col * cw - ta.scrollLeft;
   let y = 10 + (line + 1) * lh - ta.scrollTop;
-  if (y > ta.clientHeight - 30) y = 10 + line * lh - ta.scrollTop - 6 - Math.min(ac.items.length, 8) * lh;
-  box.style.left = Math.max(0, Math.min(x, area.width - 240)) + "px";
+  const h = Math.min(box.offsetHeight, 200);
+  if (y + h > ta.clientHeight) y = Math.max(0, 10 + line * lh - ta.scrollTop - h - 2);
+  box.style.left = Math.max(0, Math.min(x, area.width - box.offsetWidth - 4)) + "px";
   box.style.top = Math.max(0, y) + "px";
+}
+
+// свой ползунок: тянем большим пальцем, колесо мыши работает нативным overflow
+function acThumbDrag(e, vertical) {
+  const list = $("#acList");
+  e.preventDefault();
+  const start = vertical ? e.clientY : e.clientX;
+  const sl0 = vertical ? list.scrollTop : list.scrollLeft;
+  const track = vertical ? list.clientHeight : list.clientWidth;
+  const total = vertical ? list.scrollHeight : list.scrollWidth;
+  const th = vertical ? $("#acThumb").offsetHeight : $("#acHThumb").offsetWidth;
+  const move = ev => {
+    const d = (vertical ? ev.clientY : ev.clientX) - start;
+    const v = sl0 + d * (total - track) / Math.max(1, track - th);
+    if (vertical) list.scrollTop = Math.max(0, Math.min(total - track, v));
+    else list.scrollLeft = Math.max(0, Math.min(total - track, v));
+    if (list.onscroll) list.onscroll();
+  };
+  const up = () => { document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); };
+  document.addEventListener("mousemove", move);
+  document.addEventListener("mouseup", up);
 }
 
 function acClose() {
@@ -736,6 +794,8 @@ function acClose() {
   const box = $("#ac");
   if (box) box.style.display = "none";
 }
+
+const AC_SCROLL = 10, AC_HSCROLL = 8;
 
 function acUpdate() {
   const ta = $("#editor");
@@ -750,6 +810,16 @@ function acUpdate() {
   if (!items.length) { acClose(); return; }
   S.ac = { on: true, items, idx: 0, start, end, justAccepted: false };
   acRender();
+}
+
+function acEnsureVisible() {
+  const list = $("#acList");
+  if (!list) return;
+  const row = list.children[S.ac.idx];
+  if (!row) return;
+  if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
+  else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
+  if (list.onscroll) list.onscroll();
 }
 
 function acAccept() {
@@ -942,8 +1012,8 @@ function handleKey(ta, e) {
   const tab = S.tabs[S.active];
   if (!tab) return false;
   if (S.ac.on) {
-    if (e.key === "ArrowDown") { e.preventDefault(); S.ac.idx = (S.ac.idx + 1) % S.ac.items.length; acRender(); return true; }
-    if (e.key === "ArrowUp") { e.preventDefault(); S.ac.idx = (S.ac.idx - 1 + S.ac.items.length) % S.ac.items.length; acRender(); return true; }
+    if (e.key === "ArrowDown") { e.preventDefault(); S.ac.idx = (S.ac.idx + 1) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
+    if (e.key === "ArrowUp") { e.preventDefault(); S.ac.idx = (S.ac.idx - 1 + S.ac.items.length) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
     if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); acAccept(); return true; }
     if (e.key === "Escape") { e.preventDefault(); acClose(); return true; }
   }
@@ -1035,7 +1105,10 @@ function build() {
         onkeydown: e => handleKey($("#editor"), e),
         onblur: () => setTimeout(acClose, 150),
         onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); } }),
-      el("div", { id: "ac" })));
+      el("div", { id: "ac" },
+        el("div", { id: "acList" }),
+        el("div", { id: "acThumb", onmousedown: e => acThumbDrag(e, true) }),
+        el("div", { id: "acHThumb", onmousedown: e => acThumbDrag(e, false) }))));
 
   const main = el("main", {}, aside, el("div", { id: "workspace" }, el("div", { id: "tabs" }), findBar, editorWrap, el("div", { id: "errbox", class: "errbox", style: "display:none" }), el("div", { id: "status", class: "statusbar" })));
 

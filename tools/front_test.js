@@ -1,6 +1,6 @@
 // Проверка фронта без браузера: node tools/front_test.js
 const fs = require("fs");
-const node = () => ({ setAttribute(){}, addEventListener(){}, append(){}, style:{}, className:"", textContent:"", innerHTML:"", scrollTop:0, scrollLeft:0, clientHeight:400, getBoundingClientRect: () => ({ width: 600, height: 400 }), querySelector: () => null });
+const node = () => ({ setAttribute(){}, addEventListener(){}, append(){}, style:{}, className:"", textContent:"", innerHTML:"", scrollTop:0, scrollLeft:0, clientHeight:400, clientWidth:600, scrollHeight:400, scrollWidth:600, offsetHeight:20, offsetTop:0, children:[], classList:{ add(){}, remove(){}, toggle(){}, contains: () => false }, getBoundingClientRect: () => ({ width: 600, height: 400 }), querySelector: () => null });
 let curTa = null;
 const byId = {};
 const _ls = {};
@@ -11,7 +11,7 @@ global.document = {
   documentElement: { dataset: {}, style: { setProperty(){} } },
   querySelector: (sel) => {
     if (sel === "#editor") return curTa;
-    if (sel === "#highlight" || sel === "#gutter" || sel === "#status" || sel === "#errbox" || sel === "#tabs" || sel === "#codeArea" || sel === "#ac") return (byId[sel] = byId[sel] || node());
+    if (sel === "#highlight" || sel === "#gutter" || sel === "#status" || sel === "#errbox" || sel === "#tabs" || sel === "#codeArea" || sel === "#ac" || sel === "#acList" || sel === "#acThumb" || sel === "#acHThumb") return (byId[sel] = byId[sel] || node());
     return null;
   },
   createElement: (tag) => tag === "canvas" ? { getContext: () => ({ measureText: () => ({ width: 8 }), font: "" }) } : node(),
