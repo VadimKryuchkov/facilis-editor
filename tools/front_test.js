@@ -1,6 +1,6 @@
 // Проверка фронта без браузера: node tools/front_test.js
 const fs = require("fs");
-const node = () => ({ setAttribute(){}, addEventListener(){}, append(){}, style:{}, className:"", textContent:"", innerHTML:"", scrollTop:0, scrollLeft:0, clientHeight:400, clientWidth:600, scrollHeight:400, scrollWidth:600, offsetHeight:20, offsetTop:0, children:[], classList:{ add(){}, remove(){}, toggle(){}, contains: () => false }, getBoundingClientRect: () => ({ width: 600, height: 400 }), querySelector: () => null });
+const node = () => ({ setAttribute(){}, addEventListener(){}, append(){}, remove(){}, insertBefore(){}, firstChild:null, style:{}, className:"", textContent:"", innerHTML:"", scrollTop:0, scrollLeft:0, clientHeight:400, clientWidth:600, scrollHeight:400, scrollWidth:600, offsetHeight:20, offsetTop:0, children:[], classList:{ add(){}, remove(){}, toggle(){}, contains: () => false }, getBoundingClientRect: () => ({ width: 600, height: 400 }), querySelector: () => null, querySelectorAll: () => [] });
 let curTa = null;
 const byId = {};
 const _ls = {};
@@ -11,7 +11,7 @@ global.document = {
   documentElement: { dataset: {}, style: { setProperty(){} } },
   querySelector: (sel) => {
     if (sel === "#editor") return curTa;
-    if (sel === "#highlight" || sel === "#gutter" || sel === "#status" || sel === "#errbox" || sel === "#tabs" || sel === "#codeArea" || sel === "#ac" || sel === "#acList" || sel === "#acThumb" || sel === "#acHThumb") return (byId[sel] = byId[sel] || node());
+    if (["#highlight", "#gutter", "#status", "#errbox", "#tabs", "#codeArea", "#ac", "#acList", "#acThumb", "#acHThumb"].includes(sel)) { const n = (byId[sel] = byId[sel] || node()); if (sel === "#tabs") n.clientWidth = 800; return n; }
     return null;
   },
   createElement: (tag) => tag === "canvas" ? { getContext: () => ({ measureText: () => ({ width: 8 }), font: "" }) } : node(),
@@ -233,6 +233,18 @@ assert(/\.node \.name\s*\{[^}]*min-width:\s*0/.test(css), "name min-width 0 (fle
 assert(/\.node \.acts\s*\{[^}]*position:\s*absolute/.test(css), "acts absolute (over the row)");
 assert(/\.node\s*\{[^}]*position:\s*relative/.test(css), "node relative for acts");
 assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("function tipShow"), "ellipsis tooltip only when truncated");
+
+
+// --- 14. Вкладки: лишние прячутся под кнопку ▾, горизонтального скролла нет ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(/#tabs \{ display: flex; gap: 2px; overflow: hidden;/.test(css), "tabs overflow hidden (no horizontal scroll)");
+  assert(appSrc.includes("tabs-more") && appSrc.includes("function toggleTabMenu"), "tabs overflow menu exists");
+  assert(appSrc.includes("moreW") && appSrc.includes("hidden.length"), "hidden tab count in menu button");
+  // тулбар над вкладками, дерево прячется
+  assert(/el\("div", \{ id: "workspace" \}, toolbar, el\("div", \{ id: "tabs" \}/.test(appSrc), "toolbar above tabs");
+  assert(appSrc.includes("function setTreeHidden") && appSrc.includes('id: "treeShow"') && appSrc.includes('id: "treeHide"'), "tree hide/show buttons");
+}
 
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);

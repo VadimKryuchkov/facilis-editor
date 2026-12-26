@@ -23,18 +23,29 @@ html[data-theme="light"] {
   --ok: #1f7a45;
 }
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
 body { background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, sans-serif; }
 #app { display: flex; flex-direction: column; height: 100%; }
-header { display: flex; gap: 6px; align-items: center; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--border); }
-header .spacer { flex: 1; }
+#toolbar { display: flex; gap: 6px; align-items: center; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: nowrap; overflow: hidden; }
+#toolbar .spacer { flex: 1; }
 button { background: var(--panel-2); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 main { display: flex; flex: 1; min-height: 0; }
-aside { width: 260px; min-width: 180px; overflow: auto; background: var(--panel); border-right: 1px solid var(--border); padding: 6px; }
+aside { width: 260px; min-width: 180px; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--border); }
+#treeHead { display: flex; align-items: center; justify-content: space-between; padding: 5px 6px 5px 10px; border-bottom: 1px solid var(--border); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+#tree { flex: 1; overflow: auto; padding: 6px; }
 #workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-#tabs { display: flex; gap: 2px; overflow-x: auto; background: var(--panel); border-bottom: 1px solid var(--border); min-height: 30px; }
+#tabs { display: flex; gap: 2px; overflow: hidden; background: var(--panel); border-bottom: 1px solid var(--border); min-height: 30px; align-items: stretch; }
+#tabs .tab { flex: 0 0 auto; max-width: 220px; }
+#tabs .tab .name { overflow: hidden; text-overflow: ellipsis; }
+.tabs-more { flex: none; align-self: center; margin-left: auto; padding: 2px 8px; }
+#tabMenu { position: fixed; z-index: 30; min-width: 200px; max-width: 420px; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.tabmenu-item { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.tabmenu-item:hover { background: var(--panel-2); }
+.tabmenu-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.tabmenu-item.dirty .name::after { content: " ●"; color: var(--accent); }
+#treeHide, #treeShow { padding: 2px 8px; font-size: 14px; line-height: 1; }
 .tab { display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; border-right: 1px solid var(--border); white-space: nowrap; color: var(--muted); }
 .tab.active { color: var(--fg); background: var(--panel-2); }
 .tab .x { opacity: .6; }

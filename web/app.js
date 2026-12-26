@@ -447,17 +447,79 @@ async function openFile(path) {
   persistOpen();
 }
 
+// Вкладки: помещаются — показываем все; не помещаются — активная + сколько влезло
+// от начала, остальные под кнопкой ▾ со списком (горизонтальной прокрутки нет).
 function renderTabs() {
   const bar = $("#tabs");
   bar.innerHTML = "";
-  S.tabs.forEach((tab, i) => {
+  const tabs = S.tabs;
+  if (!tabs.length) return;
+  const mk = (tab, i) => {
     const dirty = tab.text !== tab.saved;
-    const n = el("div", { class: "tab" + (i === S.active ? " active" : "") + (dirty ? " dirty" : "") },
+    const n = el("div", { class: "tab" + (i === S.active ? " active" : "") + (dirty ? " dirty" : ""), title: tab.path },
       el("span", { class: "name" }, tab.path.split("/").pop()),
       el("span", { class: "x", title: t("close"), onclick: e => { e.stopPropagation(); closeTab(i); } }, "×"));
     n.addEventListener("click", () => { S.active = i; renderTabs(); showEditor(); renderTree(); persistOpen(); });
-    bar.append(n);
-  });
+    return n;
+  };
+  // все вкладки разом, потом меряем фактические ширины (оценка по символам врёт)
+  tabs.forEach((t2, i) => bar.append(mk(t2, i)));
+  const nodes = [...bar.children];
+  const barW = bar.clientWidth;
+  const widths = nodes.map(n => n.offsetWidth);
+  const total = widths.reduce((a, b) => a + b, 0);
+  if (!barW || total <= barW) return;
+  // нужна кнопка ▾ — примеряем её ширину
+  const moreProbe = el("button", { class: "tabs-more" }, "▾ " + tabs.length);
+  bar.append(moreProbe);
+  const moreW = moreProbe.offsetWidth + 4;
+  moreProbe.remove();
+  // сколько влезает слева направо; активная видна всегда и место под неё резервируется
+  const fit = new Set();
+  let used = 0;
+  for (let i = 0; i < tabs.length; i++) {
+    if (used + widths[i] + moreW > barW) break;
+    fit.add(i); used += widths[i];
+  }
+  if (!fit.has(S.active)) {
+    // активная не влезла — отдаём под неё место: с конца убираем, пока не поместится
+    while (fit.size && used + widths[S.active] + moreW > barW) {
+      const last = [...fit].sort((a, b) => b - a)[0];
+      fit.delete(last);
+      used -= widths[last];
+    }
+    fit.add(S.active);
+  }
+  const hidden = [];
+  tabs.forEach((_, i) => { if (!fit.has(i)) { hidden.push(i); nodes[i].remove(); } });
+  const more = el("button", { class: "tabs-more", title: t("all_tabs"), onclick: e => { e.stopPropagation(); toggleTabMenu(more, hidden); } }, "▾ " + hidden.length);
+  bar.append(more);
+}
+
+// Выпадающий список скрытых вкладок
+function toggleTabMenu(btn, hidden) {
+  const old = $("#tabMenu");
+  if (old) { old.remove(); return; }
+  const menu = el("div", { id: "tabMenu" });
+  for (const i of hidden) {
+    const t2 = S.tabs[i];
+    const row = el("div", { class: "tabmenu-item" + (t2.text !== t2.saved ? " dirty" : "") },
+      el("span", { class: "name" }, t2.path.split("/").pop()),
+      el("span", { class: "x", title: t("close"), onclick: e => { e.stopPropagation(); menu.remove(); closeTab(i); } }, "×"));
+    row.title = t2.path;
+    row.addEventListener("click", () => { menu.remove(); S.active = i; renderTabs(); showEditor(); renderTree(); persistOpen(); });
+    menu.append(row);
+  }
+  const r = btn.getBoundingClientRect();
+  menu.style.left = Math.max(0, Math.min(r.left, window.innerWidth - 260)) + "px";
+  menu.style.top = (r.bottom + 2) + "px";
+  document.body.append(menu);
+  setTimeout(() => document.addEventListener("mousedown", closeTabMenuOnOutside, { once: true }), 0);
+}
+function closeTabMenuOnOutside(e) {
+  const m = $("#tabMenu");
+  if (m && !m.contains(e.target) && !(e.target.closest && e.target.closest(".tabs-more"))) m.remove();
+  else if (m) setTimeout(() => document.addEventListener("mousedown", closeTabMenuOnOutside, { once: true }), 0);
 }
 
 async function closeTab(i) {
@@ -1095,6 +1157,16 @@ function syncGutter() {
   if (g && ta) g.scrollTop = ta.scrollTop;
 }
 
+function setTreeHidden(hidden) {
+  const aside = $("aside");
+  if (!aside) return;
+  aside.style.display = hidden ? "none" : "";
+  const show = $("#treeShow");
+  if (show) show.style.display = hidden ? "" : "none";
+  localStorage.setItem("facilis.tree", hidden ? "hidden" : "shown");
+  if (!hidden) renderTree();
+}
+
 // --- Сборка UI ---
 function build() {
   applyTheme();
@@ -1109,7 +1181,8 @@ function build() {
 
   const app = $("#app");
   app.innerHTML = "";
-  const header = el("header", {},
+  // Панель действий — над документами (справа от дерева)
+  const toolbar = el("div", { id: "toolbar" },
     el("button", { class: "primary", onclick: saveActive, title: "Ctrl+S" }, t("save")),
     el("button", { onclick: checkHA }, t("check_config")),
     el("button", { onclick: showHistory }, t("history")),
@@ -1125,7 +1198,12 @@ function build() {
     el("button", { onclick: () => findJump(1) }, "↓"),
     el("button", { onclick: () => toggleFind(false) }, "×"));
 
-  const aside = el("aside", {}, el("div", { id: "tree" }));
+  // Дерево: только кнопка скрытия; обратная — на тулбаре
+  const treeToggle = el("button", { id: "treeHide", title: t("hide_tree"), onclick: () => setTreeHidden(true) }, "«");
+  const aside = el("aside", {}, el("div", { id: "treeHead" }, el("span", { class: "tree-title" }, t("files")), treeToggle), el("div", { id: "tree" }));
+  const treeShow = el("button", { id: "treeShow", title: t("show_tree"), onclick: () => setTreeHidden(false) }, "»");
+  toolbar.insertBefore(treeShow, toolbar.firstChild);
+
   const editorWrap = el("div", { id: "editorWrap" },
     el("div", { id: "gutter" }),
     el("div", { id: "codeArea" },
@@ -1140,9 +1218,16 @@ function build() {
         el("div", { id: "acThumb", onmousedown: e => acThumbDrag(e, true) }),
         el("div", { id: "acHThumb", onmousedown: e => acThumbDrag(e, false) }))));
 
-  const main = el("main", {}, aside, el("div", { id: "workspace" }, el("div", { id: "tabs" }), findBar, editorWrap, el("div", { id: "errbox", class: "errbox", style: "display:none" }), el("div", { id: "status", class: "statusbar" })));
+  const main = el("main", {}, aside, el("div", { id: "workspace" }, toolbar, el("div", { id: "tabs" }), findBar, editorWrap, el("div", { id: "errbox", class: "errbox", style: "display:none" }), el("div", { id: "status", class: "statusbar" })));
 
-  app.append(header, main);
+  app.append(main);
+  setTreeHidden(localStorage.getItem("facilis.tree") === "hidden");
+
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => renderTabs(), 120);
+  });
 
   // Ctrl+Z в русской раскладке даёт e.key = "я", поэтому смотрим на e.code (физическая клавиша).
   document.addEventListener("keydown", e => {
