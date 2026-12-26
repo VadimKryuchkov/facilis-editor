@@ -344,6 +344,36 @@ function ico(kind) {
   return s;
 }
 
+// Имя узла: длинное обрезается многоточием, полное показывает свой тултип при наведении.
+function treeName(name, rel) {
+  const n = el("span", { class: "name" }, name);
+  n.addEventListener("mouseenter", e => {
+    if (n.scrollWidth <= n.clientWidth) return;
+    tipShow(n, rel);
+  });
+  n.addEventListener("mouseleave", tipHide);
+  return n;
+}
+
+function tipShow(anchor, text) {
+  let tip = $("#elTip");
+  if (!tip) { tip = el("div", { id: "elTip" }); document.body.append(tip); }
+  tip.textContent = text;
+  tip.style.display = "block";
+  const r = anchor.getBoundingClientRect();
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = r.left, y = r.bottom + 4;
+  if (x + w > window.innerWidth - 4) x = Math.max(4, window.innerWidth - w - 4);
+  if (y + h > window.innerHeight - 4) y = Math.max(4, r.top - h - 4);
+  tip.style.left = x + "px";
+  tip.style.top = y + "px";
+}
+
+function tipHide() {
+  const tip = $("#elTip");
+  if (tip) tip.style.display = "none";
+}
+
 async function loadDir(dir) {
   const data = await api("tree?path=" + encodeURIComponent(dir));
   S.dirCache.set(dir, data);
@@ -367,7 +397,7 @@ function dirChildren(dir) {
       const open = S.expanded.has(rel);
       const n = el("div", { class: "node dir" + (open ? " open" : "") },
         ico("dir"),
-        el("span", { class: "name" }, it.name),
+        treeName(it.name, rel),
         el("span", { class: "acts" }, el("button", { title: t("new_file"), onclick: e => { e.stopPropagation(); newFile(rel); } }, "+"),
           el("button", { title: t("rename"), onclick: e => { e.stopPropagation(); renamePath(rel); } }, "✎"),
           el("button", { title: t("delete"), onclick: e => { e.stopPropagation(); delPath(rel); } }, "✕")));
@@ -384,7 +414,7 @@ function dirChildren(dir) {
     } else {
       const act = S.tabs[S.active] && S.tabs[S.active].path === rel;
       const n = el("div", { class: "node file" + (act ? " active" : "") }, ico(fileKind(it.name)),
-        el("span", { class: "name" }, it.name),
+        treeName(it.name, rel),
         el("span", { class: "acts" }, el("button", { title: t("rename"), onclick: e => { e.stopPropagation(); renamePath(rel); } }, "✎"),
           el("button", { title: t("delete"), onclick: e => { e.stopPropagation(); delPath(rel); } }, "✕")));
       n.addEventListener("click", () => openFile(rel));

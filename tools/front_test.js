@@ -222,7 +222,19 @@ M.saveActive().then(() => {
   return M.saveActive();
 }).then(() => {
   assert(fetchLog.some(x => x.startsWith("POST api/file")), "POST when disk differs: " + JSON.stringify(fetchLog));
-  console.log(`ok=${ok} fail=${fail}`);
+  
+// --- 13. Дерево: длинные имена обрезаются, меню поверх строки ---
+const css = fs.readFileSync(__dirname + "/../web/style.css", "utf8");
+const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+assert(/\.node \.name\s*\{[^}]*white-space:\s*nowrap/.test(css), "name nowrap");
+assert(/\.node \.name\s*\{[^}]*overflow:\s*hidden/.test(css), "name overflow hidden");
+assert(/\.node \.name\s*\{[^}]*text-overflow:\s*ellipsis/.test(css), "name ellipsis");
+assert(/\.node \.name\s*\{[^}]*min-width:\s*0/.test(css), "name min-width 0 (flex shrink)");
+assert(/\.node \.acts\s*\{[^}]*position:\s*absolute/.test(css), "acts absolute (over the row)");
+assert(/\.node\s*\{[^}]*position:\s*relative/.test(css), "node relative for acts");
+assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("function tipShow"), "ellipsis tooltip only when truncated");
+
+console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });
 
