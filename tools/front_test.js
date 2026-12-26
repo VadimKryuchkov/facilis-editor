@@ -202,6 +202,10 @@ assert(M.fileKind("x.py") === "py" && M.fileKind("x.yaml") === "yaml" && M.fileK
 assert(!fs.readFileSync(__dirname + "/../web/app.js", "utf8").includes('class: "chev"'), "no chevron in tree");
 
 
+
+// --- 12. Закрытие вкладки перерисовывает дерево (снимает выделение) ---
+assert(/function closeTab[\s\S]{0,400}renderTree\(\)/.test(fs.readFileSync(__dirname + "/../web/app.js", "utf8")), "closeTab calls renderTree");
+
 // --- 11. Сохранение без изменений: fetch не вызывается ---
 let fetchLog = [];
 const _origFetch = global.fetch;

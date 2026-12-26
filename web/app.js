@@ -438,6 +438,8 @@ async function closeTab(i) {
   if (S.active === i && i < S.tabs.length) S.active = i;
   renderTabs();
   showEditor();
+  renderTree();
+  if (S.active < 0) history.replaceState(null, "", location.pathname);
   persistOpen();
 }
 
