@@ -102,8 +102,11 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .hist-item { display: flex; gap: 8px; align-items: center; padding: 6px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .hist-item .msg { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-item .time { color: var(--muted); font-size: 11px; }
-.errbox { padding: 6px 8px; border-top: 1px solid var(--border); background: var(--panel); color: var(--err); font-size: 12px; white-space: pre-wrap; }
+.errbox { padding: 6px 8px; border-top: 1px solid var(--border); background: var(--panel); color: var(--err); font-size: 12px; white-space: pre-wrap; max-height: 30vh; overflow: auto; }
 .errbox small { color: var(--muted); display: block; }
+.err-item { padding: 4px 6px; border-left: 3px solid transparent; cursor: pointer; }
+.err-item:hover { background: var(--panel-2); }
+.err-item.active { border-left-color: var(--err); background: var(--panel-2); }
 
 /* --- Tree: icons and chevron --- */
 .node .ico { width: 15px; height: 15px; flex: none; display: inline-flex; align-items: center; }

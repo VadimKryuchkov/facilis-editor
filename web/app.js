@@ -259,7 +259,7 @@ function paintHighlight() {
   const pre = $("#highlight");
   if (!tab) { pre.innerHTML = ""; return; }
   const lang = langOf(tab.path);
-  const errLine = tab.errors && tab.errors.length ? tab.errors[0].line : 0;
+  const errLines = new Set((tab.errors || []).map(e => e.line));
   const lines = ta.value.split("\n");
   let inTriple = null;  // python: inside a string opened with a triple quote
   let yamlBlock = -1;   // yaml: indent of the key with a block scalar (| or >)
@@ -295,7 +295,7 @@ function paintHighlight() {
       if (lang === "yaml") openYaml(l, ind);
       html = g.pre + hlLine(g.rest, lang);
     }
-    return errLine && mi === errLine - 1 ? '<span class="errline">' + html + "</span>" : html;
+    return errLines.has(mi + 1) ? '<span class="errline">' + html + "</span>" : html;
   }).join("\n") + "\n";
   function openYaml(l, ind) {
     if (yamlHdr.test(l)) yamlBlock = ind;
@@ -764,13 +764,19 @@ function renderStatus() {
   status.append(el("span", { class: (dirty ? "" : "ok ") + "link", title: t("history_hint"), onclick: showHistory }, dirty ? t("not_saved") : t("saved")));
   syncSaveBtn(dirty);
   errBox.innerHTML = "";
-  if (tab.errors && tab.errors.length) {
-    const e0 = tab.errors[0];
-    status.append(el("span", { class: "err" }, t("line_col", { line: e0.line, col: e0.column })));
+  const errs = tab.errors || [];
+  if (errs.length) {
+    status.append(el("span", { class: "err" }, t("errors") + " " + errs.length));
     errBox.style.display = "block";
-    const code = "syn_" + e0.code;
-    errBox.append(el("div", {}, t(code) !== code ? t(code) : t("syn_other")));
-    if (e0.code !== "other" && e0.message) errBox.append(el("small", {}, e0.message));
+    errs.forEach(e => {
+      const code = "syn_" + e.code;
+      const item = el("div", { class: "err-item", title: t("line_col", { line: e.line, col: e.column }), onclick: () => gotoErrLine(e.line) },
+        el("div", {}, t(code) !== code ? t(code) : t("syn_other")),
+        e.code !== "other" && e.message ? el("small", {}, e.message) : null);
+      item._line = e.line;
+      errBox.append(item);
+    });
+    markActiveError();
   } else {
     errBox.style.display = "none";
     if (langOf(tab.path) !== "plain" && tab.syntaxChecked) {
@@ -781,8 +787,34 @@ function renderStatus() {
   renderHaBadge(status);
 }
 
+// Jump to a line with a syntax error and mark its item in the error block.
+function gotoErrLine(line) {
+  const ta = $("#editor");
+  if (!ta) return;
+  const lines = ta.value.split("\n");
+  const start = lines.slice(0, Math.max(0, line - 1)).reduce((n, l) => n + l.length + 1, 0);
+  ta.focus();
+  ta.setSelectionRange(start, start + (lines[line - 1] || "").length);
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 21;
+  ta.scrollTop = Math.max(0, (line - 1) * lh - ta.clientHeight / 3);
+  paintHighlight();
+  syncGutter();
+  drawDocScroll();
+  markActiveError();
+}
+
+// Highlight the error item whose line holds the caret.
+function markActiveError() {
+  const errBox = $("#errbox");
+  const ta = $("#editor");
+  if (!errBox || !ta || !errBox.children) return;
+  const line = ta.value.slice(0, ta.selectionStart).split("\n").length;
+  for (const item of errBox.children) {
+    if (item && item.classList) item.classList.toggle("active", item._line === line);
+  }
+}
+
 function showCheckPopup() {
-  const hc = S.haCheck || {};
   const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } },
     el("div", { class: "panel" },
       el("h3", {}, t("check_invalid")),
@@ -1574,6 +1606,9 @@ function build() {
       el("textarea", { id: "editor", spellcheck: "false", wrap: "off",
         oninput: onEdit,
         onkeydown: e => handleKey($("#editor"), e),
+        onkeyup: markActiveError,
+        onclick: markActiveError,
+        onselect: markActiveError,
         onblur: () => setTimeout(acClose, 150),
         onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); drawDocScroll(); } }),
       el("div", { id: "docV", onmousedown: e => docThumbDrag(e, true) }, el("div", { id: "docVThumb" })),

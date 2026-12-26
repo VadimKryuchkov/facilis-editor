@@ -23,7 +23,7 @@ global.location = { hash: "", pathname: "/" };
 global.history = { replaceState(){} };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -552,6 +552,25 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
     }
   }
   assert(!/[А-Яа-яЁё]/.test(code), "no hardcoded Russian strings in app.js outside comments");
+}
+
+// --- 39. Several syntax errors: every error line is marked in the editor ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#highlight", "#gutter", "#errbox", "#status"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q(sel));
+  const text = "a: 1\n\tb: 2\nc: 3\n\td: 4\n";
+  curTa = mkTa(text, 0);
+  const tab = newTab("x.yaml", text);
+  tab.errors = [{ line: 2, column: 1, code: "tab_indent", message: "tab" }, { line: 4, column: 1, code: "tab_indent", message: "tab" }];
+  S.tabs = [tab]; S.active = 0;
+  rebuildShow(tab);
+  M.paintHighlight();
+  const html = document.querySelector("#highlight").innerHTML;
+  const marked = (html.match(/class="errline"/g) || []).length;
+  assert(marked === 2, "both error lines highlighted: " + marked);
+  M.renderStatus();
+  assert(S.tabs[0].errors.length === 2, "both errors kept on the tab");
+  global.document.querySelector = _q;
 }
 
 // --- 37. Undo/redo: a new edit clears redo; after reject the save does not go through ---
