@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.6
+
+- **YAML: keys inside list items are highlighted again** — `- trigger: time`, `- platform: state`
+  and the like (`trigger`, `platform`, `service`, …) are keys, not plain text; the dash is drawn
+  as the list marker. Regression test added.
+
 ## 0.12.5
 
 - **Prebuilt images on ghcr.io**: `image: ghcr.io/vadimkryuchkov/facilis` in `config.yaml`, so
