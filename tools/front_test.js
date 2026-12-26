@@ -22,9 +22,10 @@ global.getComputedStyle = () => ({ lineHeight: "21px", fontSize: "14px", fontFam
 global.location = { hash: "", pathname: "/" };
 global.history = { replaceState(){} };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
+const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -591,6 +592,34 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   curTa = mkTa("entity_id: sensor.", 18);
   acUpdate();
   assert(S.ac.on === true && S.ac.items.length === 1, "yaml autocompletion still works");
+  S.ac.on = false;
+  global.document.querySelector = _q;
+}
+
+// --- 41. YAML keys from the Home Assistant schema: block context decides the key list ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
+  S.entities = ["sensor.temp_living"];
+  const at = (text) => { S.tabs = [newTab("a.yaml", text)]; S.active = 0; rebuildShow(S.tabs[0]); curTa = mkTa(text, text.length); acUpdate(); return S.ac.items || []; };
+  // "- trigger: state" -> keys of the state trigger (typed "e")
+  let items = at("triggers:\n  - trigger: state\n    e");
+  assert(items.includes("entity_id") && items.includes("enabled") && !items.includes("calendar"), "state trigger keys: " + JSON.stringify(items));
+  // value of "trigger:" -> trigger types
+  items = at("triggers:\n  - trigger: st");
+  assert(items.includes("state") && !items.includes("time"), "trigger type values: " + JSON.stringify(items));
+  // "mode:" -> mode enum
+  items = at("  mode: q");
+  assert(items.includes("queued"), "mode enum: " + JSON.stringify(items));
+  // top level -> root keys
+  items = at("hom");
+  assert(items.includes("homeassistant"), "root keys: " + JSON.stringify(items));
+  // action block -> action keys (typed "s")
+  items = at("actions:\n  - s");
+  assert(items.includes("service") && items.includes("scene"), "action keys: " + JSON.stringify(items));
+  // entity_id still gets entities
+  items = at("triggers:\n  - trigger: state\n    entity_id: sensor.");
+  assert(items.length === 1 && items[0] === "sensor.temp_living", "entities inside entity_id: " + JSON.stringify(items));
   S.ac.on = false;
   global.document.querySelector = _q;
 }

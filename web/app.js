@@ -1242,9 +1242,16 @@ function acUpdate() {
   const mod = acModule(lang);
   if (!mod) { acClose(); return; }
   const { word, start, end } = entityWord(ta);
-  if (!word) { acClose(); return; }
-  const needle = word.toLowerCase();
-  const items = (mod.items() || []).filter(e => e.includes(needle)).slice(0, 12);
+  // a module can decide the list itself (keys, enum values, entities) and may open on an empty
+  // word; otherwise it is a plain substring filter over mod.items() and needs a word
+  let items;
+  if (mod.suggest) {
+    items = mod.suggest(ta);
+  } else {
+    if (!word) { acClose(); return; }
+    items = (mod.items() || []).filter(e => e.includes(word.toLowerCase()));
+  }
+  items = (items || []).slice(0, 12);
   if (!items.length) { acClose(); return; }
   S.ac = { on: true, items, idx: 0, start, end, justAccepted: false };
   acRender();
