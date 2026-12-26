@@ -4,6 +4,8 @@
 
 A lightweight file editor for Home Assistant. It opens a panel in the sidebar where you edit the files of your configuration folder, get YAML/JSON syntax errors as you type, check the configuration, reload or restart Home Assistant and roll back any change from a built-in git history — all inside the Home Assistant login, with no Samba or SSH app needed.
 
+![Facilis Editor](https://raw.githubusercontent.com/VadimKryuchkov/facilis-editor/master/docs/screenshots/editor-dark.png)
+
 Documentation: [English](DOCS.md) · [Русский](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.ru.md) · [Deutsch](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.de.md) · [Nederlands](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.nl.md) · [Français](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.fr.md) · [中文](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.zh-Hans.md)
 
 - File tree, tabs, find (Ctrl+F), line numbers, folding, indent guides, entity autocompletion.
