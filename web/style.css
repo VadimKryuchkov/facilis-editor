@@ -60,7 +60,8 @@ aside { width: 260px; min-width: 180px; display: flex; flex-direction: column; b
 #gutter .fold.none { visibility: hidden; }
 #gutter .fold.folded { color: var(--accent); }
 #codeArea { flex: 1; min-width: 0; position: relative; overflow: hidden; }
-#highlight, #editor { position: absolute; inset: 0; margin: 0; padding: 10px; font: var(--font-size)/1.5 var(--mono); white-space: pre; overflow: auto; tab-size: 2; border: 0; }
+#highlight, #editor { position: absolute; inset: 0; margin: 0; padding: 10px; font: var(--font-size)/1.5 var(--mono); white-space: pre; overflow: auto; tab-size: 2; border: 0; scrollbar-width: none; -ms-overflow-style: none; }
+#highlight::-webkit-scrollbar, #editor::-webkit-scrollbar { display: none; width: 0; height: 0; }
 #highlight { pointer-events: none; overflow: hidden; color: var(--fg); }
 #highlight .errline { background: rgba(255,122,122,.16); display: inline-block; min-width: 100%; }
 #editor { background: transparent; color: transparent; caret-color: var(--fg); resize: none; outline: none; }
@@ -149,3 +150,11 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 
 .statusbar .dim { color: var(--muted); }
 .statusbar .link { text-decoration: underline dotted; }
+
+/* --- Своя прокрутка документа --- */
+#docV { position: absolute; right: 2px; top: 0; width: 7px; background: transparent; z-index: 4; }
+#docVThumb { position: absolute; left: 0; width: 7px; border-radius: 4px; background: var(--muted); opacity: .55; cursor: pointer; }
+#docVThumb:hover { opacity: .9; }
+#docH { position: absolute; left: 0; bottom: 2px; height: 7px; background: transparent; z-index: 4; }
+#docHThumb { position: absolute; top: 0; height: 7px; border-radius: 4px; background: var(--muted); opacity: .55; cursor: pointer; }
+#docHThumb:hover { opacity: .9; }

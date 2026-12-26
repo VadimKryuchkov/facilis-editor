@@ -283,6 +283,18 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(appSrc.includes("newFile: '<svg") && appSrc.includes("newDir: '<svg"), "icons defined");
 }
 
+
+// --- 18. Своя прокрутка документа ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(appSrc.includes("function drawDocScroll") && appSrc.includes("function docThumbDrag"), "doc scroll functions");
+  assert(appSrc.includes('id: "docV"') && appSrc.includes('id: "docH"'), "doc scrollbars markup");
+  assert(appSrc.includes("const DOC_SB = 10") && appSrc.includes("const DOC_MIN = 24"), "doc scroll constants");
+  assert(/drawDocScroll\(\);/.test(appSrc) && appSrc.includes("renderTabs(); drawDocScroll();"), "drawDocScroll on edit/resize");
+  assert(/scrollbar-width: none/.test(css) && /#editor::-webkit-scrollbar \{ display: none/.test(css), "native editor scrollbars hidden");
+  assert(/#docVThumb \{/.test(css) && /#docHThumb \{/.test(css), "doc thumbs css");
+}
+
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });

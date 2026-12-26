@@ -577,6 +577,7 @@ function showEditor() {
   ta.scrollTop = tab.scroll || 0;
   paintHighlight();
   renderGutter();
+  drawDocScroll();
   renderStatus();
 }
 
@@ -900,6 +901,67 @@ function acRender() {
   if (y + h > ta.clientHeight) y = Math.max(0, 10 + line * lh - ta.scrollTop - h - 2);
   box.style.left = Math.max(0, Math.min(x, area.width - box.offsetWidth - 4)) + "px";
   box.style.top = Math.max(0, y) + "px";
+}
+
+// --- Своя прокрутка документа: ползунки считаются по реальным scrollHeight/Width ---
+const DOC_SB = 10;      // ширина полосы прокрутки
+const DOC_MIN = 24;     // минимальная длина ползунка
+
+function drawDocScroll() {
+  const ta = $("#editor"), v = $("#docV"), h = $("#docH");
+  if (!ta || !v || !h) return;
+  const needV = ta.scrollHeight > ta.clientHeight + 1;
+  const needH = ta.scrollWidth > ta.clientWidth + 1;
+  v.style.display = needV ? "block" : "none";
+  h.style.display = needH ? "block" : "none";
+  if (needV) {
+    const track = ta.clientHeight;
+    const th = Math.max(DOC_MIN, Math.round(track * track / ta.scrollHeight));
+    const thumb = $("#docVThumb");
+    thumb.style.height = th + "px";
+    thumb.style.top = (ta.scrollTop / Math.max(1, ta.scrollHeight - track)) * (track - th) + "px";
+    v.style.height = track + "px";
+  }
+  if (needH) {
+    const track = ta.clientWidth;
+    const tw = Math.max(DOC_MIN, Math.round(track * track / ta.scrollWidth));
+    const thumb = $("#docHThumb");
+    thumb.style.width = tw + "px";
+    thumb.style.left = (ta.scrollLeft / Math.max(1, ta.scrollWidth - track)) * (track - tw) + "px";
+    h.style.width = track + "px";
+  }
+  // текст не залезает под полосы: добавляем отступ в padding самого textarea
+  const ta0 = getComputedStyle(ta);
+  const padR = needV ? DOC_SB : 0, padB = needH ? DOC_SB : 0;
+  if (ta.dataset.sb !== (needV ? "v" : "") + (needH ? "h" : "")) {
+    ta.dataset.sb = (needV ? "v" : "") + (needH ? "h" : "");
+    ta.style.paddingRight = (10 + padR) + "px";
+    ta.style.paddingBottom = (10 + padB) + "px";
+    $("#highlight").style.paddingRight = (10 + padR) + "px";
+    $("#highlight").style.paddingBottom = (10 + padB) + "px";
+  }
+}
+
+// Тянем ползунок: пересчёт в scrollTop/scrollLeft; колесо мыши и клавиатура работают сами.
+function docThumbDrag(e, vertical) {
+  const ta = $("#editor");
+  e.preventDefault();
+  const thumb = vertical ? $("#docVThumb") : $("#docHThumb");
+  const track = vertical ? ta.clientHeight : ta.clientWidth;
+  const total = vertical ? ta.scrollHeight : ta.scrollWidth;
+  const th = vertical ? thumb.offsetHeight : thumb.offsetWidth;
+  const start = vertical ? e.clientY : e.clientX;
+  const sl0 = vertical ? ta.scrollTop : ta.scrollLeft;
+  const move = ev => {
+    const d = (vertical ? ev.clientY : ev.clientX) - start;
+    const val = sl0 + d * (total - track) / Math.max(1, track - th);
+    if (vertical) ta.scrollTop = Math.max(0, Math.min(total - track, val));
+    else ta.scrollLeft = Math.max(0, Math.min(total - track, val));
+    drawDocScroll();
+  };
+  const up = () => { document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); };
+  document.addEventListener("mousemove", move);
+  document.addEventListener("mouseup", up);
 }
 
 // свой ползунок: тянем большим пальцем, колесо мыши работает нативным overflow
@@ -1286,7 +1348,9 @@ function build() {
         oninput: onEdit,
         onkeydown: e => handleKey($("#editor"), e),
         onblur: () => setTimeout(acClose, 150),
-        onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); } }),
+        onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); drawDocScroll(); } }),
+      el("div", { id: "docV", onmousedown: e => docThumbDrag(e, true) }, el("div", { id: "docVThumb" })),
+      el("div", { id: "docH", onmousedown: e => docThumbDrag(e, false) }, el("div", { id: "docHThumb" })),
       el("div", { id: "ac" },
         el("div", { id: "acList" }),
         el("div", { id: "acThumb", onmousedown: e => acThumbDrag(e, true) }),
@@ -1300,7 +1364,7 @@ function build() {
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => renderTabs(), 120);
+    resizeTimer = setTimeout(() => { renderTabs(); drawDocScroll(); }, 120);
   });
 
   // Ctrl+Z в русской раскладке даёт e.key = "я", поэтому смотрим на e.code (физическая клавиша).
@@ -1335,6 +1399,7 @@ function onEdit() {
   renderTabs();
   paintHighlight();
   renderGutter();
+  drawDocScroll();
   renderStatus();
   scheduleSyntax();
   const t0 = tab;
