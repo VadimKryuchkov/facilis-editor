@@ -721,7 +721,7 @@ function renderStatus() {
   }
   status.append(el("span", {}, tab.path));
   const dirty = tab.text !== tab.saved;
-  status.append(el("span", { class: dirty ? "" : "ok" }, dirty ? t("not_saved") : t("saved")));
+  status.append(el("span", { class: (dirty ? "" : "ok ") + "link", title: t("history_hint"), onclick: showHistory }, dirty ? t("not_saved") : t("saved")));
   errBox.innerHTML = "";
   if (tab.errors && tab.errors.length) {
     const e0 = tab.errors[0];
@@ -1484,7 +1484,6 @@ function build() {
   // Панель действий — над документами (справа от дерева)
   const toolbar = el("div", { id: "toolbar" },
     el("button", { class: "primary", onclick: saveActive, title: "Ctrl+S" }, t("save")),
-    el("button", { onclick: showHistory }, t("history")),
     el("span", { class: "spacer" }),
     iconButton("gear", t("settings"), showSettings, "settings"));
 

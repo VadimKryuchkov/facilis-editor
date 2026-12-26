@@ -344,6 +344,14 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(/#histVThumb \{/.test(css), "hist thumb css");
 }
 
+
+// --- 24. История: кнопки в тулбаре нет, открывается кликом по «сохранено»/«изменено» ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(!/id: "toolbar"[\s\S]{0,600}showHistory/.test(appSrc), "no History button in toolbar");
+  assert(/class: \(dirty \? "" : "ok "\) \+ "link", title: t\("history_hint"\), onclick: showHistory/.test(appSrc), "saved/not_saved opens history");
+}
+
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });
