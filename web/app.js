@@ -792,7 +792,7 @@ async function saveActive() {
   if (tab.text === tab.saved) {
     let disk = null;
     try { disk = (await api("file?path=" + encodeURIComponent(tab.path))).text; } catch (_) {}
-    if (disk === tab.text) { flash(t("nothing_to_save")); return; }
+    if (disk === tab.text) return;
   }
   const errs = await checkSyntaxNow(tab);
   if (errs.length) {
