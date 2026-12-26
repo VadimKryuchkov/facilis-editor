@@ -1225,11 +1225,11 @@ async function showHistory() {
   if (!tab) return;
   let hist = [];
   try { hist = await api("history?path=" + encodeURIComponent(tab.path)); } catch (e) { uiAlert(e.message); return; }
-  const body = el("div", {});
+  const body = el("div", { class: "dialog-body hist-body" });
   if (!hist.length) body.append(el("p", {}, t("no_history")));
   for (const c of hist) {
     const diffBox = el("pre", { class: "diff" });
-    const restoreBtn = el("button", { class: "primary", onclick: async () => {
+    const restoreBtn = el("button", { onclick: async () => {
       if (!(await uiConfirm(t("restore_confirm", { path: tab.path, hash: c.hash.slice(0, 7) })))) return;
       try {
         const r = await api("restore", { method: "POST", body: JSON.stringify({ path: tab.path, hash: c.hash }) });
@@ -1256,8 +1256,10 @@ async function showHistory() {
     body.append(item, diffBox);
   }
   const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } },
-    el("div", { class: "panel" }, el("h3", {}, t("history") + ": " + tab.path), body,
-      el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close")))));
+    el("div", { class: "panel dialog-window" },
+      el("div", { class: "dialog-head" }, el("h3", {}, t("history") + ": " + tab.path)),
+      body,
+      el("div", { class: "dialog-foot" }, el("button", { onclick: () => overlay.remove() }, t("close")))));
   document.body.append(overlay);
 }
 

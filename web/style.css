@@ -175,3 +175,11 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .restart-item { padding: 6px 12px; cursor: pointer; font-size: 12px; }
 .restart-item:hover { background: var(--panel-2); }
 .restart-item small { display: block; color: var(--muted); font-size: 11px; }
+
+/* --- Окно истории: три блока (заголовок / тело с прокруткой / кнопки), фиксированная высота --- */
+.panel.dialog-window { display: flex; flex-direction: column; overflow: hidden; width: min(820px, 94vw); height: min(76vh, calc(100vh - 12vh)); max-height: none; padding: 0; }
+.dialog-head { flex: none; padding: 12px 14px 8px; border-bottom: 1px solid var(--border); }
+.dialog-head h3 { margin: 0; }
+.hist-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 14px; }
+.dialog-foot { flex: none; padding: 10px 14px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+.hist-body .diff { margin-bottom: 10px; }
