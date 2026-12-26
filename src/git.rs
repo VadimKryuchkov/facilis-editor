@@ -154,7 +154,10 @@ impl Git {
     }
 }
 
-pub const EXCLUDE: &str = "/.storage/\n/.git/\n/.cache/\n.*\n!.gitignore\n*.db\n*.db-*\n*.log*\n__pycache__/\ndeps/\ntts/\nimage/\n*.tar\n/www/community/\n";
+/// Те же служебные файлы, что скрывает дерево (`fs::is_service_file`), но в синтаксисе
+/// gitignore. Важно: без подстановок `*.log*`/`*.db-*` — они бы выкинули из истории
+/// нормальные пакеты HA вроде `foo.logic.yaml` и `my.db-notes.yaml`.
+pub const EXCLUDE: &str = "/.storage/\n/.git/\n/.cache/\n.*\n!.gitignore\n*.db\n*.db-shm\n*.db-wal\n*.db-journal\n*.log\n*.log.*\nhome-assistant.log*\n__pycache__/\ndeps/\ntts/\nimage/\n*.tar\n/www/community/\n";
 
 #[cfg(test)]
 mod tests {
@@ -272,6 +275,27 @@ mod tests {
         g.ensure_repo().unwrap();
         assert!(!g.cmd(&["ls-files"]).unwrap().contains(".cloud"));
         assert!(root.path().join(".cloud").exists(), "файл на диске не тронут");
+    }
+
+    #[test]
+    fn exclude_keeps_dotted_package_names() {
+        let (root, _d, g) = setup();
+        std::fs::create_dir_all(root.path().join("packages")).unwrap();
+        std::fs::write(root.path().join("packages/foo.logic.yaml"), "a: 1\n").unwrap();
+        std::fs::write(root.path().join("packages/my.db-notes.yaml"), "b: 2\n").unwrap();
+        std::fs::write(root.path().join("packages/x.log"), "l: 1\n").unwrap();
+        std::fs::write(root.path().join("packages/y.db"), "d: 1\n").unwrap();
+        assert!(g.commit_paths("edit packages", &["packages"]).unwrap());
+        let tracked: Vec<String> = g
+            .cmd(&["ls-files", "packages"])
+            .unwrap()
+            .lines()
+            .map(|l| l.trim().to_string())
+            .collect();
+        assert!(tracked.iter().any(|l| l == "packages/foo.logic.yaml"), "{tracked:?}");
+        assert!(tracked.iter().any(|l| l == "packages/my.db-notes.yaml"), "{tracked:?}");
+        assert!(!tracked.iter().any(|l| l == "packages/x.log"), "{tracked:?}");
+        assert!(!tracked.iter().any(|l| l == "packages/y.db"), "{tracked:?}");
     }
 
     #[test]

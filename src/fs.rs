@@ -57,6 +57,11 @@ pub fn has_text_ext(name: &str) -> bool {
 }
 
 /// Скрытые имена (с точки) и служебные каталоги/файлы не видны и не доступны.
+///
+/// Исключения проверяются по расширению/суффиксу имени, а не по подстроке:
+/// `foo.logic.yaml`, `my.db-notes.yaml`, `arch.tar.yaml` — нормальные файлы HA
+/// (проверено: `!include_dir_named` их подхватывает), а служебные — `home-assistant_v2.db`,
+/// `home-assistant_v2.db-wal`, `home-assistant.log.1`, `backup.tar`.
 pub fn is_excluded_rel(rel: &str) -> bool {
     if rel.is_empty() {
         return false;
@@ -74,7 +79,26 @@ pub fn is_excluded_rel(rel: &str) -> bool {
         return true;
     }
     let name = *parts.last().unwrap();
-    name.contains(".db") || name.contains(".log") || name.ends_with(".tar")
+    is_service_file(name)
+}
+
+/// Служебный файл: база SQLite и её журналы (`*.db`, `*.db-shm`, `*.db-wal`, `*.db-journal`),
+/// логи HA (`home-assistant.log`, `.log.1`, `.log.gz`, `.log.fault`) и архивы (`*.tar`).
+fn is_service_file(name: &str) -> bool {
+    if name.ends_with(".tar") || name.ends_with(".db") {
+        return true;
+    }
+    if let Some((_, ext)) = name.rsplit_once(".db-") {
+        return matches!(ext, "shm" | "wal" | "journal");
+    }
+    // лог HA: home-assistant.log, home-assistant.log.1, home-assistant.log.fault, home-assistant.log.gz
+    if name.starts_with("home-assistant.log") || name.ends_with(".log") {
+        return true;
+    }
+    if let Some((_, tail)) = name.rsplit_once(".log.") {
+        return tail == "gz" || tail.chars().all(|c| c.is_ascii_digit());
+    }
+    false
 }
 
 /// Нормализует относительный путь: без ведущего '/', без '..' и '\\'.
@@ -310,6 +334,47 @@ mod tests {
         write(d.path(), "secrets.yaml", "k: v3\n").unwrap();
         let mode = fs::metadata(&f).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600, "mode {:o}", mode);
+    }
+
+    #[test]
+    fn service_filter_is_not_substring() {
+        // имена, которые HA грузит как обычные пакеты (include_dir_named) — видны и доступны
+        for rel in ["packages/foo.logic.yaml", "packages/my.db-notes.yaml", "arch.tar.yaml", "x.logic.yaml"] {
+            assert!(!is_excluded_rel(rel), "{rel} must be visible");
+            assert!(!is_excluded_rel(&rel.replace('/', "_")));
+        }
+        // настоящие служебные — скрыты
+        for rel in [
+            "home-assistant_v2.db",
+            "home-assistant_v2.db-wal",
+            "home-assistant_v2.db-shm",
+            "home-assistant.log",
+            "home-assistant.log.1",
+            "home-assistant.log.fault",
+            "www/backup.tar",
+            ".storage/core",
+            "www/community/x.js",
+            "tts/voice.mp3",
+            "image/pic.png",
+            "deps/lib.py",
+            "__pycache__/a.pyc",
+        ] {
+            assert!(is_excluded_rel(rel), "{rel} must be excluded");
+        }
+    }
+
+    #[test]
+    fn tree_shows_dot_names_in_yaml() {
+        let d = setup();
+        fs::write(d.path().join("packages/foo.logic.yaml"), "a: 1\n").unwrap();
+        fs::write(d.path().join("packages/my.db-notes.yaml"), "b: 2\n").unwrap();
+        let names: Vec<String> = list(d.path(), "packages").unwrap().into_iter().map(|e| e.name).collect();
+        assert!(names.contains(&"foo.logic.yaml".to_string()), "{names:?}");
+        assert!(names.contains(&"my.db-notes.yaml".to_string()), "{names:?}");
+        // и читаются/пишутся как обычные файлы
+        assert_eq!(read(d.path(), "packages/foo.logic.yaml").unwrap(), "a: 1\n");
+        write(d.path(), "packages/my.db-notes.yaml", "b: 3\n").unwrap();
+        assert_eq!(read(d.path(), "packages/my.db-notes.yaml").unwrap(), "b: 3\n");
     }
 
     #[test]

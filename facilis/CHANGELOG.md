@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.1
+
+- **Фильтр служебных файлов больше не режет по подстроке.** `foo.logic.yaml`, `my.db-notes.yaml`,
+  `arch.tar.yaml` — обычные пакеты HA (проверено в живом HA: `!include_dir_named` их подхватывает),
+  теперь они видны в дереве, читаются и пишутся, и попадают в git-историю.
+  Скрыты по-прежнему только настоящие служебные: `*.db`, `*.db-shm`, `*.db-wal`, `*.db-journal`,
+  `*.log`, `*.log.<N>`, `*.log.gz`, `home-assistant.log*`, `*.tar` (`src/fs.rs::is_service_file`).
+- Тот же принцип в `info/exclude` для git: `*.log*`/`*.db-*` заменены на точные шаблоны
+  (`*.db-shm`, `*.db-wal`, `*.db-journal`, `*.log`, `*.log.*`, `home-assistant.log*`) — иначе
+  пакеты с точками в имени выпадали бы из истории версий.
+- Тесты: `service_filter_is_not_substring`, `tree_shows_dot_names_in_yaml`,
+  `exclude_keeps_dotted_package_names`; `cargo test` 60 (было 47).
+
+
 ## 0.11.0
 
 Исправления по ревью `review-2026-12-26.md` (must-fix 1–6, should-fix 7–12, nice 13–14):
