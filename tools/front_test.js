@@ -305,6 +305,16 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(appSrc.includes("renderHaBadge(status);"), "badge rendered with and without tab");
 }
 
+
+// --- 20. «Обновить» перечитывает открытые чистые вкладки, грязные не трогает ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(/async function refreshTree[\s\S]{0,1800}tab\.text !== tab\.saved\) \{ keptDirty\.push/.test(appSrc), "refresh skips dirty tabs");
+  assert(appSrc.includes("tab.text = data.text; tab.saved = data.text;"), "refresh replaces clean tab text");
+  assert(appSrc.includes('e.code === "not_found"') && appSrc.includes("closedMissing"), "deleted file tab closed with alert");
+  assert(appSrc.includes('t("refreshed_files"') && appSrc.includes('t("refreshed_dirty"'), "status messages");
+}
+
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });

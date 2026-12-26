@@ -385,7 +385,35 @@ async function refreshTree() {
   try { await loadDir(""); } catch (e) { uiAlert(e.message); return; }
   renderTree();
   loadEntities();
-  flash(t("refreshed"));
+  // Открытые вкладки: перечитываем файлы с диска. Чистые вкладки заменяем новым текстом,
+  // вкладки с несохранёнными правками не трогаем (спрашиваем — перечитать, потеряв правки).
+  const refreshed = [], keptDirty = [], closedMissing = [];
+  for (const tab of S.tabs) {
+    if (tab.text !== tab.saved) { keptDirty.push(tab.path); continue; }
+    try {
+      const data = await api("file?path=" + encodeURIComponent(tab.path));
+      if (data.text !== tab.saved) {
+        tab.text = data.text; tab.saved = data.text; tab.folded = new Set();
+        tab.hist = [{ text: data.text, a: 0, b: 0 }]; tab.redo = [];
+        refreshed.push(tab.path);
+      }
+    } catch (e) {
+      if (e.code === "not_found") { closedMissing.push(tab.path); }
+    }
+  }
+  if (closedMissing.length) {
+    const msg = t("refreshed_missing", { files: closedMissing.join(", ") });
+    S.tabs = S.tabs.filter(t2 => !closedMissing.includes(t2.path));
+    if (S.active >= S.tabs.length) S.active = S.tabs.length - 1;
+    if (S.active === -1 && S.tabs.length) S.active = 0;
+    if (S.active < 0) history.replaceState(null, "", location.pathname);
+    persistOpen();
+    uiAlert(msg);
+  }
+  renderTabs(); showEditor(); renderTree();
+  if (refreshed.length) flash(t("refreshed_files", { n: refreshed.length }));
+  else if (keptDirty.length) flash(t("refreshed_dirty", { n: keptDirty.length }), true);
+  else flash(t("refreshed"));
 }
 
 async function loadDir(dir) {
