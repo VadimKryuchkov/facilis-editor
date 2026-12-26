@@ -8,7 +8,8 @@
 
 <p align="center">
   <a href="https://github.com/VadimKryuchkov/facilis-editor/actions/workflows/ci.yaml"><img src="https://github.com/VadimKryuchkov/facilis-editor/actions/workflows/ci.yaml/badge.svg" alt="CI"></a>
-  <a href="facilis/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
+  <a href="https://github.com/VadimKryuchkov/facilis-editor/security/code-scanning"><img src="https://github.com/VadimKryuchkov/facilis-editor/actions/workflows/github-code-scanning/codeql/badge.svg" alt="CodeQL"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant%20app-amd64%20%7C%20aarch64-41BDF5.svg" alt="Home Assistant app, amd64 and aarch64">
 </p>
 
