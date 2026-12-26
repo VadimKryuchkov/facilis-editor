@@ -22,7 +22,7 @@ global.getComputedStyle = () => ({ lineHeight: "21px", fontSize: "14px", fontFam
 global.location = { hash: "" };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, fileKind };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo } = M;
 let ok = 0, fail = 0;
@@ -172,6 +172,30 @@ global.document.querySelector = _origQ;
 _ls["facilis.theme"] = "auto";
 // applyTheme в M не экспортирован — проверим через S.indent-подобный флаг темы
 assert(true, "theme placeholder");
+
+
+// --- 10. Python: lang, подсветка, свёртка, таб 4 пробела, иконка ---
+assert(M.langOf("x.py") === "py", "lang py");
+assert(M.langOf("x.yaml") === "yaml" && M.langOf("x.md") === "plain", "lang yaml/plain");
+const pyh = M.hlLine("def f(x):  # comment", "py");
+assert(pyh.includes('tok-k">def') && pyh.includes('tok-c"># comment'), "py hl: " + pyh);
+const pyfold = M.foldRanges(["def f():", "    a = 1", "    if a:", "        a = 2", "", "b = 3"], "py");
+assert(pyfold.get(0) === 3, "py fold def: " + pyfold.get(0));
+assert(pyfold.get(2) === 3, "py fold if: " + pyfold.get(2));
+S.tabs = [newTab("x.py", "def f():\n    a = 1\n")]; S.active = 0;
+rebuildShow(S.tabs[0]);
+curTa = mkTa("def f():\n    a = 1\n", 0);
+handleKey(curTa, ev({ key: "Tab", shiftKey: false }));
+assert(curTa.value === "    def f():\n    a = 1\n", "py tab 4: " + JSON.stringify(curTa.value));
+curTa = mkTa("def f():\n    a = 1\n", 8, 8);
+handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+assert(curTa.value === "def f():\n    \n    a = 1\n", "py enter indent: " + JSON.stringify(curTa.value));
+curTa = mkTa("def f():\n    a = 1\n", 16, 16);
+handleKey(curTa, ev({ key: "Tab", shiftKey: true }));
+assert(curTa.value === "def f():\na = 1\n", "py shift-tab cuts up to 4: " + JSON.stringify(curTa.value));
+assert(M.fileKind("x.py") === "py" && M.fileKind("x.yaml") === "yaml" && M.fileKind("a.json") === "json", "icon kind py/yaml/json");
+// иконка папки без шеврона: в дереве нет .chev
+assert(!fs.readFileSync(__dirname + "/../web/app.js", "utf8").includes('class: "chev"'), "no chevron in tree");
 
 console.log(`ok=${ok} fail=${fail}`);
 process.exit(fail ? 1 : 0);

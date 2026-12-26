@@ -88,6 +88,7 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .node .ico-yaml { color: #e0a95a; }
 .node .ico-json { color: #6fc3a0; }
 .node .ico-file { color: var(--muted); }
+.node .ico-py { color: #4b8bbe; }
 .node.dir::before { content: none; }
 
 /* --- Направляющие отступов --- */

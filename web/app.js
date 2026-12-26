@@ -54,6 +54,50 @@ function hlLine(line, lang) {
       .replace(/\b(true|false|null)\b/g, '<span class="tok-n">$1</span>')
       .replace(/(?<![\w"])(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\w"])/g, '<span class="tok-n">$1</span>');
   }
+  if (lang === "py") {
+    // посимвольный разбор: строки, комментарий, ключевые слова, числа, декораторы
+    const KW = /^(def|class|return|if|elif|else|for|while|in|not|and|or|is|None|True|False|import|from|as|try|except|finally|with|pass|break|continue|lambda|yield|global|nonlocal|assert|raise|del|async|await)\b/;
+    let out = "", i = 0;
+    while (i < line.length) {
+      const ch = line[i];
+      if (ch === "#") { out += '<span class="tok-c">' + esc(line.slice(i)) + "</span>"; break; }
+      if (ch === '"' || ch === "'") {
+        const tri = line.slice(i, i + 3) === ch + ch + ch;
+        const q = tri ? ch + ch + ch : ch;
+        let j = i + q.length;
+        while (j < line.length) {
+          if (line[j] === "\\") { j += 2; continue; }
+          if (line.slice(j, j + q.length) === q) { j += q.length; break; }
+          j++;
+        }
+        out += '<span class="tok-s">' + esc(line.slice(i, j)) + "</span>";
+        i = j;
+        continue;
+      }
+      const rest = line.slice(i);
+      const m = rest.match(KW);
+      if (m && (i === 0 || /[\s(\[:,=]/.test(line[i - 1]))) {
+        out += '<span class="tok-k">' + m[1] + "</span>";
+        i += m[1].length;
+        continue;
+      }
+      if (ch === "@" && /^@[\w.]+/.test(rest) && !line.slice(0, i).trim()) {
+        const m2 = rest.match(/^@[\w.]+/)[0];
+        out += '<span class="tok-p">' + m2 + "</span>";
+        i += m2.length;
+        continue;
+      }
+      const m3 = rest.match(/^\d+(?:\.\d+)?/);
+      if (m3 && (i === 0 || !/[\w.]/.test(line[i - 1]))) {
+        out += '<span class="tok-n">' + m3[0] + "</span>";
+        i += m3[0].length;
+        continue;
+      }
+      out += esc(ch);
+      i++;
+    }
+    return out;
+  }
   if (lang === "yaml") {
     let m = e.match(/^(\s*)(#.*)$/);
     if (m) return m[1] + '<span class="tok-c">' + m[2] + "</span>";
@@ -75,11 +119,13 @@ function langOf(path) {
   const ext = (path.split(".").pop() || "").toLowerCase();
   if (ext === "yaml" || ext === "yml") return "yaml";
   if (ext === "json") return "json";
+  if (ext === "py") return "py";
   return "plain";
 }
 
 // --- Направляющие отступов (линии или радужные блоки) ---
-function guideHtml(line) {
+function guideHtml(line, unit) {
+  const u = unit || 2;
   const m = line.match(/^ */);
   const n = m ? m[0].length : 0;
   if (!n) return { pre: "", rest: line };
@@ -87,10 +133,10 @@ function guideHtml(line) {
   if (S.indent === "off") out = " ".repeat(n);
   else {
     let i = 0, lvl = 0;
-    for (; i + 2 <= n; i += 2, lvl++) {
+    for (; i + u <= n; i += u, lvl++) {
       out += S.indent === "rainbow"
-        ? '<span class="igr r' + (lvl % 6) + '">  </span>'
-        : '<span class="igl">  </span>';
+        ? '<span class="igr r' + (lvl % 6) + '">' + " ".repeat(u) + "</span>"
+        : '<span class="igl">' + " ".repeat(u) + "</span>";
     }
     if (i < n) out += " ".repeat(n - i);
   }
@@ -114,6 +160,17 @@ function foldRanges(lines, lang) {
         if (!lines[j].trim()) continue;
         // список может стоять на одном уровне с ключом: list:\n- x
         if (ind[j] > ind[i] || (isKey && ind[j] === ind[i] && /^-\s/.test(lines[j].trim()))) last = j; else break;
+      }
+      if (last > i) r.set(i, last);
+    }
+  } else if (lang === "py") {
+    const ind = lines.map(l => l.match(/^ */)[0].length);
+    for (let i = 0; i < lines.length; i++) {
+      if (!lines[i].trim()) continue;
+      let last = -1;
+      for (let j = i + 1; j < lines.length; j++) {
+        if (!lines[j].trim()) continue;
+        if (ind[j] > ind[i]) last = j; else break;
       }
       if (last > i) r.set(i, last);
     }
@@ -202,10 +259,21 @@ function paintHighlight() {
   const lang = langOf(tab.path);
   const errLine = tab.errors && tab.errors.length ? tab.errors[0].line : 0;
   const lines = ta.value.split("\n");
+  let inTriple = null;  // python: внутри строки, открытой тройной кавычкой
   pre.innerHTML = lines.map((l, i) => {
     const mi = tab.show && tab.show[i] ? tab.show[i].mi : i;
-    const g = guideHtml(l);
-    const html = g.pre + hlLine(g.rest, lang);
+    const g = guideHtml(l, lang === "py" ? 4 : 2);
+    let html;
+    if (lang === "py" && inTriple) {
+      html = g.pre + '<span class="tok-s">' + esc(g.rest) + "</span>";
+      if (g.rest.includes(inTriple)) inTriple = null;
+    } else {
+      if (lang === "py") {
+        const t3 = g.rest.match(/"""|\'\'\'/g) || [];
+        if (t3.length % 2 === 1) inTriple = t3[t3.length - 1];
+      }
+      html = g.pre + hlLine(g.rest, lang);
+    }
     return errLine && mi === errLine - 1 ? '<span class="errline">' + html + "</span>" : html;
   }).join("\n") + "\n";
   pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft;
@@ -260,12 +328,14 @@ const ICONS = {
   dir: '<svg viewBox="0 0 16 16"><path d="M1.5 3.5h4.2l1.5 1.8h7.3v7.2H1.5z" fill="currentColor"/></svg>',
   yaml: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M5.5 6.5h5M5.5 9h5M5.5 11.5h3" stroke="currentColor"/></svg>',
   json: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M7 5.5c-1 0-1 .8-1 1.3 0 .5-.4.8-1 .8.6 0 1 .3 1 .8 0 .5 0 1.3 1 1.3M9 5.5c1 0 1 .8 1 1.3 0 .5.4.8 1 .8-.6 0-1 .3-1 .8 0 .5 0 1.3-1 1.3" fill="none" stroke="currentColor"/></svg>',
+  py: '<svg viewBox="0 0 16 16"><path d="M8 1.8c-2.2 0-3.6.9-3.6 2.6v1.4h3.6v.6H3.3C2 6.4 1.2 7.6 1.2 9.4c0 1.9 1 2.9 2.6 2.9h1.2v-1.6c0-1.4 1-2.4 2.4-2.4h2.4c1.3 0 2.2-.9 2.2-2.2V4.4c0-1.7-1.4-2.6-4-2.6zM6.2 3a.6.6 0 1 1 0 1.2.6.6 0 0 1 0-1.2z" fill="currentColor"/><path d="M8 14.2c2.2 0 3.6-.9 3.6-2.6v-1.4H8v-.6h4.7c1.3 0 2.1-1.2 2.1-3 0-1.9-1-2.9-2.6-2.9h-1.2v1.6c0 1.4-1 2.4-2.4 2.4H6.2c-1.3 0-2.2.9-2.2 2.2v1.7c0 1.7 1.4 2.6 4 2.6zm1.8-1.2a.6.6 0 1 1 0-1.2.6.6 0 0 1 0 1.2z" fill="currentColor" opacity=".55"/></svg>',
   file: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/></svg>'
 };
 function fileKind(name) {
   const ext = (name.split(".").pop() || "").toLowerCase();
   if (ext === "yaml" || ext === "yml") return "yaml";
   if (ext === "json") return "json";
+  if (ext === "py") return "py";
   return "file";
 }
 function ico(kind) {
@@ -296,7 +366,6 @@ function dirChildren(dir) {
     if (it.is_dir) {
       const open = S.expanded.has(rel);
       const n = el("div", { class: "node dir" + (open ? " open" : "") },
-        el("span", { class: "chev" }, open ? "▾" : "▸"),
         ico("dir"),
         el("span", { class: "name" }, it.name),
         el("span", { class: "acts" }, el("button", { title: t("new_file"), onclick: e => { e.stopPropagation(); newFile(rel); } }, "+"),
@@ -819,6 +888,8 @@ function handleKey(ta, e) {
   }
   const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
   const lang = langOf(tab.path);
+  const unit = lang === "py" ? 4 : 2;
+  const sp = " ".repeat(unit);
   if (e.key === "Tab") {
     e.preventDefault();
     if (e.shiftKey) {
@@ -827,7 +898,7 @@ function handleKey(ta, e) {
       const block = v.slice(ls, le).split("\n");
       let firstCut = 0, total = 0;
       const out = block.map((l, i) => {
-        const cut = Math.min(2, (l.match(/^ */)[0] || "").length);
+        const cut = Math.min(unit, (l.match(/^ */)[0] || "").length);
         if (i === 0) firstCut = cut;
         total += cut;
         return l.slice(cut);
@@ -836,19 +907,19 @@ function handleKey(ta, e) {
     } else if (a !== b && v.slice(a, b).includes("\n")) {
       const ls = v.lastIndexOf("\n", a - 1) + 1;
       const le = v.indexOf("\n", b) === -1 ? v.length : v.indexOf("\n", b);
-      const block = v.slice(ls, le).split("\n").map(l => "  " + l);
-      replaceRange(ta, ls, le, block.join("\n"), a + 2, b + 2 * block.length);
+      const block = v.slice(ls, le).split("\n").map(l => sp + l);
+      replaceRange(ta, ls, le, block.join("\n"), a + unit, b + unit * block.length);
     } else {
-      replaceRange(ta, a, b, "  ", a + 2);
+      replaceRange(ta, a, b, sp, a + unit);
     }
     return true;
   }
-  if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && (lang === "yaml" || lang === "json")) {
+  if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && (lang === "yaml" || lang === "json" || lang === "py")) {
     const ls = v.lastIndexOf("\n", a - 1) + 1;
     const line = v.slice(ls, a);
     const indent = (line.match(/^ */)[0] || "");
     const trimmed = line.trim();
-    const extra = /:$/.test(trimmed) || trimmed === "-" || /^-\s/.test(trimmed) ? "  " : "";
+    const extra = /:$/.test(trimmed) || trimmed === "-" || /^-\s/.test(trimmed) ? sp : "";
     if (!indent && !extra) return false;
     e.preventDefault();
     const ins = "\n" + indent + extra;
