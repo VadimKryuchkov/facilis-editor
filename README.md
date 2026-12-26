@@ -22,14 +22,29 @@ Facilis Editor is a Home Assistant app (add-on) that opens a panel in the sideba
 ## Features
 
 - **File tree and tabs** of the configuration folder; hidden files, databases and logs stay hidden.
-- **YAML and JSON syntax** highlighting, errors with line and column while typing, line numbers, code folding, indent guides.
+- **YAML and JSON syntax** highlighting, errors with line and column while typing, line numbers, code folding.
 - **Invalid files are never saved** — the error clears as soon as it is fixed.
-- **Config check** after every save; **Reload** (`homeassistant.reload_all`) and **Restart** only when the check passed and there are no unsaved changes.
-- **Version history in git** — every save is a commit; diff and restore any file from the status bar.
-- **Entity autocompletion** from your Home Assistant, undo/redo, Python files, 23 interface languages.
-- **Own AppArmor profile** (security rating 8/8), no host network, no privileged mode.
+- **Indentation**: Tab/Shift+Tab in steps of 2 spaces, auto-indent after `key:` and `-`; guides drawn as lines, rainbow blocks or off.
+- **Config check** after every save, with the result tied to the configuration revision: stale results are marked, a series of saves triggers one check. Click the status badge to check again.
+- **Reload** (`homeassistant.reload_all`) and **Restart** from the status bar — only when the check passed and there are no unsaved changes.
+- **Version history in git** — every save is a commit; click the saved/modified badge for the history, a diff of any commit and restore of an earlier version.
+- **Entity autocompletion** from your Home Assistant, by substring of `entity_id`.
+- **Undo/redo** (Ctrl+Z / Ctrl+Shift+Z, works in the Russian keyboard layout), **find** in the file (Ctrl+F), **refresh** that reloads open clean tabs and asks before dropping unsaved edits.
+- **Python files** (`.py`): highlighting, folding, 4-space indent, editing and saving.
+- **Themes**: dark, light or follow the app; font size 12–20 px; the last open tabs come back after a reload.
+- **23 interface languages** (see [Translations](#translations)).
+- **Own AppArmor profile** (security rating 8/8), ingress login through Home Assistant, no host network, no privileged mode.
+- **One static binary** (Rust, musl) for amd64 and aarch64; the sidebar entry can show the Facilis mark.
 
 ## Installation
+
+### Quick install
+
+[![Open your Home Assistant instance and show the add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVadimKryuchkov%2Ffacilis-editor)
+
+Click the button, then install **Facilis Editor** from the app store and start it.
+
+### Manual
 
 1. In Home Assistant open **Settings → Apps → App store**, click the three dots in the top right and choose **Repositories**.
 2. Add `https://github.com/VadimKryuchkov/facilis-editor` and install **Facilis Editor**.
@@ -48,6 +63,10 @@ The app copies the icon module to `/config/www/facilis-icons.js` on every start.
 ## Configuration
 
 Two options on the **Configuration** tab: `log_level` (`debug`, `info`, `warning`, `error`) and `language` (`auto` or any locale code). Full documentation: [English](facilis/DOCS.md) · [Русский](docs/DOCS.ru.md) · [Deutsch](docs/DOCS.de.md) · [Nederlands](docs/DOCS.nl.md) · [Français](docs/DOCS.fr.md) · [中文](docs/DOCS.zh-Hans.md)
+
+## Translations
+
+The interface is translated into 23 languages, and the documentation into Russian, German, Dutch, French and Chinese. **All translations except Russian are machine translations and have not been reviewed by a native speaker** — wording may be off. Corrections are very welcome: `web/i18n.js` holds the interface strings, `facilis/DOCS.md` and `docs/DOCS.*.md` the documentation. A pull request with even one fixed string helps.
 
 ## Build from source
 
