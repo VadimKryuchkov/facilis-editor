@@ -1226,16 +1226,25 @@ function acClose() {
 
 const AC_SCROLL = 10, AC_HSCROLL = 8;
 
+// Autocompletion modules live in web/ac-<lang>.js (window.AC_MODULES[lang]); a language with
+// no module simply gets no suggestions.
+function acModule(lang) {
+  const mods = window.AC_MODULES || {};
+  if (!mods[lang]) return null;
+  return mods[lang];
+}
+
 function acUpdate() {
   const ta = $("#editor");
   const tab = S.tabs[S.active];
   if (!ta || !tab || S.ac.justAccepted) { S.ac.justAccepted = false; acClose(); return; }
   const lang = langOf(tab.path);
-  if (lang !== "yaml" && lang !== "json") { acClose(); return; }
+  const mod = acModule(lang);
+  if (!mod) { acClose(); return; }
   const { word, start, end } = entityWord(ta);
   if (!word) { acClose(); return; }
   const needle = word.toLowerCase();
-  const items = S.entities.filter(e => e.includes(needle)).slice(0, 12);
+  const items = (mod.items() || []).filter(e => e.includes(needle)).slice(0, 12);
   if (!items.length) { acClose(); return; }
   S.ac = { on: true, items, idx: 0, start, end, justAccepted: false };
   acRender();

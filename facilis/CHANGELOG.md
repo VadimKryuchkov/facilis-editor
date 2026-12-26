@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.8
+
+- **Autocompletion only where it makes sense**: entity suggestions come from a per-language module
+  (`web/ac-yaml.js`), so JSON and other files no longer show the entity list; a new language is a
+  new module, `acUpdate` picks it by the file type.
+
 ## 0.12.7
 
 - **Syntax errors: all of them, not the first one.** `syntax.rs` now finds one error per line, up to

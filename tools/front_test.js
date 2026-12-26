@@ -22,8 +22,9 @@ global.getComputedStyle = () => ({ lineHeight: "21px", fontSize: "14px", fontFam
 global.location = { hash: "", pathname: "/" };
 global.history = { replaceState(){} };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
+const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -570,6 +571,27 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(marked === 2, "both error lines highlighted: " + marked);
   M.renderStatus();
   assert(S.tabs[0].errors.length === 2, "both errors kept on the tab");
+  global.document.querySelector = _q;
+}
+
+// --- 40. Autocompletion only in YAML: no module for the language means no suggestions ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
+  S.entities = ["sensor.temp_living"];
+  // JSON has no module — entities do not pop up there
+  S.tabs = [newTab("x.json", "{\"entity_id\": \"sensor.\"}")]; S.active = 0;
+  rebuildShow(S.tabs[0]);
+  curTa = mkTa("{\"entity_id\": \"sensor.", 22);
+  acUpdate();
+  assert(S.ac.on === false, "json has no autocompletion");
+  // YAML still has it
+  S.tabs = [newTab("x.yaml", "entity_id: sensor.")]; S.active = 0;
+  rebuildShow(S.tabs[0]);
+  curTa = mkTa("entity_id: sensor.", 18);
+  acUpdate();
+  assert(S.ac.on === true && S.ac.items.length === 1, "yaml autocompletion still works");
+  S.ac.on = false;
   global.document.querySelector = _q;
 }
 
