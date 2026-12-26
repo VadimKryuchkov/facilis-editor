@@ -1,6 +1,6 @@
 // Проверка фронта без браузера: node tools/front_test.js
 const fs = require("fs");
-const node = () => ({ setAttribute(){}, addEventListener(){}, append(){}, remove(){}, insertBefore(){}, firstChild:null, style:{}, className:"", textContent:"", innerHTML:"", scrollTop:0, scrollLeft:0, clientHeight:400, clientWidth:600, scrollHeight:400, scrollWidth:600, offsetHeight:20, offsetTop:0, children:[], classList:{ add(){}, remove(){}, toggle(){}, contains: () => false }, getBoundingClientRect: () => ({ width: 600, height: 400 }), querySelector: () => null, querySelectorAll: () => [] });
+const node = () => ({ attrs: {}, setAttribute(k, v){ this.attrs[k] = v; }, addEventListener(){}, append(){}, remove(){}, insertBefore(){}, firstChild:null, style:{}, className:"", textContent:"", innerHTML:"", scrollTop:0, scrollLeft:0, clientHeight:400, clientWidth:600, scrollHeight:400, scrollWidth:600, offsetHeight:20, offsetTop:0, children:[], classList:{ add(){}, remove(){}, toggle(){}, contains: () => false }, focus(){}, getBoundingClientRect: () => ({ width: 600, height: 400 }), querySelector: () => null, querySelectorAll: () => [] });
 let curTa = null;
 const byId = {};
 const _ls = {};
@@ -11,11 +11,11 @@ global.document = {
   documentElement: { dataset: {}, style: { setProperty(){} } },
   querySelector: (sel) => {
     if (sel === "#editor") return curTa;
-    if (["#highlight", "#gutter", "#status", "#errbox", "#tabs", "#codeArea", "#ac", "#acList", "#acThumb", "#acHThumb"].includes(sel)) { const n = (byId[sel] = byId[sel] || node()); if (sel === "#tabs") n.clientWidth = 800; return n; }
+    if (["#highlight", "#gutter", "#status", "#errbox", "#tabs", "#codeArea", "#ac", "#acList", "#acThumb", "#acHThumb", "#findBar", "#docV", "#docH"].includes(sel)) { const n = (byId[sel] = byId[sel] || node()); if (sel === "#tabs") n.clientWidth = 800; return n; }
     return null;
   },
   createElement: (tag) => tag === "canvas" ? { getContext: () => ({ measureText: () => ({ width: 8 }), font: "" }) } : node(),
-  createTextNode: () => ({}), createDocumentFragment: () => ({ append(){}, children:[] }), addEventListener(){}, body: { append(){} }
+  createTextNode: () => ({}), createDocumentFragment: () => ({ append(){}, children:[] }), addEventListener(){}, removeEventListener(){}, activeElement: null, body: { append(){} }
 };
 global.navigator = { language: "ru" };
 global.getComputedStyle = () => ({ lineHeight: "21px", fontSize: "14px", fontFamily: "monospace" });
@@ -23,12 +23,12 @@ global.location = { hash: "", pathname: "/" };
 global.history = { replaceState(){} };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, fileKind, saveActive, haRelevant, removeTabAt };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt } = M;
 let ok = 0, fail = 0;
 const assert = (c, m) => { if (c) ok++; else { fail++; console.log("FAIL", m); } };
-function mkTa(val, a, b) { return { value: val, selectionStart: a, selectionEnd: b == null ? a : b, setSelectionRange(x, y){ this.selectionStart = x; this.selectionEnd = y; } }; }
+function mkTa(val, a, b) { return { value: val, selectionStart: a, selectionEnd: b == null ? a : b, dataset: {}, style: {}, focus(){}, setSelectionRange(x, y){ this.selectionStart = x; this.selectionEnd = y; } }; }
 const ev = (o) => Object.assign({ preventDefault(){} }, o);
 const newTab = (path, text) => ({ path, text, saved: text, errors: [], scroll: 0, folded: new Set(), show: [], ranges: new Map(), hist: [{ text, a: 0, b: 0 }], redo: [] });
 
@@ -173,10 +173,22 @@ acUpdate();
 assert(S.ac.on === false, "empty word closes ac");
 global.document.querySelector = _origQ;
 
-// --- 9. Тема: авто по prefers-color-scheme ---
-_ls["facilis.theme"] = "auto";
-// applyTheme в M не экспортирован — проверим через S.indent-подобный флаг темы
-assert(true, "theme placeholder");
+// --- 9. Тема: авто по prefers-color-scheme, явные dark/light ---
+{
+  const mm = global.window.matchMedia;
+  let dark = true;
+  global.window.matchMedia = () => ({ matches: dark, addEventListener(){} });
+  _ls["facilis.theme"] = "auto";
+  M.applyTheme(); assert(document.documentElement.dataset.theme === "dark", "theme auto dark: " + document.documentElement.dataset.theme);
+  dark = false;
+  M.applyTheme(); assert(document.documentElement.dataset.theme === "light", "theme auto light: " + document.documentElement.dataset.theme);
+  _ls["facilis.theme"] = "dark";
+  M.applyTheme(); assert(document.documentElement.dataset.theme === "dark", "theme forced dark");
+  _ls["facilis.theme"] = "light";
+  M.applyTheme(); assert(document.documentElement.dataset.theme === "light", "theme forced light");
+  _ls["facilis.theme"] = "auto";
+  global.window.matchMedia = mm;
+}
 
 
 // --- 10. Python: lang, подсветка, свёртка, таб 4 пробела, иконка ---
@@ -446,10 +458,204 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(synSrc.includes("duplicate_keys_and_multidoc_allowed_like_ha"), "syntax duplicate/multidoc test present");
 }
 
-  global.__racePromise.then(() => {
-    console.log(`ok=${ok} fail=${fail}`);
-    process.exit(fail ? 1 : 0);
-  });
+// --- 36. Никаких браузерных alert/confirm/prompt (FR-028) и полная парность ключей ru/en (FR-013) ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  const code = appSrc.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map(l => l.replace(/(^|[^:"'])\/\/.*$/, "$1")).join("\n");
+  assert(!/(^|[^.\w])(alert|confirm|prompt)\(/.test(code), "no native alert/confirm/prompt in app.js");
+  const i18nSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
+  const keys = (name) => {
+    const start = i18nSrc.indexOf(name + ": {");
+    const end = i18nSrc.indexOf("\n  }", start);
+    return [...i18nSrc.slice(start, end).matchAll(/^\s{4}([a-z0-9_]+):/gm)].map(m => m[1]);
+  };
+  const ru = keys("ru"), en = keys("en");
+  assert(ru.length > 50 && ru.length === en.length, "ru/en key counts: " + ru.length + "/" + en.length);
+  assert(ru.every(k => en.includes(k)) && en.every(k => ru.includes(k)), "ru/en keys identical");
+  assert(!/[А-Яа-яЁё]/.test(code), "no hardcoded Russian strings in app.js outside comments");
+}
+
+// --- 37. Отмена/повтор: новая правка очищает redo; после reject сохранение не идёт ---
+global.__undoSaveTest = async () => {
+  S.tabs = [newTab("u.yaml", "a: 1\n")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("a: 1\n", 0);
+  const tab = S.tabs[0];
+  tab.text = "a: 2\n"; pushUndo(tab);
+  tab.text = "a: 3\n"; pushUndo(tab);
+  undo();
+  assert(tab.text === "a: 2\n", "undo step: " + JSON.stringify(tab.text));
+  assert(tab.redo.length === 1, "redo has 1: " + tab.redo.length);
+  tab.text = "a: 9\n"; pushUndo(tab);
+  assert(tab.redo.length === 0, "new edit clears redo: " + tab.redo.length);
+  redo();
+  assert(tab.text === "a: 9\n", "redo after cleared is no-op: " + JSON.stringify(tab.text));
+
+  // синтаксическая ошибка: POST /api/file не уходит, вкладка остаётся грязной
+  const calls = [];
+  global.fetch = (url, opts) => {
+    calls.push((opts && opts.method || "GET") + " " + url);
+    if (String(url).includes("api/syntax")) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ errors: [{ line: 2, column: 1, code: "tab_indent", message: "tab" }] }) });
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ path: "u.yaml", text: "a: 1\n" }) });
+  };
+  S.tabs = [newTab("u.yaml", "a: 1\n")]; S.tabs[0].text = "a:\n\tb: 1\n"; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa(S.tabs[0].text, 0);
+  await M.saveActive();
+  assert(!calls.some(x => x.startsWith("POST api/file")), "syntax error blocks POST: " + JSON.stringify(calls));
+  assert(S.tabs[0].saved === "a: 1\n" && S.tabs[0].errors.length === 1, "tab keeps saved text and errors");
+};
+
+// --- 38. Автодополнение: не больше 12 пунктов; www/themes не двигают ревизию проверки HA ---
+{
+  const _q = global.document.querySelector;
+  curTa = mkTa("entity_id: s", 12);
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
+  S.tabs = [newTab("x.yaml", "entity_id: s")]; S.active = 0; rebuildShow(S.tabs[0]);
+  S.entities = Array.from({ length: 20 }, (_, i) => "sensor.s" + i);
+  acUpdate();
+  assert(S.ac.on === true && S.ac.items.length === 12, "ac capped at 12: " + S.ac.items.length);
+  global.document.querySelector = _q;
+
+  const before = M.haRevs().haRev;
+  M.haTouched("www/theme.css");
+  assert(M.haRevs().haRev === before, "www/ does not bump haRev");
+  M.haTouched("themes/x.yaml");
+  assert(M.haRevs().haRev === before, "themes/ does not bump haRev");
+  M.haTouched("packages/a.yaml");
+  assert(M.haRevs().haRev === before + 1, "config path bumps haRev: " + M.haRevs().haRev + " vs " + before);
+}
+
+// --- 30. Поиск по файлу (Ctrl+F): переход вперёд/назад по совпадениям ---
+{
+  const _q = global.document.querySelector;
+  const findInput = { value: "1", focus(){}, select(){} };
+  global.document.querySelector = (sel) => sel === "#findInput" ? findInput : sel === "#findBar" ? (byId[sel] = byId[sel] || node()) : _q(sel);
+  S.tabs = [newTab("x.yaml", "a: 1\nb: 2\nc: 1\n")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("a: 1\nb: 2\nc: 1\n", 0);
+  M.findJump(1);
+  assert(curTa.selectionStart === 3 && curTa.selectionEnd === 4, "find first: " + curTa.selectionStart);
+  M.findJump(1);
+  assert(curTa.selectionStart === 13 && curTa.selectionEnd === 14, "find next: " + curTa.selectionStart);
+  M.findJump(1);
+  assert(curTa.selectionStart === 3, "find wraps around: " + curTa.selectionStart);
+  M.findJump(-1);
+  assert(curTa.selectionStart === 13, "find back: " + curTa.selectionStart);
+  findInput.value = "zzz";
+  M.findJump(1);
+  assert(curTa.selectionStart === 13, "find no match keeps selection: " + curTa.selectionStart);
+  global.document.querySelector = _q;
+}
+
+// --- 31. Сворачивание: клик по маркеру скрывает строки, повторный — возвращает ---
+{
+  S.tabs = [newTab("x.yaml", "a:\n  b: 1\nc: 2\n")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("a:\n  b: 1\nc: 2\n", 0);
+  M.toggleFold(0);
+  assert(curTa.value === "a:\nc: 2\n", "fold hides block: " + JSON.stringify(curTa.value));
+  assert(S.tabs[0].folded.has(0), "folded set has 0");
+  assert(S.tabs[0].text === "a:\n  b: 1\nc: 2\n", "fold keeps model text");
+  M.toggleFold(0);
+  assert(curTa.value === "a:\n  b: 1\nc: 2\n", "unfold restores: " + JSON.stringify(curTa.value));
+}
+
+// --- 32. Последние открытые вкладки: persistOpen пишет tabs и active в localStorage ---
+{
+  S.tabs = [newTab("a.yaml", "a: 1\n"), newTab("b.yaml", "b: 1\n")]; S.active = 1;
+  M.persistOpen();
+  const saved = JSON.parse(_ls["facilis.open"]);
+  assert(saved.tabs.length === 2 && saved.tabs[0] === "a.yaml" && saved.active === "b.yaml", "persistOpen: " + _ls["facilis.open"]);
+}
+
+// --- 33. Блок «Перезапуск»: доступен только при valid, свежей проверке и без несохранённых вкладок ---
+global.__restartTest = async () => {
+  const _ce = global.document.createElement;
+  const buttons = [];
+  global.document.createElement = (tag) => { const n = _ce(tag); if (tag === "button") buttons.push(n); return n; };
+  const lastBtn = () => buttons[buttons.length - 1];
+  global.fetch = () => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ result: "valid", errors: null, warnings: null }) });
+  S.tabs = [newTab("x.yaml", "a: 1\n")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("a: 1\n", 0);
+  S.haCheck = null;
+  await M.checkHA({ force: true });
+  M.renderRestartBlock();
+  assert(lastBtn().attrs.disabled === undefined, "restart enabled after fresh valid check");
+  S.tabs[0].text = "a: 2\n"; // несохранённые правки — перезапуск нельзя
+  M.renderRestartBlock();
+  assert(lastBtn().attrs.disabled !== undefined, "restart disabled when tab is dirty");
+  S.tabs[0].text = "a: 1\n";
+  S.haCheck = { result: "invalid", errors: "bad", warnings: null };
+  M.renderRestartBlock();
+  assert(lastBtn().attrs.disabled !== undefined, "restart disabled when invalid");
+  global.document.createElement = _ce;
+};
+
+// --- 34. Закрытие грязной вкладки: подтверждение отменено — вкладка на месте ---
+const __closeTest = async () => {
+  const created = [];
+  const _ce = global.document.createElement;
+  global.document.createElement = (tag) => { const n = _ce(tag); created.push(n); return n; };
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#findBar" ? (byId[sel] = byId[sel] || node()) : _q(sel);
+  S.tabs = [newTab("a.yaml", "a: 1\n")]; S.tabs[0].text = "a: 2\n"; S.active = 0;
+  curTa = mkTa("a: 2\n", 0);
+  let p = M.closeTab(0);
+  await new Promise(r => setTimeout(r, 5));
+  const panel1 = created.filter(n => /dialog/.test(String(n.className))).pop();
+  assert(!!panel1 && typeof panel1._finish === "function", "dirty close opens dialog");
+  panel1._finish(false);
+  await p;
+  assert(S.tabs.length === 1 && S.tabs[0].path === "a.yaml", "cancel keeps tab: " + S.tabs.length);
+  created.length = 0;
+  p = M.closeTab(0);
+  await new Promise(r => setTimeout(r, 5));
+  const panel2 = created.filter(n => /dialog/.test(String(n.className))).pop();
+  panel2._finish(true);
+  await p;
+  assert(S.tabs.length === 0, "confirm closes tab: " + S.tabs.length);
+  global.document.createElement = _ce;
+  global.document.querySelector = _q;
+};
+
+// --- 35. Сохранение при конфликте: 409 -> подтверждение -> повтор без expect ---
+const __conflictTest = async () => {
+  const _q = global.document.querySelector;
+  const created = [];
+  const _ce = global.document.createElement;
+  global.document.createElement = (tag) => { const n = _ce(tag); created.push(n); return n; };
+  global.document.querySelector = (sel) => sel === "#findBar" ? (byId[sel] = byId[sel] || node()) : _q(sel);
+  const posts = [];
+  global.fetch = (url, opts) => {
+    if (String(url).includes("api/syntax")) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ errors: [] }) });
+    if (String(url).includes("api/file") && opts && opts.method === "POST") {
+      const body = JSON.parse(opts.body);
+      posts.push(body);
+      if (posts.length === 1) return Promise.resolve({ ok: false, status: 409, json: () => Promise.resolve({ code: "conflict" }) });
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, committed: true }) });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ path: "x.yaml", text: "a: 1\n" }) });
+  };
+  S.tabs = [newTab("x.yaml", "a: 1\n")]; S.tabs[0].text = "a: 2\n"; S.active = 0;
+  rebuildShow(S.tabs[0]); curTa = mkTa("a: 2\n", 0);
+  const p = M.saveActive();
+  await new Promise(r => setTimeout(r, 5));
+  const panel = created.filter(n => /dialog/.test(String(n.className))).pop();
+  assert(!!panel, "conflict opens confirm dialog");
+  panel._finish(true);
+  await p;
+  assert(posts.length === 2, "conflict retried: " + posts.length);
+  assert(posts[0].expect === "a: 1\n", "first POST carries expect: " + JSON.stringify(posts[0]));
+  assert(posts[1].expect === null, "retry drops expect: " + JSON.stringify(posts[1]));
+  assert(S.tabs[0].saved === "a: 2\n", "saved updated after retry");
+  global.document.createElement = _ce;
+  global.document.querySelector = _q;
+};
+
+  global.__racePromise
+    .then(__closeTest)
+    .then(() => global.__restartTest())
+    .then(() => global.__undoSaveTest())
+    .then(__conflictTest)
+    .then(() => {
+      console.log(`ok=${ok} fail=${fail}`);
+      process.exit(fail ? 1 : 0);
+    });
 });
-
-

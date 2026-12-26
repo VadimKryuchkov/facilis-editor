@@ -369,4 +369,47 @@ mod tests {
         let d = setup();
         assert_eq!(delete(d.path(), "packages").unwrap_err().code, "not_empty");
     }
+
+    #[test]
+    fn tree_excludes_www_community_logs_and_srv_dirs() {
+        let d = setup();
+        for p in ["www/community", "www/other", "zigbee2mqtt", "__pycache__", "deps", "tts", "image"] {
+            fs::create_dir_all(d.path().join(p)).unwrap();
+        }
+        for p in ["www/community/x.js", "www/other/a.js", "zigbee2mqtt/a.yaml", "deps/x.py", "tts/x.txt", "image/x.yaml", "x.log", "x.log.1", "x.tar"] {
+            fs::write(d.path().join(p), "x").unwrap();
+        }
+        let top: Vec<String> = list(d.path(), "").unwrap().into_iter().map(|e| e.name).collect();
+        assert!(top.contains(&"www".to_string()));
+        assert!(!top.contains(&"__pycache__".to_string()));
+        assert!(!top.contains(&"deps".to_string()) && !top.contains(&"tts".to_string()) && !top.contains(&"image".to_string()));
+        assert!(!top.contains(&"x.log".to_string()) && !top.contains(&"x.log.1".to_string()));
+        assert!(!top.contains(&"x.tar".to_string()));
+        let www: Vec<String> = list(d.path(), "www").unwrap().into_iter().map(|e| e.name).collect();
+        assert_eq!(www, vec!["other"]);
+        assert!(list(d.path(), "www/other").unwrap().iter().any(|e| e.name == "a.js"));
+        assert_eq!(list(d.path(), "www/community").unwrap_err().code, "denied");
+        assert_eq!(read(d.path(), "x.log").unwrap_err().code, "denied");
+    }
+
+    #[test]
+    fn tree_sorts_dirs_before_files_by_name() {
+        let d = setup();
+        for n in ["b.yaml", "a.yaml"] {
+            fs::write(d.path().join(n), "x: 1\n").unwrap();
+        }
+        fs::create_dir_all(d.path().join("zz")).unwrap();
+        let got: Vec<(String, bool)> = list(d.path(), "").unwrap().into_iter().map(|e| (e.name, e.is_dir)).collect();
+        let dirs: Vec<&String> = got.iter().filter(|x| x.1).map(|x| &x.0).collect();
+        let rest: Vec<&String> = got.iter().filter(|x| !x.1).map(|x| &x.0).collect();
+        assert!(dirs.contains(&&"zz".to_string()));
+        assert!(rest.windows(2).all(|w| w[0] <= w[1]), "files sorted: {rest:?}");
+        assert_eq!(got[0].1, true, "dirs first");
+    }
+
+    #[test]
+    fn read_dir_is_bad_request() {
+        let d = setup();
+        assert_eq!(read(d.path(), "packages").unwrap_err().code, "bad_request");
+    }
 }

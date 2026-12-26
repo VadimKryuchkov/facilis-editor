@@ -585,4 +585,67 @@ mod tests {
         let resp = app(st).oneshot(Request::builder().uri("/health").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(resp.status(), 200);
     }
+
+    #[test]
+    fn ingress_allows_only_supervisor_and_loopback() {
+        assert!(allowed(None));
+        assert!(allowed(Some("172.30.32.2:1234".parse().unwrap())));
+        assert!(allowed(Some("127.0.0.1:9999".parse().unwrap())));
+        assert!(!allowed(Some("192.168.1.50:1234".parse().unwrap())));
+    }
+
+    #[tokio::test]
+    async fn non_text_file_read_is_415() {
+        let (root, _d, st) = state();
+        std::fs::write(root.path().join("image.png"), [0u8, 1, 2]).unwrap();
+        let (s, v) = call(&st, "GET", "/api/file?path=image.png", None).await;
+        assert_eq!(s, 415);
+        assert_eq!(v["code"], "not_text");
+    }
+
+    #[tokio::test]
+    async fn file_ops_leave_commits_in_history() {
+        let (_r, _d, st) = state();
+        let (s, _) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"new.yaml","text":""}))).await;
+        assert_eq!(s, 200);
+        let (_, v) = call(&st, "GET", "/api/history?path=new.yaml", None).await;
+        assert_eq!(v.as_array().unwrap()[0]["message"], "edit new.yaml");
+        let (s, _) = call(&st, "POST", "/api/rename", Some(serde_json::json!({"from":"packages/x.yaml","to":"packages/y.yaml"}))).await;
+        assert_eq!(s, 200);
+        let (_, v) = call(&st, "GET", "/api/history?path=packages/y.yaml", None).await;
+        assert_eq!(v.as_array().unwrap()[0]["message"], "rename packages/x.yaml -> packages/y.yaml");
+        let (s, _) = call(&st, "POST", "/api/delete", Some(serde_json::json!({"path":"packages/y.yaml"}))).await;
+        assert_eq!(s, 200);
+        let (_, v) = call(&st, "GET", "/api/history?path=packages/y.yaml", None).await;
+        assert_eq!(v.as_array().unwrap()[0]["message"], "delete packages/y.yaml");
+    }
+
+    #[tokio::test]
+    async fn rename_to_existing_is_409() {
+        let (_r, _d, st) = state();
+        let (s, v) = call(&st, "POST", "/api/rename", Some(serde_json::json!({"from":"packages/x.yaml","to":"configuration.yaml"}))).await;
+        assert_eq!(s, 409);
+        assert_eq!(v["code"], "exists");
+    }
+
+    #[tokio::test]
+    async fn restore_commit_message_names_hash() {
+        let (_r, _d, st) = state();
+        let (_, v) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
+        let base = v.as_array().unwrap()[0]["hash"].as_str().unwrap().to_string();
+        call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a: 5\n"}))).await;
+        call(&st, "POST", "/api/restore", Some(serde_json::json!({"path":"configuration.yaml","hash":base}))).await;
+        let (_, v) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
+        let msg = v.as_array().unwrap()[0]["message"].as_str().unwrap().to_string();
+        assert_eq!(msg, format!("restore configuration.yaml to {}", &base[..7]));
+    }
+
+    #[tokio::test]
+    async fn body_over_limit_is_too_large() {
+        let (_r, _d, st) = state();
+        let big = format!("a: \"{}\"\n", "x".repeat(17 * 1024 * 1024));
+        let (s, v) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"big.yaml","text":big}))).await;
+        assert_eq!(s, 413);
+        assert_eq!(v["code"], "too_large");
+    }
 }
