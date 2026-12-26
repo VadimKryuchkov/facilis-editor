@@ -2,11 +2,13 @@
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for a security problem. Send a private report to
-**vadim@levia.team** with the steps to reproduce and the version of the app
+Please do not open a public issue for a security problem. Use GitHub's private
+vulnerability reporting: **Security → Report a vulnerability** on this repository
+(https://github.com/VadimKryuchkov/facilis-editor/security/advisories/new).
+Include the steps to reproduce and the version of the app
 (Settings → Apps → Facilis Editor).
 
-You can expect a first reply within a few days.
+You can also mail **vadim@levia.team**. You can expect a first reply within a few days.
 
 ## Scope
 
