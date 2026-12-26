@@ -616,6 +616,7 @@ function showEditor() {
     ta.value = ""; ta.disabled = true;
     status.innerHTML = "";
     status.append(el("span", {}, t("no_open_files")));
+    status.append(el("span", { class: "spacer", style: "flex:1" }));
     renderHaBadge(status);
     pre.innerHTML = ""; $("#gutter").innerHTML = "";
     $("#findBar").classList.remove("on");
@@ -633,23 +634,79 @@ function showEditor() {
 
 // Бейдж проверки конфига HA в статус-строке: клик по нему — принудительная перепроверка
 // (отдельной кнопки «Check HA config» в тулбаре больше нет).
+// Иконки нижнего тулбара
+const ST_ICONS = {
+  ok: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M2.5 8.5l3.4 3.4L13.5 4"/></svg>',
+  err: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
+  restart: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M13 8a5 5 0 1 1-1.5-3.6"/><path fill="currentColor" d="M13.2 2.2v3.4h-3.4z"/></svg>'
+};
+
+function stIcon(kind, cls) {
+  const s = el("span", { class: "st-ico " + (cls || "") });
+  s.innerHTML = ST_ICONS[kind] || "";
+  return s;
+}
+
 function renderHaBadge(status) {
   if (haRunning) {
-    status.append(el("span", { class: "dim" }, t("check_running")));
+    status.append(el("span", { class: "dim ha-block" }, t("check_running")));
     return;
   }
   if (!S.haCheck) return;
   const hc = S.haCheck;
   const stale = haCheckedRev !== haRev || S.tabs.some(t2 => t2.text !== t2.saved);
-  const staleMark = stale ? " · " + t("check_stale") : "";
   const recheck = () => checkHA({ force: true });
+  const wrap = el("span", { class: "ha-block" });
   if (hc.result === "valid") {
-    status.append(el("span", { class: (stale ? "dim link" : "ok") + " link", title: stale ? t("check_stale_hint") : t("click_details"), onclick: recheck }, t("check_valid") + staleMark));
+    wrap.append(el("span", { class: "ha-badge " + (stale ? "dim" : "ok") + " link",
+      title: stale ? t("check_stale_hint") : t("click_details"), onclick: recheck },
+      stIcon("ok", stale ? "dim" : "ok"), t("check_valid") + (stale ? " · " + t("check_stale") : "")));
   } else if (hc.result === "invalid") {
-    status.append(el("span", { class: "err link", title: t("click_details"), onclick: showCheckPopup }, t("check_invalid") + " ⓘ" + staleMark));
+    wrap.append(el("span", { class: "ha-badge err link", title: t("click_details"), onclick: showCheckPopup },
+      stIcon("err", "err"), t("check_invalid") + " ⓘ" + (stale ? " · " + t("check_stale") : "")));
   } else {
-    status.append(el("span", { class: "dim link", onclick: recheck }, (hc.errors || t("err_check_unavailable")) + staleMark));
+    wrap.append(el("span", { class: "ha-badge dim link", onclick: recheck },
+      stIcon("err", "dim"), (hc.errors || t("err_check_unavailable")) + (stale ? " · " + t("check_stale") : "")));
   }
+  status.append(wrap);
+  status.append(renderRestartBlock());
+}
+
+// Блок «Перезапуск»: доступен, только если проверка конфига пройдена (valid) и не устарела.
+function renderRestartBlock() {
+  const hc = S.haCheck || {};
+  const ok = hc.result === "valid" && !haRunning && haCheckedRev === haRev && !S.tabs.some(t2 => t2.text !== t2.saved);
+  // disabled ставим только когда нельзя: setAttribute("disabled", null) всё равно включает атрибут
+  const btn = el("button", { class: "restart-btn",
+    title: ok ? t("restart_title") : t("restart_disabled"), onclick: () => { if (ok) toggleRestartMenu(btn); } },
+    stIcon("restart"), t("restart"));
+  if (!ok) btn.setAttribute("disabled", "");
+  return el("span", { class: "restart-block" }, btn);
+}
+
+function toggleRestartMenu(btn) {
+  const old = $("#restartMenu");
+  if (old) { old.remove(); return; }
+  const menu = el("div", { id: "restartMenu" });
+  const item = (label, hint, action) => el("div", { class: "restart-item", onclick: async () => {
+    menu.remove();
+    if (!(await uiConfirm(t(action === "restart" ? "confirm_restart" : "confirm_reload")))) return;
+    try {
+      const r = await api("apply", { method: "POST", body: JSON.stringify({ mode: action }) });
+      flash(r && r.mode === "restart" ? t("restart_sent") : t("reload_sent"));
+      haRev++; // применяем — состояние конфига изменилось
+      scheduleHaCheck(1200);
+    } catch (e) { uiAlert(e.message); }
+  } }, el("div", {}, label), el("small", {}, hint));
+  menu.append(item(t("restart_reload"), t("restart_reload_hint"), "reload"));
+  menu.append(item(t("restart_full"), t("restart_full_hint"), "restart"));
+  const r = btn.getBoundingClientRect();
+  menu.style.right = Math.max(4, window.innerWidth - r.right) + "px";
+  menu.style.bottom = (window.innerHeight - r.top + 4) + "px";
+  document.body.append(menu);
+  setTimeout(() => document.addEventListener("mousedown", function close(e) {
+    if (!menu.contains(e.target) && e.target !== btn) menu.remove(); else setTimeout(() => document.addEventListener("mousedown", close), 0);
+  }), 0);
 }
 
 function renderStatus() {
@@ -658,6 +715,7 @@ function renderStatus() {
   status.innerHTML = "";
   if (!tab) {
     // без открытой вкладки — всё равно показываем результат проверки конфига (клик = перепроверить)
+    status.append(el("span", { class: "spacer", style: "flex:1" }));
     renderHaBadge(status);
     return;
   }
@@ -678,8 +736,8 @@ function renderStatus() {
       status.append(el("span", { class: "ok" }, t("syntax_ok")));
     }
   }
-  renderHaBadge(status);
   status.append(el("span", { class: "spacer", style: "flex:1" }));
+  renderHaBadge(status);
 }
 
 function showCheckPopup() {

@@ -36,6 +36,33 @@ pub fn check_config(base_url: &str, token: &str) -> Result<CheckResult, ApiError
     })
 }
 
+/// Применить конфигурацию HA: сервис homeassistant.reload_all (без перезагрузки) или
+/// homeassistant.restart (полная). Идёт через Core API тем же токеном (homeassistant_api).
+pub fn apply(base_url: &str, token: &str, mode: &str) -> Result<(), ApiError> {
+    let svc = match mode {
+        "reload" => "reload_all",
+        "restart" => "restart",
+        _ => return Err(ApiError::new("bad_request")),
+    };
+    if token.is_empty() {
+        return Err(ApiError::new("check_unavailable"));
+    }
+    let url = format!("{}/services/homeassistant/{svc}", base_url.trim_end_matches('/'));
+    ureq::post(&url)
+        .set("Authorization", &format!("Bearer {token}"))
+        .set("Content-Type", "application/json")
+        .timeout(std::time::Duration::from_secs(60))
+        .send_string("{}")
+        .map_err(|e| {
+            eprintln!("apply {svc}: {e}");
+            match e {
+                ureq::Error::Status(_, _) => ApiError::new("check_failed"),
+                _ => ApiError::new("check_unavailable"),
+            }
+        })?;
+    Ok(())
+}
+
 /// GET <base>/states с SUPERVISOR_TOKEN → список entity_id (для автодополнения).
 pub fn states(base_url: &str, token: &str) -> Result<Vec<String>, ApiError> {
     if token.is_empty() {
@@ -123,5 +150,27 @@ mod tests {
     #[test]
     fn states_without_token_is_unavailable() {
         assert_eq!(states("http://127.0.0.1:1", "").unwrap_err().code, "check_unavailable");
+    }
+
+    #[test]
+    fn apply_posts_service_and_checks_mode() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let n = s.read(&mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]).to_string();
+            tx.send(req.split(' ').nth(1).unwrap_or("").to_string()).unwrap();
+            let body = "[]";
+            let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+            let _ = s.write_all(resp.as_bytes());
+        });
+        let base = format!("http://{addr}/api");
+        apply(&base, "tok", "reload").unwrap();
+        assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap(), "/api/services/homeassistant/reload_all");
+        assert_eq!(apply(&base, "tok", "nope").unwrap_err().code, "bad_request");
+        assert_eq!(apply("http://127.0.0.1:1/api", "", "reload").unwrap_err().code, "check_unavailable");
     }
 }

@@ -323,6 +323,16 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(appSrc.includes('t("confirm_reload_changed"') && appSrc.includes("await uiConfirm(t(\"confirm_reload_changed\""), "dirty tab asks to reload");
 }
 
+
+// --- 22. Нижний тулбар: HA справа, иконки, блок Перезапуск (доступен только при valid) ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(appSrc.includes('status.append(el("span", { class: "spacer", style: "flex:1" }));\n  renderHaBadge(status);'), "ha block right-aligned (spacer first)");
+  assert(appSrc.includes("ST_ICONS") && appSrc.includes('stIcon("ok"') && appSrc.includes('stIcon("err"'), "check/error icons");
+  assert(/function renderRestartBlock[\s\S]{0,500}disabled/.test(appSrc), "restart button disabled unless valid");
+  assert(appSrc.includes('api("apply"') && appSrc.includes('"reload"') && appSrc.includes('"restart"'), "apply api call");
+}
+
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });

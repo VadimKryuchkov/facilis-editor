@@ -158,3 +158,20 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 #docH { position: absolute; left: 0; bottom: 2px; height: 7px; background: transparent; z-index: 4; }
 #docHThumb { position: absolute; top: 0; height: 7px; border-radius: 4px; background: var(--muted); opacity: .55; cursor: pointer; }
 #docHThumb:hover { opacity: .9; }
+
+/* --- Нижний тулбар: блок HA справа, иконки, перезапуск --- */
+.statusbar { gap: 10px; }
+.ha-block { display: inline-flex; align-items: center; gap: 6px; }
+.ha-badge { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.ha-badge.ok .st-ico, .st-ico.ok { color: var(--ok); }
+.ha-badge.err .st-ico, .st-ico.err { color: var(--err); }
+.st-ico { display: inline-flex; align-items: center; }
+.st-ico svg { display: block; }
+.restart-block { display: inline-flex; align-items: center; }
+.restart-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font-size: 12px; }
+.restart-btn[disabled] { opacity: .45; cursor: not-allowed; }
+#restartMenu { position: fixed; z-index: 30; min-width: 240px; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.4); padding: 4px 0; }
+.restart-item { padding: 6px 12px; cursor: pointer; font-size: 12px; }
+.restart-item:hover { background: var(--panel-2); }
+.restart-item small { display: block; color: var(--muted); font-size: 11px; }

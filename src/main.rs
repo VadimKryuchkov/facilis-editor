@@ -51,6 +51,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/api/restore", post(restore))
         .route("/api/check", post(check_ha))
         .route("/api/states", get(ha_states))
+        .route("/api/apply", post(ha_apply))
         .fallback(static_asset)
         .with_state(state)
 }
@@ -252,6 +253,24 @@ async fn check_ha(State(st): State<Arc<AppState>>, info: Peer) -> Response {
         Ok(r) => Json(r).into_response(),
         Err(e) => e.into_response(),
     }
+}
+
+/// Применить конфигурацию HA: {mode: "reload"} — reload_all, {mode: "restart"} — restart.
+async fn ha_apply(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<ApplyBody>) -> Response {
+    guard!(info);
+    let _g = st.lock.lock().await;
+    if b.mode != "reload" && b.mode != "restart" {
+        return ApiError::new("bad_request").into_response();
+    }
+    match ha::apply(&st.ha_base, &st.ha_token, &b.mode) {
+        Ok(()) => Json(serde_json::json!({ "ok": true, "mode": b.mode })).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
+#[derive(Deserialize)]
+struct ApplyBody {
+    mode: String,
 }
 
 /// Список entity_id из HA (GET /api/states) для автодополнения во фронте.
@@ -457,6 +476,17 @@ mod tests {
         let (s, v) = call(&st, "GET", "/api/file?path=packages/sub/y.yaml", None).await;
         assert_eq!(s, 404);
         assert_eq!(v["code"], "not_found");
+    }
+
+    #[tokio::test]
+    async fn apply_validates_mode_and_token() {
+        let (_r, _d, st) = state();
+        let (s, v) = call(&st, "POST", "/api/apply", Some(serde_json::json!({"mode":"nope"}))).await;
+        assert_eq!(s, 400);
+        assert_eq!(v["code"], "bad_request");
+        let (s, v) = call(&st, "POST", "/api/apply", Some(serde_json::json!({"mode":"reload"}))).await;
+        assert_eq!(s, 502);
+        assert_eq!(v["code"], "check_unavailable");
     }
 
     #[tokio::test]
