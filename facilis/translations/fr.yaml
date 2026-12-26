@@ -1,0 +1,7 @@
+configuration:
+  log_level:
+    name: "Niveau de journal"
+    description: "Niveau de détail des messages de Facilis dans le journal (debug, info, warning, error)."
+  language:
+    name: "Langue de l’interface"
+    description: "auto suit la langue du navigateur ; tout code de langue (de, fr, zh-Hans…) impose la langue de l’interface."

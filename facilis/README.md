@@ -2,8 +2,13 @@
 
 # Facilis Editor
 
-Знак и логотип — свои, SVG: `logo.svg` (знак + надпись), `logo-mark.svg` (знак в три цвета), `logo-mark-mono.svg` (силуэт, `currentColor` — для иконки в сайдбаре HA). PNG `icon.png` (128×128) и `logo.png` (250×100) для магазина собираются из них: `python3 tools/icons.py --html /tmp/icons.html` (открыть в браузере, сохранить обе картинки).
+A lightweight file editor for Home Assistant. It opens a panel in the sidebar where you edit the files of your configuration folder, get YAML/JSON syntax errors as you type, check the configuration, reload or restart Home Assistant and roll back any change from a built-in git history — all inside the Home Assistant login, with no Samba or SSH app needed.
 
-Лёгкий редактор файлов Home Assistant: дерево `/config`, вкладки, подсветка YAML/JSON с ошибками синтаксиса на лету, проверка конфига HA, история версий через git.
+Documentation: [English](DOCS.md) · [Русский](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.ru.md) · [Deutsch](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.de.md) · [Nederlands](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.nl.md) · [Français](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.fr.md) · [中文](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.zh-Hans.md)
 
-Без Node и Python: Rust-бэкенд (axum) и встроенный фронт на HTML/CSS/JS.
+- File tree, tabs, find (Ctrl+F), line numbers, folding, indent guides, entity autocompletion.
+- Config check after every save; Reload / Restart only when the check is valid and all edits are saved.
+- Version history in git, diff and restore per file.
+- 23 interface languages, own AppArmor profile (security rating 8/8), no host network and no privileged mode.
+
+The panel icon in the sidebar needs one line in `configuration.yaml` — see [Panel icon in the sidebar](DOCS.md#panel-icon-in-the-sidebar).

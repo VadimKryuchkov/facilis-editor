@@ -1,0 +1,7 @@
+configuration:
+  log_level:
+    name: "Logniveau"
+    description: "Hoe uitgebreid Facilis in het log schrijft (debug, info, warning, error)."
+  language:
+    name: "Taal van de interface"
+    description: "auto volgt de taal van de browser; elke taalcode (de, fr, zh-Hans…) dwingt de taal van de interface af."

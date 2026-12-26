@@ -1,0 +1,7 @@
+configuration:
+  log_level:
+    name: "Protokollstufe"
+    description: "Wie ausführlich Facilis ins Protokoll schreibt (debug, info, warning, error)."
+  language:
+    name: "Oberflächensprache"
+    description: "auto folgt der Browsersprache; jeder Sprachcode (de, fr, zh-Hans…) erzwingt die Sprache der Oberfläche."

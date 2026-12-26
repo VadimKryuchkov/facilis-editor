@@ -1,7 +1,7 @@
 configuration:
   log_level:
     name: "Уровень логов"
-    description: "Насколько подробно Facilis пишет в лог."
+    description: "Насколько подробно Facilis пишет в лог (debug, info, warning, error)."
   language:
     name: "Язык интерфейса"
-    description: "auto — по языку браузера; любой код локали (de, fr, es, pt-BR, zh-Hans…) — принудительно."
+    description: "auto — по языку браузера; любой код локали (de, fr, zh-Hans…) — принудительно."

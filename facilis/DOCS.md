@@ -2,40 +2,60 @@
 
 # Facilis Editor
 
-Аддон открывает панель **Facilis** в сайдбаре Home Assistant (ingress, вход через HA).
+A lightweight file editor for Home Assistant. It opens a **Facilis** panel in the Home Assistant sidebar (ingress, signed in through Home Assistant) where you can edit the files in your configuration folder, check the configuration and keep a version history — without leaving the browser and without installing Samba or the SSH app.
 
-## Возможности
+Translations: [Русский](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.ru.md) · [Deutsch](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.de.md) · [Nederlands](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.nl.md) · [Français](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.fr.md) · [中文](https://github.com/VadimKryuchkov/facilis-editor/blob/master/docs/DOCS.zh-Hans.md)
 
-- Дерево `/config` (скрытые и служебные файлы, базы и логи не показываются), вкладки, Ctrl+S, Ctrl+F, Ctrl+W.
-- Подсветка YAML/JSON; ошибки синтаксиса со строкой и колонкой на лету.
-- Номера строк, сворачивание блоков, Tab/Shift+Tab (2 пробела), автоотступ после `key:`/`-`.
-- Невалидный YAML/JSON не сохраняется; ошибка снимается сразу после исправления.
-- После сохранения автоматически проверяется конфиг HA; при ошибке нажмите на «HA config: invalid ⓘ».
-- Автодополнение сущностей (`entity_id`) из HA с первого символа, отмена/повтор (Ctrl+Z/Ctrl+Shift+Z), направляющие отступов (линии/радужные), тема «как в приложении», восстановление последних вкладок.
-- Кнопка «Проверить конфиг HA» (`/api/config/core/check_config`).
-- История версий: git-репозиторий в `/data/config.git`, каждое сохранение — коммит; diff и восстановление.
-- Python-файлы (`.py`): своя иконка, подсветка, сворачивание блоков, отступ 4 пробела, редактирование и сохранение.
-- Язык интерфейса: 23 локали (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh — клингонский, пасхалка) — переключатель в настройках или опция `language`.
+## Features
 
-## Опции
+- File tree of the configuration folder (hidden files, databases and logs are hidden), tabs, Ctrl+S, Ctrl+F, Ctrl+W.
+- YAML and JSON syntax highlighting; syntax errors with line and column are shown as you type.
+- Line numbers, code folding, Tab/Shift+Tab (2 spaces), auto-indent after `key:` and `-`.
+- Invalid YAML or JSON is never saved; the error clears as soon as it is fixed.
+- After a save the Home Assistant configuration is checked automatically; click **HA config: invalid** to see the errors, click the badge to check again.
+- Entity (`entity_id`) autocompletion from your Home Assistant, undo/redo (Ctrl+Z / Ctrl+Shift+Z), indent guides, theme that follows the app, the last open tabs are restored.
+- Version history: a git repository in `/data/config.git`, every save is a commit. Click the "saved"/"modified" badge in the status bar to see the history, a diff, and to restore an earlier version.
+- Apply the configuration: **Reload** (`homeassistant.reload_all`) or **Restart** — only when the configuration check passed and there are no unsaved changes.
+- Python files (`.py`): icon, highlighting, folding, 4-space indent, editing and saving.
+- Interface language: 23 locales (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh) — a selector in Settings or the `language` app option.
 
-- `log_level` — `debug|info|warning|error`.
-- `language` — `auto` или код локали (по умолчанию по языку браузера).
+## Installation
 
-## Ограничения
+1. Install **Facilis Editor** from the app store (or, with a local copy, from your own repository).
+2. Start the app. **Show in sidebar** is on by default, so the **Facilis Editor** panel appears in the sidebar.
+3. If the sidebar entry shows an empty icon, see [Panel icon in the sidebar](#panel-icon-in-the-sidebar) — the app icon module has to be added to `configuration.yaml` once.
 
-- Правки только внутри `/config` (в контейнере `/homeassistant`); `.storage`, базы и логи недоступны.
-- Бинарники и нетекстовые файлы не открываются.
-- История не коммитит базы и `.storage` (исключения в `info/exclude` git-репо).
+The app needs nothing else: `ingress` provides the login, and the configuration folder is mapped read-write.
 
-## Иконка в сайдбаре
+## Configuration
 
-По умолчанию в сайдбаре стоит знак Facilis — белый силуэт из `logo-mark-mono.svg`,
-он красится в цвет текста сайдбара. Чтобы это работало, HA должен подключать модуль
-с описанием знака:
+The app has two options, set on the **Configuration** tab of the app. Example of the `options` block:
 
-1. Аддон сам кладёт `facilis-icons.js` в `/config/www/facilis-icons.js` при каждом старте.
-2. В `configuration.yaml` добавьте модуль и перезапустите Home Assistant:
+```yaml
+log_level: info
+language: auto
+```
+
+### Option `log_level`
+
+How much detail Facilis writes to the Supervisor log (`debug`, `info`, `warning` or `error`). Default `info`. Use `debug` when reporting a problem.
+
+### Option `language`
+
+The interface language of the panel. `auto` follows the browser language. Any supported locale code forces the language:
+
+```yaml
+language: de
+```
+
+Allowed values: `auto`, `ru`, `en`, `de`, `nl`, `fr`, `es`, `it`, `pl`, `pt`, `pt-BR`, `sv`, `cs`, `da`, `nb`, `ro`, `uk`, `hu`, `fi`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `tlh`. `tlh` (Klingon) is an Easter egg; its translation is made up. The language is selected in the panel's **Settings** as well, and the panel choice wins until you change it there.
+
+## Panel icon in the sidebar
+
+By default the sidebar shows the Facilis mark — a silhouette from `logo-mark-mono.svg` that takes the sidebar text colour. This needs one change in Home Assistant, because the mark is not part of the icons Home Assistant ships with:
+
+1. The app copies its icon module to `/config/www/facilis-icons.js` on every start (it does this by itself).
+2. Add the module to `configuration.yaml` and restart Home Assistant:
 
 ```yaml
 frontend:
@@ -44,10 +64,30 @@ frontend:
     - /local/facilis-icons.js
 ```
 
-3. В настройках аддона `panel_icon` уже `facilis:mark`. Без пункта 2 префикс
-   `facilis` неизвестен и иконка в сайдбаре будет пустой — тогда верните
-   `panel_icon: mdi:file-document-edit` (или другую mdi-иконку).
+3. The app's `panel_icon` is already `facilis:mark`. Without step 2 the `facilis` prefix is unknown and the sidebar entry shows no icon; in that case set `panel_icon: mdi:file-document-edit` (or another Material Design Icons icon) in the app configuration.
 
-## Лицензия
+## Permissions and why they are needed
 
-MIT. Исходники: https://github.com/VadimKryuchkov/facilis-editor
+- **Configuration folder, read-write** (`map: homeassistant_config`): that folder is what the editor edits. Edits are limited to it; service files, `.storage`, databases and logs are refused by the server.
+- **Home Assistant API** (`homeassistant_api`): only to call `config/core/check_config` and the `homeassistant.reload_all` / `homeassistant.restart` services. The Supervisor token is used by the server side of the app and never sent to the browser.
+- **Ingress**: the app listens on port 8099 and only accepts connections that come through the Supervisor (ingress). There is no separate login of its own.
+- **No** `host_network`, **no** privileged mode, **no** full disk access. The app runs under its own AppArmor profile; security rating **8/8**.
+
+## Limitations
+
+- Only files inside the configuration folder are editable (in the container `/homeassistant`); `.storage`, databases and logs are not accessible.
+- Only text files are opened: `yaml`, `yml`, `json`, `txt`, `md`, `py`, `sh`, `conf`, `cfg`, `ini`, `env`, `toml`, `csv`, `html`, `css`, `js`, `xml`; the size limit is 16 MB. Binaries and non-UTF-8 files are refused.
+- Version history does not track databases, `.storage`, logs, `www/community`, `deps`, `tts`, `image`, `__pycache__` and tarballs (see the git repository's `info/exclude`).
+- The history is kept in the app's data folder (`/data/config.git`). Uninstalling the app, or removing its data, deletes the history. Back it up if you need it.
+- Python files are edited and syntax-checked, but there is no Python autocompletion.
+- The configuration check covers what `check_config` reports; a valid check does not guarantee that the configuration does what you meant.
+
+## Help and support
+
+- Issues and feature requests: https://github.com/VadimKryuchkov/facilis-editor/issues
+- When reporting a problem, attach the Supervisor log of the app (Settings → Apps → Facilis Editor → Log) with `log_level: debug`.
+- The app is not maintained by the Home Assistant project.
+
+## License
+
+MIT. Sources: https://github.com/VadimKryuchkov/facilis-editor

@@ -1,7 +1,7 @@
 configuration:
   log_level:
     name: "Log level"
-    description: "How much detail Facilis writes to the log."
+    description: "How much detail Facilis writes to the log (debug, info, warning, error)."
   language:
     name: "Interface language"
-    description: "auto follows the browser language; any locale code (de, fr, es, pt-BR, zh-Hans…) forces the interface language."
+    description: "auto follows the browser language; any locale code (de, fr, zh-Hans…) forces the interface language."

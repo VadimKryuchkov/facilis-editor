@@ -1,0 +1,7 @@
+configuration:
+  log_level:
+    name: "日志级别"
+    description: "Facilis 写入日志的详细程度（debug、info、warning、error）。"
+  language:
+    name: "界面语言"
+    description: "auto 跟随浏览器语言；任何语言代码（de、fr、zh-Hans…）都会强制使用该界面语言。"
