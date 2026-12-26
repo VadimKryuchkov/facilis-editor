@@ -1259,7 +1259,7 @@ async function showHistory() {
   const body = el("div", { class: "dialog-body hist-body" });
   if (!hist.length) body.append(el("p", {}, t("no_history")));
   for (const c of hist) {
-    const diffBox = el("pre", { class: "diff" });
+    const diffBox = el("pre", { class: "diff", style: "display:none" });
     const restoreBtn = el("button", { onclick: async () => {
       if (!(await uiConfirm(t("restore_confirm", { path: tab.path, hash: c.hash.slice(0, 7) })))) return;
       try {
@@ -1272,7 +1272,10 @@ async function showHistory() {
       } catch (e) { uiAlert(e.message); }
     } }, t("restore"));
     const item = el("div", { class: "hist-item" }, el("span", { class: "msg" }, c.message), el("span", { class: "time" }, c.time.slice(0, 16).replace("T", " ")));
+    // клик по diff — раскрыть, повторный клик — схлопнуть
+    let diffOpen = false;
     const viewBtn = el("button", { onclick: async () => {
+      if (diffOpen) { diffBox.style.display = "none"; diffBox.innerHTML = ""; diffOpen = false; viewBtn.classList.remove("open"); drawHistScroll(); return; }
       try {
         const d = await api("diff?path=" + encodeURIComponent(tab.path) + "&hash=" + c.hash);
         diffBox.innerHTML = "";
@@ -1280,6 +1283,8 @@ async function showHistory() {
           const cls = line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "del" : line.startsWith("@@") ? "hunk" : "";
           diffBox.append(el("span", { class: cls }, line + "\n"));
         }
+        diffBox.style.display = "";
+        diffOpen = true; viewBtn.classList.add("open");
         diffBox.scrollIntoView({ block: "nearest" });
         drawHistScroll();
       } catch (e) { uiAlert(e.message); }
