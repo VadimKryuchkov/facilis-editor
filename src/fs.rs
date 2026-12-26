@@ -30,7 +30,7 @@ impl ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match self.code {
-            "denied" => StatusCode::FORBIDDEN,
+            "denied" | "forbidden" => StatusCode::FORBIDDEN,
             "not_found" => StatusCode::NOT_FOUND,
             "not_text" => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             "exists" | "conflict" => StatusCode::CONFLICT,

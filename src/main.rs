@@ -595,6 +595,16 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn foreign_peer_gets_403_forbidden() {
+        let (_r, _d, st) = state();
+        let addr: SocketAddr = "192.168.1.50:5555".parse().unwrap();
+        let mut req = Request::builder().uri("/api/tree?path=").body(Body::empty()).unwrap();
+        req.extensions_mut().insert(axum::extract::ConnectInfo(addr));
+        let resp = app(st).oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), 403);
+    }
+
+    #[tokio::test]
     async fn non_text_file_read_is_415() {
         let (root, _d, st) = state();
         std::fs::write(root.path().join("image.png"), [0u8, 1, 2]).unwrap();
