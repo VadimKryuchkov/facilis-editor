@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Сборка бинарников и укладка в папку аддона. Запускать в CT 116 (sandbox) или локально с Rust.
-# Две архитектуры: amd64 (musl, host) и aarch64 (musl, кросс через aarch64-linux-gnu-gcc).
+# Build the binaries and place them into the app folder. Run where cargo is installed.
+# Two architectures: amd64 (musl, host) and aarch64 (musl, cross via aarch64-linux-gnu-gcc).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"

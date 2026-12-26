@@ -1,2 +1,2 @@
-# .gitignore аддона: бинарник кладётся сборкой, в git не хранится.
+# The app binary is produced by the build and is not kept under this name in git.
 rootfs/usr/bin/facilis

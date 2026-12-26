@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Итоговый знак Facilis Editor: вариант B из ревизии 18 — копия референса
-# fast-dark-fine (центролинии и ширины лент сняты с картинки по пикселям).
-# Печатает SVG-знак в координатах 0..100 x 0..100 (пропорции 477x320 сохранены).
+# Final Facilis Editor mark: variant B from revision 18 — a copy of the
+# fast-dark-fine reference (centrelines and ribbon widths sampled from the image).
+# Prints the SVG mark in 0..100 x 0..100 coordinates (477x320 proportions kept).
 import math
 
 ARC = [(0.4, 66.7, 1.7), (6.2, 64.2, 3.3), (12.1, 60.9, 4.4), (17.9, 56.7, 6.7),
@@ -56,7 +56,7 @@ def ribbon(pts, c):
 
 
 def mark(color="#e6e6f2", pad=0.0):
-    """Знак: занимает 0..100 по x и 16.45..83.55 по y (высота 67.1)."""
+    """Mark: spans 0..100 in x and 16.45..83.55 in y (height 67.1)."""
     s = 1.0 - 2*pad/100.0
     off = (100 - 100*s)/2
     inner = ribbon(ARC, color) + ribbon(MID, color)
@@ -64,8 +64,8 @@ def mark(color="#e6e6f2", pad=0.0):
             f'scale({s:.4f})">{inner}</g>')
 
 
-BG = "#131338"      # --bg из web/style.css
-FG = "#e6e6f2"      # --fg из web/style.css
+BG = "#131338"      # --bg from web/style.css
+FG = "#e6e6f2"      # --fg from web/style.css
 
 
 def icon_svg():
@@ -84,8 +84,8 @@ def logoSvg():
 
 
 if __name__ == '__main__':
-    # Сборка PNG: открыть печатаемый SVG в браузере и снять canvas'ом
-    # в 128x128 (icon.png) и 250x100 (logo.png).
+    # PNG build: open the printed SVG in a browser and grab it with a canvas
+    # at 128x128 (icon.png) and 250x100 (logo.png).
     import sys
     which = sys.argv[1] if len(sys.argv) > 1 else 'icon'
     print(icon_svg() if which == 'icon' else logoSvg())

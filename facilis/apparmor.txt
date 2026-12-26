@@ -25,10 +25,10 @@ profile facilis flags=(attach_disconnected,mediate_deleted) {
   /usr/lib/bashio/** ix,
   /tmp/** rwk,
 
-  # Данные аддона (git-репозиторий истории)
+  # App data (git repository of the history)
   /data/** rw,
 
-  # /usr/bin/facilis — в своём, более строгом профиле
+  # /usr/bin/facilis runs under its own, stricter profile
   /usr/bin/facilis cx -> facilis_bin,
 
   profile facilis_bin flags=(attach_disconnected,mediate_deleted) {
@@ -36,7 +36,7 @@ profile facilis flags=(attach_disconnected,mediate_deleted) {
 
     signal (receive) peer=*_facilis,
 
-    # Конфиг HA и история
+    # Home Assistant configuration and history
     /homeassistant/ rw,
     /homeassistant/** rwk,
     /config/ rw,

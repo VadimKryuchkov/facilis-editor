@@ -1,5 +1,5 @@
 #!/command/with-contenv bashio
-# Подготовка: /data для git-репозитория и выбранный язык интерфейса.
+# Prepare /data for the git repository and pick the interface language.
 bashio::log.info "Preparing Facilis data directory"
 mkdir -p /data
 LANG_OPT=$(bashio::config 'language' 'auto')
@@ -7,9 +7,9 @@ if bashio::var.has_value "${LANG_OPT}" && [ "${LANG_OPT}" != "auto" ]; then
     echo -n "${LANG_OPT}" > /var/run/s6/container_environment/FACILIS_LANG
 fi
 
-# Знак Facilis для иконки панели в сайдбаре: HA раздаёт /local/ из /config/www/,
-# а модуль должен лежать там, чтобы его подхватил frontend: extra_module_url.
-# Копируем при каждом старте: обновление аддона обновляет и модуль.
+# Facilis mark for the sidebar entry: Home Assistant serves /local/ from /config/www/,
+# and the module has to live there to be picked up by frontend: extra_module_url.
+# Copied on every start so an app update also updates the module.
 MODULE_SRC=/usr/share/facilis/facilis-icons.js
 MODULE_DST=/homeassistant/www/facilis-icons.js
 if [ -f "${MODULE_SRC}" ]; then

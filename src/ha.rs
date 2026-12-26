@@ -9,7 +9,7 @@ pub struct CheckResult {
     pub warnings: Option<String>,
 }
 
-/// POST http://supervisor/core/api/config/core/check_config с SUPERVISOR_TOKEN.
+/// POST http://supervisor/core/api/config/core/check_config with SUPERVISOR_TOKEN.
 pub fn check_config(base_url: &str, token: &str) -> Result<CheckResult, ApiError> {
     if token.is_empty() {
         return Err(ApiError::new("check_unavailable"));
@@ -36,8 +36,8 @@ pub fn check_config(base_url: &str, token: &str) -> Result<CheckResult, ApiError
     })
 }
 
-/// Применить конфигурацию HA: сервис homeassistant.reload_all (без перезагрузки) или
-/// homeassistant.restart (полная). Идёт через Core API тем же токеном (homeassistant_api).
+/// Apply the Home Assistant configuration: the homeassistant.reload_all service (no restart) or
+/// homeassistant.restart (full). Goes through the Core API with the same token (homeassistant_api).
 pub fn apply(base_url: &str, token: &str, mode: &str) -> Result<(), ApiError> {
     let svc = match mode {
         "reload" => "reload_all",
@@ -63,7 +63,7 @@ pub fn apply(base_url: &str, token: &str, mode: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// GET <base>/states с SUPERVISOR_TOKEN → список entity_id (для автодополнения).
+/// GET <base>/states with SUPERVISOR_TOKEN → the list of entity_id values (for autocompletion).
 pub fn states(base_url: &str, token: &str) -> Result<Vec<String>, ApiError> {
     if token.is_empty() {
         return Err(ApiError::new("check_unavailable"));

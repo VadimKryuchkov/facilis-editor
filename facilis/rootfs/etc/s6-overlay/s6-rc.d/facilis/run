@@ -1,5 +1,5 @@
 #!/command/with-contenv bashio
-# Сервер Facilis: ingress-порт 8099, конфиг HA в /homeassistant, история в /data/config.git.
+# Facilis server: ingress port 8099, Home Assistant config in /homeassistant, history in /data/config.git.
 export CONFIG_DIR=/homeassistant
 export GIT_DIR_FACILIS=/data/config.git
 export HA_API_BASE=http://172.30.32.2/core/api

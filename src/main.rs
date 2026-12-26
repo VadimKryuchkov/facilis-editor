@@ -52,29 +52,29 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/api/check", post(check_ha))
         .route("/api/states", get(ha_states))
         .route("/api/apply", post(ha_apply))
-        // Дефолтный лимит axum — 2 МБ: большой YAML/JSON не сохранялся с непонятной ошибкой.
+        // The axum default limit is 2 MB: a large YAML/JSON file failed to save with a vague error.
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))
         .fallback(static_asset)
         .with_state(state)
 }
 
 
-/// Блокирующая работа (git, fs, ureq) уводится с tokio-воркера: иначе одно сохранение
-/// или проверка конфига (секунды–минута) замораживают весь API, включая /health.
+/// Blocking work (git, fs, ureq) runs off the tokio worker: otherwise one save or a config
+/// check (seconds to a minute) freezes the whole API, /health included.
 async fn block<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
     tokio::task::spawn_blocking(f).await.expect("blocking task")
 }
 
-/// Ingress: пускаем только прокси Supervisor (172.30.32.2) и локальные проверки (health,
-/// тестовый вызов через oneshot без адреса). Остальным — 403.
+/// Ingress: only the Supervisor proxy (172.30.32.2) and local checks (health, an oneshot
+/// call without an address) get in. Everything else gets 403.
 fn allowed(addr: Option<SocketAddr>) -> bool {
     match addr {
-        None => true, // oneshot в тестах / адрес не пришёл
+        None => true, // oneshot in tests, no address
         Some(a) => a.ip().to_string() == "172.30.32.2" || a.ip().is_loopback(),
     }
 }
 
-/// Адрес клиента, если он есть (в oneshot-тестах его нет — это не отказ).
+/// The client address, when there is one (oneshot tests have none, which is not a refusal).
 pub struct Peer(pub Option<SocketAddr>);
 
 impl<S: Send + Sync> FromRequestParts<S> for Peer {
@@ -121,15 +121,15 @@ async fn read_file(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<
 struct SaveBody {
     path: String,
     text: String,
-    /// Текст файла, который был на диске при открытии вкладки. Если диск уже другой —
-    /// 409: иначе вкладка, открытая полчаса назад, молча затрёт правки HA.
+    /// The file text as it was on disk when the tab was opened. If the disk changed —
+    /// 409: otherwise a tab opened half an hour ago silently overwrites Home Assistant edits.
     #[serde(default)]
     expect: Option<String>,
 }
 
 async fn save_file(State(st): State<Arc<AppState>>, info: Peer, body: Result<Json<SaveBody>, axum::extract::rejection::JsonRejection>) -> Response {
     guard!(info);
-    // Тело больше лимита (16 МБ) — свой код, чтобы фронт показал переведённую ошибку.
+    // Body over the limit (16 MB): a dedicated code so the front end can show a translated error.
     let b = match body {
         Ok(Json(b)) => b,
         Err(e) if e.status() == StatusCode::PAYLOAD_TOO_LARGE => return ApiError::new("too_large").into_response(),
@@ -138,7 +138,7 @@ async fn save_file(State(st): State<Arc<AppState>>, info: Peer, body: Result<Jso
     let _g = st.lock.lock().await;
     let (root, git) = (st.root.clone(), st.git.clone());
     block(move || {
-        // Невалидный YAML/JSON не сохраняем; пустой новый файл создать можно.
+        // Invalid YAML/JSON is never saved; an empty new file can be created.
         let exists = fs::resolve(&root, &b.path).map(|(_, p)| p.exists()).unwrap_or(false);
         if !(b.text.is_empty() && !exists) {
             match syntax::check(&b.path, &b.text) {
@@ -155,7 +155,7 @@ async fn save_file(State(st): State<Arc<AppState>>, info: Peer, body: Result<Jso
                     return (StatusCode::CONFLICT, Json(serde_json::json!({ "code": "conflict" }))).into_response();
                 }
                 Ok(_) => {}
-                Err(e) if e.code == "not_found" => {} // файла ещё нет — создаём
+                Err(e) if e.code == "not_found" => {} // the file does not exist yet
                 Err(_) => {}
             }
         }
@@ -310,7 +310,7 @@ async fn check_ha(State(st): State<Arc<AppState>>, info: Peer) -> Response {
     }
 }
 
-/// Применить конфигурацию HA: {mode: "reload"} — reload_all, {mode: "restart"} — restart.
+/// Apply the Home Assistant configuration: {mode: "reload"} — reload_all, {mode: "restart"} — restart.
 async fn ha_apply(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<ApplyBody>) -> Response {
     guard!(info);
     let _g = st.lock.lock().await;
@@ -329,7 +329,7 @@ struct ApplyBody {
     mode: String,
 }
 
-/// Список entity_id из HA (GET /api/states) для автодополнения во фронте.
+/// The list of entity_id values from Home Assistant (GET /api/states) for autocompletion.
 async fn ha_states(State(st): State<Arc<AppState>>, info: Peer) -> Response {
     guard!(info);
     let (base, token) = (st.ha_base.clone(), st.ha_token.clone());
@@ -355,7 +355,7 @@ async fn static_asset(uri: axum::http::Uri) -> Response {
             let mut body = file.data.into_owned();
             if path == "index.html" {
                 let lang = std::env::var("FACILIS_LANG").unwrap_or_default();
-                // код локали уходит в атрибут data-lang — только буквы и дефис (zh-Hans, pt-BR)
+                // the locale code goes into the data-lang attribute: letters and a hyphen only (zh-Hans, pt-BR)
                 let ok = (2..=10).contains(&lang.len())
                     && lang.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
                 let lang = if ok { lang } else { String::new() };
@@ -387,7 +387,7 @@ async fn main() {
     let state = build_state(root, git_dir, ha_base, ha_token);
     println!("[{}] Facilis starting: config={}, git={}, port={}", log_level(), state.root.display(), state.git.dir.display(), port);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.expect("bind");
-    // Корректное завершение по SIGTERM/SIGINT — Supervisor не ругается на «default signal handler».
+    // Clean shutdown on SIGTERM/SIGINT so the Supervisor does not log "default signal handler".
     let shutdown = async {
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("signal");
         tokio::select! {
@@ -489,16 +489,16 @@ mod tests {
     #[tokio::test]
     async fn save_conflict_when_disk_changed() {
         let (_r, _d, st) = state();
-        // на диске уже не то, что видел клиент
+        // the disk no longer holds what the client saw
         let (s, v) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a: 2\n","expect":"old: 1\n"}))).await;
         assert_eq!(s, 409);
         assert_eq!(v["code"], "conflict");
         let (_, v) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
         assert_eq!(v["text"], "a: 1\n");
-        // совпало — сохраняется
+        // it matches, save
         let (s, _) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a: 2\n","expect":"a: 1\n"}))).await;
         assert_eq!(s, 200);
-        // без expect — как раньше
+        // no expect
         let (s, _) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a: 3\n"}))).await;
         assert_eq!(s, 200);
     }

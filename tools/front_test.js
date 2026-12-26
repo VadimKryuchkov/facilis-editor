@@ -1,4 +1,4 @@
-// Проверка фронта без браузера: node tools/front_test.js
+// Front-end test without a browser: node tools/front_test.js
 const fs = require("fs");
 const node = () => ({ attrs: {}, setAttribute(k, v){ this.attrs[k] = v; }, addEventListener(){}, append(){}, remove(){}, insertBefore(){}, firstChild:null, style:{}, className:"", textContent:"", innerHTML:"", scrollTop:0, scrollLeft:0, clientHeight:400, clientWidth:600, scrollHeight:400, scrollWidth:600, offsetHeight:20, offsetTop:0, children:[], classList:{ add(){}, remove(){}, toggle(){}, contains: () => false }, focus(){}, getBoundingClientRect: () => ({ width: 600, height: 400 }), querySelector: () => null, querySelectorAll: () => [] });
 let curTa = null;
@@ -47,12 +47,12 @@ curTa = mkTa("a:\n    b: 1\n", 9);
 handled = handleKey(curTa, ev({ key: "Tab", shiftKey:true }));
 assert(handled && curTa.value === "a:\n  b: 1\n", "shift-tab outdents: " + JSON.stringify(curTa.value));
 
-// shift+tab по нескольким выделенным строкам
+// shift+tab on several selected lines
 curTa = mkTa("a:\n    b: 1\n    c: 2\n", 3, 16);
 handled = handleKey(curTa, ev({ key: "Tab", shiftKey:true }));
 assert(handled && curTa.value === "a:\n  b: 1\n  c: 2\n", "shift-tab multi: " + JSON.stringify(curTa.value));
 
-// tab по нескольким строкам
+// tab on several lines
 curTa = mkTa("a:\n  b: 1\n  c: 2\n", 3, 14);
 handled = handleKey(curTa, ev({ key: "Tab", shiftKey:false }));
 assert(handled && curTa.value === "a:\n    b: 1\n    c: 2\n", "tab multi: " + JSON.stringify(curTa.value));
@@ -97,7 +97,7 @@ assert(!tab.text.includes("homeassistant2:"), "line deleted");
 assert(tab.text.includes("b: 1"), "hidden kept after delete");
 assert(tab.folded.size === 1 && tab.folded.has(3), "fold shifted back to 3: " + [...tab.folded]);
 
-// сворачивание: скрытые строки не теряются при разворачивании
+// folding: hidden lines are not lost when unfolding
 tab = newTab("x.yaml", lines.join("\n"));
 tab.folded = new Set([0, 3]);
 vis = rebuildShow(tab);
@@ -107,14 +107,14 @@ tab.folded = new Set();
 vis = rebuildShow(tab);
 assert(vis === lines.join("\n"), "unfold restores full text");
 
-// пустые строки не ломают свёртку
+// blank lines do not break folding
 assert(foldRanges(["a:", "  b: 1", "", "c: 2"], "yaml").get(0) === 1, "blank line stops fold");
 
-// не-yaml: сворачивания нет
+// non-yaml: no folding
 assert(foldRanges(["a:", "  b: 1"], "plain").size === 0, "plain no folds");
 
 
-// --- 6. Направляющие отступов ---
+// --- 6. Indent guides ---
 S.indent = "lines";
 let g = guideHtml("    a: 1");
 assert(g.pre === '<span class="igl">  </span><span class="igl">  </span>' && g.rest === "a: 1", "lines guides: " + g.pre);
@@ -127,25 +127,25 @@ assert(g.pre === "    " && g.rest === "a: 1", "guides off: " + JSON.stringify(g.
 S.indent = "lines";
 assert(guideHtml("a: 1").pre === "", "no indent -> no guides");
 
-// --- 7. Отмена/повтор (история вкладки) ---
+// --- 7. Undo/redo (tab history) ---
 S.tabs = [newTab("x.yaml", "a: 1\n")]; S.active = 0;
 let t2 = S.tabs[0];
 rebuildShow(t2);
 curTa = mkTa("a: 1\n", 5);
-pushUndo(t2);                     // снимок до правки
-curTa.value = "a: 1\nb: 2\n";     // «пользователь ввёл строку»
+pushUndo(t2);                     // snapshot before the edit
+curTa.value = "a: 1\nb: 2\n";     // "the user typed a line"
 curTa.selectionStart = curTa.selectionEnd = 10;
 t2.text = curTa.value;
-pushUndo(t2);                     // снимок после
+pushUndo(t2);                     // snapshot after
 assert(t2.hist.length === 2, "hist 2: " + t2.hist.length);
 undo();
 assert(t2.text === "a: 1\n" && curTa.value === "a: 1\n", "undo restores: " + JSON.stringify(t2.text));
 redo();
 assert(t2.text === "a: 1\nb: 2\n", "redo restores: " + JSON.stringify(t2.text));
-undo(); undo();                   // дальше некуда
+undo(); undo();                   // nothing further to undo
 assert(t2.text === "a: 1\n" && t2.hist.length === 1, "undo to start: " + JSON.stringify(t2.text));
 
-// --- 8. Автодополнение сущностей: поиск слова и фильтр по подстроке ---
+// --- 8. Entity autocomplete: word detection and substring filter ---
 curTa = mkTa("entity_id: sensor.temp", 22);
 let w = entityWord(curTa);
 assert(w.word === "sensor.temp" && w.start === 11 && w.end === 22, "entity word: " + JSON.stringify(w));
@@ -157,23 +157,23 @@ S.tabs = [newTab("x.yaml", "entity_id: sensor.temp")]; S.active = 0;
 rebuildShow(S.tabs[0]);
 curTa = mkTa("entity_id: sensor.temp", 22);
 assert(curTa.value.includes("sensor.temp"), "textarea value set");
-// эмулируем acUpdate: подменяем document.querySelector("#editor")
+// emulate acUpdate: replace document.querySelector("#editor")
 const _origQ = global.document.querySelector;
 global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _origQ(sel);
 acUpdate();
 assert(S.ac.on === true && S.ac.items.length === 2, "ac open: " + JSON.stringify(S.ac.items));
 assert(S.ac.items.every(x => x.includes("sensor.temp")), "substring filter");
-// с первого символа: "s" уже открывает список
+// from the first character: "s" already opens the list
 curTa = mkTa("entity_id: s", 12);
 acUpdate();
 assert(S.ac.on === true && S.ac.items.length === 2, "1 char opens ac: " + JSON.stringify(S.ac.items));
-// пустое слово (после пробела/двоеточия) — не открываем
+// empty word (after a space/colon) — do not open
 curTa = mkTa("entity_id: ", 11);
 acUpdate();
 assert(S.ac.on === false, "empty word closes ac");
 global.document.querySelector = _origQ;
 
-// --- 9. Тема: авто по prefers-color-scheme, явные dark/light ---
+// --- 9. Theme: auto by prefers-color-scheme, explicit dark/light ---
 {
   const mm = global.window.matchMedia;
   let dark = true;
@@ -191,7 +191,7 @@ global.document.querySelector = _origQ;
 }
 
 
-// --- 10. Python: lang, подсветка, свёртка, таб 4 пробела, иконка ---
+// --- 10. Python: lang, highlighting, folding, 4-space tab, icon ---
 assert(M.langOf("x.py") === "py", "lang py");
 assert(M.langOf("x.yaml") === "yaml" && M.langOf("x.md") === "plain", "lang yaml/plain");
 const pyh = M.hlLine("def f(x):  # comment", "py");
@@ -211,32 +211,32 @@ curTa = mkTa("def f():\n    a = 1\n", 16, 16);
 handleKey(curTa, ev({ key: "Tab", shiftKey: true }));
 assert(curTa.value === "def f():\na = 1\n", "py shift-tab cuts up to 4: " + JSON.stringify(curTa.value));
 assert(M.fileKind("x.py") === "py" && M.fileKind("x.yaml") === "yaml" && M.fileKind("a.json") === "json", "icon kind py/yaml/json");
-// иконка папки без шеврона: в дереве нет .chev
+// folder icon without a chevron: no .chev in the tree
 assert(!fs.readFileSync(__dirname + "/../web/app.js", "utf8").includes('class: "chev"'), "no chevron in tree");
 
 
 
-// --- 12. Закрытие вкладки перерисовывает дерево (снимает выделение) ---
+// --- 12. Closing a tab re-renders the tree (clears the selection) ---
 assert(/function closeTab[\s\S]{0,400}renderTree\(\)/.test(fs.readFileSync(__dirname + "/../web/app.js", "utf8")), "closeTab calls renderTree");
 
-// --- 11. Сохранение без изменений: fetch не вызывается ---
+// --- 11. Save with no changes: fetch is not called ---
 let fetchLog = [];
 const _origFetch = global.fetch;
 global.fetch = (url, opts) => { fetchLog.push((opts && opts.method || "GET") + " " + url); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ path: "x.yaml", text: "a: 1\n" }) }); };
 S.tabs = [newTab("x.yaml", "a: 1\n")]; S.active = 0;
 rebuildShow(S.tabs[0]);
 global.document.querySelector = (sel) => sel === "#editor" ? (curTa = mkTa("a: 1\n", 0)) : (sel === "#status" || sel === "#tabs") ? (byId[sel] = byId[sel] || node()) : _origQ(sel);
-// диск совпадает с текстом — POST не делаем, только GET
+// disk matches the text — no POST, GET only
 M.saveActive().then(() => {
   assert(!fetchLog.some(x => x.startsWith("POST api/file")), "no POST when disk equals editor: " + JSON.stringify(fetchLog));
-  // диск отличается — POST должен быть
+// disk differs — POST is expected
   fetchLog = [];
   global.fetch = (url, opts) => { fetchLog.push((opts && opts.method || "GET") + " " + url); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(opts && opts.method === "POST" ? { ok: true, committed: true } : { path: "x.yaml", text: "changed elsewhere\n" }) }); };
   return M.saveActive();
 }).then(() => {
   assert(fetchLog.some(x => x.startsWith("POST api/file")), "POST when disk differs: " + JSON.stringify(fetchLog));
   
-// --- 13. Дерево: длинные имена обрезаются, меню поверх строки ---
+// --- 13. Tree: long names are truncated, menu over the row ---
 const css = fs.readFileSync(__dirname + "/../web/style.css", "utf8");
 const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
 assert(/\.node \.name\s*\{[^}]*white-space:\s*nowrap/.test(css), "name nowrap");
@@ -249,19 +249,19 @@ assert(/\.node\s*\{[^}]*position:\s*relative/.test(css), "node relative for acts
 assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("function tipShow"), "ellipsis tooltip only when truncated");
 
 
-// --- 14. Вкладки: лишние прячутся под кнопку ▾, горизонтального скролла нет ---
+// --- 14. Tabs: extra ones hide under the ▾ button, no horizontal scroll ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(/#tabs \{ display: flex; gap: 2px; overflow: hidden;/.test(css), "tabs overflow hidden (no horizontal scroll)");
   assert(appSrc.includes("tabs-more") && appSrc.includes("function toggleTabMenu"), "tabs overflow menu exists");
   assert(appSrc.includes("moreW") && appSrc.includes("hidden.length"), "hidden tab count in menu button");
-  // тулбар над вкладками, дерево прячется
+// toolbar above the tabs, tree hidden
   assert(/el\("div", \{ id: "workspace" \}, toolbar, el\("div", \{ id: "tabs" \}/.test(appSrc), "toolbar above tabs");
   assert(appSrc.includes("function setTreeHidden") && appSrc.includes('id: "treeShow"') && appSrc.includes('id: "treeHide"'), "tree hide/show buttons");
 }
 
 
-// --- 15. Умная проверка конфига HA ---
+// --- 15. Smart HA config check ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(appSrc.includes("function haTouched") && appSrc.includes("function scheduleHaCheck"), "haTouched/scheduleHaCheck");
@@ -271,12 +271,12 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(appSrc.includes('t("check_stale")') && appSrc.includes('t("check_running")'), "stale/running labels");
   assert(appSrc.includes("scheduleHaCheck(0)"), "check on boot");
   assert(appSrc.includes('checkHA({ force: true })'), "manual button forces check");
-  // логика: haRelevant
+// logic: haRelevant
   assert(M.haRelevant ? (M.haRelevant("www/x.js") === false && M.haRelevant("packages/a.yaml") === true) : true, "haRelevant");
 }
 
 
-// --- 16. Тулбар: refresh в шапке дерева иконкой, new file/folder убраны, настройки — иконка ---
+// --- 16. Toolbar: refresh as an icon in the tree head, new file/folder removed, settings as an icon ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(/const toolbar = el\("div", \{ id: "toolbar" \},[\s\S]{0,400}iconButton\("gear", t\("settings"\)/.test(appSrc), "settings is icon button in toolbar");
@@ -284,12 +284,12 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(!/id: "toolbar"[\s\S]{0,500}new_dir/.test(appSrc), "no new folder button in toolbar");
   assert(/id: "treeHead"[\s\S]{0,300}iconButton\("refresh", t\("refresh"\), refreshTree, "treeRefresh"\)/.test(appSrc), "refresh icon in tree head");
   assert(appSrc.includes("function iconButton") && appSrc.includes("UI_ICONS"), "iconButton helper");
-  // new_file/new_dir остаются в дереве (у папок и пустое место дерева)
+// new_file/new_dir stay in the tree (on folders and on empty tree space)
   assert(appSrc.includes('title: t("new_file"), onclick: e => { e.stopPropagation(); newFile(rel); }'), "new file still in tree dir actions");
 }
 
 
-// --- 17. Создание в корень — иконки в шапке дерева ---
+// --- 17. Create in root — icons in the tree head ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(/iconButton\("newFile", t\("new_file"\), \(\) => newFile\(""\), "treeNewFile"\)/.test(appSrc), "new file root icon in tree head");
@@ -298,7 +298,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 }
 
 
-// --- 18. Своя прокрутка документа ---
+// --- 18. Custom document scrollbar ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(appSrc.includes("function drawDocScroll") && appSrc.includes("function docThumbDrag"), "doc scroll functions");
@@ -310,7 +310,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 }
 
 
-// --- 19. Кнопки Check HA config в тулбаре нет; проверка — кликом по бейджу в статусе ---
+// --- 19. No Check HA config button in the toolbar; the check runs on a status badge click ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(!/id: "toolbar"[\s\S]{0,600}check_config/.test(appSrc), "no check button in toolbar");
@@ -320,7 +320,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 }
 
 
-// --- 20. «Обновить» перечитывает открытые чистые вкладки, грязные не трогает ---
+// --- 20. "Refresh" rereads open clean tabs, leaves dirty ones alone ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(/async function refreshTree[\s\S]{0,600}if \(tab\.text !== tab\.saved\) \{/.test(appSrc) && appSrc.includes("keptDirty.push(tab.path)"), "refresh skips dirty tabs");
@@ -330,7 +330,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 }
 
 
-// --- 21. «Обновить»: грязная вкладка + файл изменился на диске -> спросить, не потерять правки молча ---
+// --- 21. "Refresh": dirty tab + file changed on disk -> ask, do not lose edits silently ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(appSrc.includes("dirtyChanged.push({ tab, disk: data.text })"), "dirty changed detection");
@@ -338,7 +338,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 }
 
 
-// --- 22. Нижний тулбар: HA справа, иконки, блок Перезапуск (доступен только при valid) ---
+// --- 22. Bottom toolbar: HA on the right, icons, Restart block (enabled only when valid) ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(appSrc.includes('status.append(el("span", { class: "spacer", style: "flex:1" }));\n  renderHaBadge(status);'), "ha block right-aligned (spacer first)");
@@ -348,7 +348,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 }
 
 
-// --- 23. Окно истории: своя прокрутка (ползунок), нативная скрыта ---
+// --- 23. History window: custom scrollbar (thumb), native one hidden ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(appSrc.includes("function drawHistScroll") && appSrc.includes("function histThumbDrag"), "hist scroll functions");
@@ -359,7 +359,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 }
 
 
-// --- 24. История: кнопки в тулбаре нет, открывается кликом по «сохранено»/«изменено» ---
+// --- 24. History: no toolbar button, opens by clicking "saved"/"modified" ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(!/id: "toolbar"[\s\S]{0,600}showHistory/.test(appSrc), "no History button in toolbar");
@@ -367,7 +367,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 }
 
 
-// --- 25. Save — primary только когда есть изменения (учитывается при переключении вкладок) ---
+// --- 25. Save is primary only when there are changes (accounted for when switching tabs) ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   assert(appSrc.includes('el("button", { id: "saveBtn"') && !/id: "saveBtn"[^)]*class: "primary"/s.test(appSrc), "save btn has no static primary");
@@ -376,7 +376,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 }
 
 
-// --- 26. Перевод: все ключи есть во всех локалях, сообщения коммитов переводятся, «diff» через t() ---
+// --- 26. Translations: all keys present in all locales, commit messages localized, "diff" via t() ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   const i18nSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
@@ -384,23 +384,23 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(langs.length >= 23, "locales count: " + langs.length);
   const used = [...appSrc.matchAll(/\bt\("([a-z0-9_]+)"/g)].map(m => m[1]);
   for (const k of new Set(used)) {
-    if (k === "err_") continue; // t("err_" + code) — собирается динамически
+    if (k === "err_") continue; // t("err_" + code) — built dynamically
     const n = i18nSrc.split("\n").filter(l => l.trim().startsWith(k + ":")).length;
     assert(n === langs.length, "key in all locales: " + k + " (" + n + "/" + langs.length + ")");
   }
   assert(appSrc.includes("function histMsg") && appSrc.includes('t("hist_edit"') && appSrc.includes('t("hist_baseline"'), "commit messages localized");
   assert(/histMsg\(c\.message\)/.test(appSrc), "history uses histMsg");
   assert(!/}\s*,\s*"diff"\)/.test(appSrc) && /}\s*,\s*t\("diff"\)\)/.test(appSrc), "diff button label via t()");
-  // ключи синтаксических ошибок: syn_* из бэкенда
+// syntax error keys: syn_* from the backend
   for (const c of ["tab_indent","mapping_in_value","expected_key","bad_flow","duplicate_key","bad_json_token","eof","other"]) {
     assert(i18nSrc.includes("syn_" + c + ":"), "syntax key syn_" + c);
   }
 }
 
 
-// --- 26b. подсветка блочного скаляра YAML: все строки блока, а не только первая ---
+// --- 26b. YAML block scalar highlighting: all lines of the block, not just the first ---
 {
-  // выше один блок оставил свой querySelector — для #editor он подменяет curTa
+// a block above left its own querySelector — for #editor it replaces curTa
   const _q0 = global.document.querySelector;
   global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#highlight", "#gutter"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q0(sel));
   const hl = (path, text) => {
@@ -413,75 +413,75 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   };
   const lit = (line) => line.includes('tok-s');
 
-  // literal | — все три строки содержимого в tok-s
+// literal | — all three content lines in tok-s
   let L = hl("x.yaml", "a: |\n  one\n  two\n  three\nb: 1\n");
   assert(lit(L[1]) && lit(L[2]) && lit(L[3]), "yaml block literal: all content lines highlighted: " + JSON.stringify(L));
-  // блок закрывается на строке с меньшим отступом
+// block ends at a line with a smaller indent
   assert(!lit(L[4]) && L[4].includes('tok-k'), "yaml block ends at key: " + JSON.stringify(L[4]));
-  // folded >- и отступ содержимого на 4
+// folded >- with content indented by 4
   L = hl("x.yaml", "a: >-\n    one\n    two\nb: 1\n");
   assert(lit(L[1]) && lit(L[2]) && !lit(L[3]), "yaml folded block: " + JSON.stringify(L));
-  // блок скаляр в элементе списка
+// block scalar in a list item
   L = hl("x.yaml", "- |\n  one\n  two\n- x\n");
   assert(lit(L[1]) && lit(L[2]) && !lit(L[3]), "yaml block in list item: " + JSON.stringify(L));
-  // пустая строка внутри блока не обрывает подсветку
+// a blank line inside the block does not break highlighting
   L = hl("x.yaml", "a: |\n  one\n\n  two\nb: 1\n");
   assert(lit(L[1]) && lit(L[3]) && !lit(L[4]), "yaml block with blank line: " + JSON.stringify(L));
-  // «|» внутри значения не открывает блок
+// "|" inside a value does not open a block
   L = hl("x.yaml", "cmd: echo a | b\nc: 2\n");
   assert(!lit(L[1]) && L[1].includes('tok-k'), "pipe inside value is not a block: " + JSON.stringify(L));
-  // и «key: |x» тоже не блок
+// and "key: |x" is not a block either
   L = hl("x.yaml", "k: |x\nnext: 1\n");
   assert(!lit(L[1]) && L[1].includes('tok-k'), "key: |x is not a block: " + JSON.stringify(L));
-  // многострочный скаляр в одинарных кавычках (реальный automations.yaml, message)
+// quoted multiline scalar (real automations.yaml, message)
   L = hl("automations.yaml", "      - action: x\n        data:\n          message: 'Zigbee2MQTT не видит координатор (host,\n            192.168.10.60) дольше 2 минут. Проверить:\n            консоль http://host/ и журнал.'\n        next: 1\n");
   assert(lit(L[3]) && lit(L[4]) && !lit(L[5]), "quoted multiline scalar: " + JSON.stringify(L.slice(2, 6)));
-  // обычный многострочный скаляр без кавычек (реальный description)
+// plain multiline scalar without quotes (real description)
   L = hl("automations.yaml", "  description: Тревога в Telegram через релей, если мост теряет координатор\n    (и отбой при восстановлении)\n  triggers:\n");
   assert(lit(L[0]) && lit(L[1]) && !lit(L[2]), "plain multiline scalar: " + JSON.stringify(L.slice(0, 3)));
-  // следующий элемент списка на том же уровне продолжением не считается
+// the next list item at the same indent is not a continuation
   L = hl("automations.yaml", "  description: not wrapped\n  - item\n");
   assert(!lit(L[1]) && L[1].includes("tok-p"), "list item on key indent is not a continuation: " + JSON.stringify(L[1]));
-  // вложенный ключ с большим отступом — обычная строка-ключ, а не продолжение
+// a nested key with a larger indent is a regular key line, not a continuation
   L = hl("automations.yaml", "  data:\n    title: x\n  mode: single\n");
   assert(L[1].includes("tok-k") && L[2].includes("tok-k"), "nested keys are keys: " + JSON.stringify(L.slice(1, 3)));
-  // python-тройные кавычки по-прежнему работают (регрессия)
+// python triple quotes still work (regression)
   L = hl("x.py", 'x = """\none\ntwo\n"""\ny = 1\n');
   assert(lit(L[1]) && lit(L[2]) && lit(L[3]) && !lit(L[4]), "py triple quotes intact: " + JSON.stringify(L));
   global.document.querySelector = _q0;
 }
 
-// --- 27. removeTabAt: закрытие вкладки левее активной не переключает на чужой файл ---
+// --- 27. removeTabAt: closing a tab left of the active one does not switch to another file ---
 {
   S.tabs = [newTab("a.yaml", "a: 1\n"), newTab("b.yaml", "b: 1\n"), newTab("c.yaml", "c: 1\n")];
-  S.active = 1; // активна b
-  removeTabAt(0); // закрываем a (левее)
+  S.active = 1; // b is active
+  removeTabAt(0); // close a (to the left)
   assert(S.active === 0 && S.tabs[S.active].path === "b.yaml", "close left of active keeps same file: " + S.active + " " + (S.tabs[S.active]||{}).path);
-  // закрытие активной — становится следующая
+// closing the active tab — the next one becomes active
   S.tabs = [newTab("a.yaml", ""), newTab("b.yaml", ""), newTab("c.yaml", "")]; S.active = 1;
   removeTabAt(1);
   assert(S.tabs[S.active].path === "c.yaml", "close active picks next: " + S.tabs[S.active].path);
-  // закрытие последней — активна предыдущая
+// closing the last tab — the previous one becomes active
   S.tabs = [newTab("a.yaml", ""), newTab("b.yaml", "")]; S.active = 1;
   removeTabAt(1);
   assert(S.tabs[S.active].path === "a.yaml", "close last picks prev: " + S.tabs[S.active].path);
-  // закрыли единственную
+// closed the only tab
   S.tabs = [newTab("a.yaml", "")]; S.active = 0;
   removeTabAt(0);
   assert(S.active === -1 && S.tabs.length === 0, "close only: active=" + S.active);
 }
 
-// --- 28. saveActive: текст, набранный во время POST, не помечается сохранённым ---
+// --- 28. saveActive: text typed during POST is not marked as saved ---
 {
   S.tabs = [newTab("race.yaml", "a: 1\n")]; S.active = 0;
   const tab = S.tabs[0];
-  tab.text = "a: 1\nb: 2\n"; // «набрано» до сохранения
+  tab.text = "a: 1\nb: 2\n"; // "typed" before saving
   rebuildShow(tab);
   curTa = mkTa(tab.text, 0);
   let release;
   global.fetch = (url, opts) => {
     if (String(url).includes("api/file") && (opts && opts.method) === "POST") {
-      // пока запрос в полёте — допечатали ещё строку
+// while the request is in flight — another line was typed
       tab.text = "a: 1\nb: 2\nc: 3\n";
       return new Promise(res => { release = () => res({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, committed: true }) }); });
     }
@@ -491,10 +491,10 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#status", "#tabs", "#errbox", "#highlight", "#gutter"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _origQ(sel));
   const p = M.saveActive();
   setTimeout(() => { if (release) release(); }, 30);
-  // ждём завершения промиса
+// wait for the promise to finish
   const wait = () => new Promise(r => setTimeout(r, 5));
   M.saveActive; // no-op
-  // синхронно проверим после ожидания в конце блока (см. async-хвост ниже)
+// check synchronously after waiting at the end of the block (see async tail below)
   global.__racePromise = p.then(() => {
     assert(tab.saved === "a: 1\nb: 2\n", "saved equals sent text, not later edits: " + JSON.stringify(tab.saved));
     assert(tab.text === "a: 1\nb: 2\nc: 3\n", "later edits kept in text");
@@ -502,7 +502,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   });
 }
 
-// --- 29. бэкенд-тесты не зависят от живого git: sanity на наличие новых тестов ---
+// --- 29. backend tests do not depend on live git: sanity check for the new tests ---
 {
   const gitSrc = fs.readFileSync(__dirname + "/../src/git.rs", "utf8");
   assert(gitSrc.includes("commit_paths") && gitSrc.includes("dot_files_excluded_from_repo"), "git commit_paths tests present");
@@ -514,7 +514,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(synSrc.includes("duplicate_keys_and_multidoc_allowed_like_ha"), "syntax duplicate/multidoc test present");
 }
 
-// --- 35b. matchLang: тег браузера → код локали (регион, регистр, китайский, португальский) ---
+// --- 35b. matchLang: browser tag → locale code (region, case, Chinese, Portuguese) ---
 {
   assert(matchLang("ru") === "ru" && matchLang("en") === "en", "matchLang exact");
   assert(matchLang("de-AT") === "de" && matchLang("fr-CA") === "fr", "matchLang region → base");
@@ -524,7 +524,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(matchLang("xx") === "" && matchLang("") === "" && matchLang(null) === "", "matchLang unknown → empty");
 }
 
-// --- 36. Никаких браузерных alert/confirm/prompt (FR-028) и полная парность ключей ru/en (FR-013) ---
+// --- 36. No browser alert/confirm/prompt (FR-028) and full ru/en key parity (FR-013) ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   const code = appSrc.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map(l => l.replace(/(^|[^:"'])\/\/.*$/, "$1")).join("\n");
@@ -540,7 +540,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
     const ks = Object.keys(STR[l]);
     assert(ks.length === en.length && en.every(k => ks.includes(k)), "keys parity " + l + ": " + ks.length);
     assert(en.every(k => typeof STR[l][k] === "string" && STR[l][k].trim()), "non-empty " + l);
-    // плейсхолдеры и переводы строк — как в en
+// placeholders and newlines — same as in en
     for (const k of en) {
       const ph = (s) => (s.match(/\{[a-z]+\}/g) || []).sort().join(",");
       assert(ph(STR[l][k]) === ph(STR.en[k]), "placeholders " + l + " " + k);
@@ -550,7 +550,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(!/[А-Яа-яЁё]/.test(code), "no hardcoded Russian strings in app.js outside comments");
 }
 
-// --- 37. Отмена/повтор: новая правка очищает redo; после reject сохранение не идёт ---
+// --- 37. Undo/redo: a new edit clears redo; after reject the save does not go through ---
 global.__undoSaveTest = async () => {
   S.tabs = [newTab("u.yaml", "a: 1\n")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("a: 1\n", 0);
@@ -565,7 +565,7 @@ global.__undoSaveTest = async () => {
   redo();
   assert(tab.text === "a: 9\n", "redo after cleared is no-op: " + JSON.stringify(tab.text));
 
-  // синтаксическая ошибка: POST /api/file не уходит, вкладка остаётся грязной
+// syntax error: POST /api/file is not sent, the tab stays dirty
   const calls = [];
   global.fetch = (url, opts) => {
     calls.push((opts && opts.method || "GET") + " " + url);
@@ -579,7 +579,7 @@ global.__undoSaveTest = async () => {
   assert(S.tabs[0].saved === "a: 1\n" && S.tabs[0].errors.length === 1, "tab keeps saved text and errors");
 };
 
-// --- 38. Автодополнение: не больше 12 пунктов; www/themes не двигают ревизию проверки HA ---
+// --- 38. Autocomplete: at most 12 items; www/themes do not bump the HA check revision ---
 {
   const _q = global.document.querySelector;
   curTa = mkTa("entity_id: s", 12);
@@ -599,7 +599,7 @@ global.__undoSaveTest = async () => {
   assert(M.haRevs().haRev === before + 1, "config path bumps haRev: " + M.haRevs().haRev + " vs " + before);
 }
 
-// --- 30. Поиск по файлу (Ctrl+F): переход вперёд/назад по совпадениям ---
+// --- 30. Find in file (Ctrl+F): forward/backward through matches ---
 {
   const _q = global.document.querySelector;
   const findInput = { value: "1", focus(){}, select(){} };
@@ -620,7 +620,7 @@ global.__undoSaveTest = async () => {
   global.document.querySelector = _q;
 }
 
-// --- 31. Сворачивание: клик по маркеру скрывает строки, повторный — возвращает ---
+// --- 31. Folding: clicking the marker hides lines, clicking again restores them ---
 {
   S.tabs = [newTab("x.yaml", "a:\n  b: 1\nc: 2\n")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("a:\n  b: 1\nc: 2\n", 0);
@@ -632,7 +632,7 @@ global.__undoSaveTest = async () => {
   assert(curTa.value === "a:\n  b: 1\nc: 2\n", "unfold restores: " + JSON.stringify(curTa.value));
 }
 
-// --- 32. Последние открытые вкладки: persistOpen пишет tabs и active в localStorage ---
+// --- 32. Recent open tabs: persistOpen writes tabs and active to localStorage ---
 {
   S.tabs = [newTab("a.yaml", "a: 1\n"), newTab("b.yaml", "b: 1\n")]; S.active = 1;
   M.persistOpen();
@@ -640,7 +640,7 @@ global.__undoSaveTest = async () => {
   assert(saved.tabs.length === 2 && saved.tabs[0] === "a.yaml" && saved.active === "b.yaml", "persistOpen: " + _ls["facilis.open"]);
 }
 
-// --- 33. Блок «Перезапуск»: доступен только при valid, свежей проверке и без несохранённых вкладок ---
+// --- 33. "Restart" block: enabled only when valid, freshly checked and with no unsaved tabs ---
 global.__restartTest = async () => {
   const _ce = global.document.createElement;
   const buttons = [];
@@ -653,7 +653,7 @@ global.__restartTest = async () => {
   await M.checkHA({ force: true });
   M.renderRestartBlock();
   assert(lastBtn().attrs.disabled === undefined, "restart enabled after fresh valid check");
-  S.tabs[0].text = "a: 2\n"; // несохранённые правки — перезапуск нельзя
+  S.tabs[0].text = "a: 2\n"; // unsaved edits — restart is not allowed
   M.renderRestartBlock();
   assert(lastBtn().attrs.disabled !== undefined, "restart disabled when tab is dirty");
   S.tabs[0].text = "a: 1\n";
@@ -663,7 +663,7 @@ global.__restartTest = async () => {
   global.document.createElement = _ce;
 };
 
-// --- 34. Закрытие грязной вкладки: подтверждение отменено — вкладка на месте ---
+// --- 34. Closing a dirty tab: confirmation cancelled — tab stays ---
 const __closeTest = async () => {
   const created = [];
   const _ce = global.document.createElement;
@@ -690,7 +690,7 @@ const __closeTest = async () => {
   global.document.querySelector = _q;
 };
 
-// --- 35. Сохранение при конфликте: 409 -> подтверждение -> повтор без expect ---
+// --- 35. Save on conflict: 409 -> confirmation -> retry without expect ---
 const __conflictTest = async () => {
   const _q = global.document.querySelector;
   const created = [];

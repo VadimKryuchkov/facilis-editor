@@ -38,8 +38,8 @@ impl Git {
         Ok(String::from_utf8_lossy(&out.stdout).to_string())
     }
 
-    /// info/exclude пишем и в уже существующий репозиторий: старые репо (до 0.11.0)
-    /// не знали про dot-файлы, и .HA_VERSION/.cloud оставались в индексе.
+    /// info/exclude is written into an existing repository as well: older ones did not
+    /// know about dot files, so .HA_VERSION/.cloud stayed in the index.
     fn sync_exclude(&self) -> Result<(), ApiError> {
         let exclude = self.dir.join("info/exclude");
         if std::fs::read_to_string(&exclude).map(|s| s == EXCLUDE).unwrap_or(false) {
@@ -49,7 +49,7 @@ impl Git {
             std::fs::create_dir_all(p).map_err(|_| ApiError::new("io"))?;
         }
         std::fs::write(&exclude, EXCLUDE).map_err(|_| ApiError::new("io"))?;
-        // уже отслеживаемые dot-файлы убираем из индекса (на диске остаются)
+        // tracked dot files are removed from the index (they stay on disk)
         let tracked = self.cmd(&["ls-files"])?;
         let dots: Vec<&str> = tracked
             .lines()
@@ -93,8 +93,8 @@ impl Git {
         Ok(!out.trim().is_empty())
     }
 
-    /// Коммит только указанных путей (relative, как в дереве). Раньше был `add -A` по всему
-    /// /config: правки HA в других файлах попадали в наш коммит и коммит врал про авторство.
+    /// Commit only the given paths (relative, as in the tree). Before this it was `add -A` over
+    /// the whole /config, so Home Assistant edits elsewhere ended up in our commit.
     pub fn commit_paths(&self, msg: &str, paths: &[&str]) -> Result<bool, ApiError> {
         if paths.is_empty() {
             return Ok(false);
@@ -102,7 +102,7 @@ impl Git {
         let mut args: Vec<&str> = vec!["add", "-A", "--"];
         args.extend_from_slice(paths);
         self.cmd(&args)?;
-        // остались ли изменения именно в этих путях
+        // did anything actually change in these paths
         let mut sargs: Vec<&str> = vec!["status", "--porcelain", "--"];
         sargs.extend_from_slice(paths);
         let st = self.cmd(&sargs)?;
@@ -142,21 +142,21 @@ impl Git {
         self.cmd(&["diff", hash, "--", rel])
     }
 
-    /// Содержимое файла на коммите hash (корень репозитория — work-tree, поэтому путь
-    /// файла указывается как есть: `<hash>:packages/x.yaml`).
+    /// Content of a file at commit `hash` (the repository root is the work tree, so the path is
+    /// used as is: `<hash>:packages/x.yaml`).
     pub fn show(&self, rel: &str, hash: &str) -> Result<String, ApiError> {
         if !hash.chars().all(|c| c.is_ascii_hexdigit()) || hash.len() < 7 {
             return Err(ApiError::new("bad_request"));
         }
-        // Путь в индексе git — относительно work-tree (корня /homeassistant).
+        // The path in the git index is relative to the work tree (the /homeassistant root).
         let out = self.cmd(&["show", &format!("{hash}:{rel}")])?;
         Ok(out)
     }
 }
 
-/// Те же служебные файлы, что скрывает дерево (`fs::is_service_file`), но в синтаксисе
-/// gitignore. Важно: без подстановок `*.log*`/`*.db-*` — они бы выкинули из истории
-/// нормальные пакеты HA вроде `foo.logic.yaml` и `my.db-notes.yaml`.
+/// The same service files the tree hides (`fs::is_service_file`), in gitignore syntax.
+/// No `*.log*`/`*.db-*` wildcards: they would drop ordinary Home Assistant packages such as
+/// `foo.logic.yaml` and `my.db-notes.yaml` from the history.
 pub const EXCLUDE: &str = "/.storage/\n/.git/\n/.cache/\n.*\n!.gitignore\n*.db\n*.db-shm\n*.db-wal\n*.db-journal\n*.log\n*.log.*\nhome-assistant.log*\n__pycache__/\ndeps/\ntts/\nimage/\n*.tar\n/www/community/\n";
 
 #[cfg(test)]
@@ -181,7 +181,7 @@ mod tests {
         let h = g.history("configuration.yaml", 10).unwrap();
         assert_eq!(h.len(), 1);
         assert_eq!(h[0].message, "baseline");
-        // .db и .storage не в репо
+        // .db and .storage stay out of the repository
         let out = g.cmd(&["ls-files"]).unwrap();
         assert!(!out.contains("home-assistant_v2.db"));
         assert!(!out.contains(".storage"));
@@ -199,7 +199,7 @@ mod tests {
         let h = g.history("configuration.yaml", 10).unwrap();
         assert_eq!(h.len(), 2);
         assert_eq!(h[0].message, "edit configuration.yaml");
-        // diff против baseline
+        // diff against the baseline
         let d = g.diff("configuration.yaml", &h[1].hash).unwrap();
         assert!(d.contains("-a: 1") && d.contains("+a: 2"), "{d}");
         // restore baseline
@@ -244,7 +244,7 @@ mod tests {
         assert!(!out.contains(".cloud"), "{out}");
         assert!(!out.contains(".HA_VERSION"), "{out}");
         assert!(out.contains("x.yaml"), "{out}");
-        // .gitignore не исключён из репо (шаблон /.* его не трогает)
+        // .gitignore is not excluded (the /.* pattern does not touch it)
         assert!(!g.cmd(&["check-ignore", ".gitignore"]).unwrap_or_default().contains(".gitignore"));
     }
 
@@ -257,7 +257,7 @@ mod tests {
         let shown = g.cmd(&["show", "--stat", "--format=", "HEAD"]).unwrap();
         assert!(shown.contains("zz.yaml"), "{shown}");
         assert!(!shown.contains("automations.yaml"), "{shown}");
-        // изменённый, но не закоммиченный automations.yaml не должен уехать в коммит
+        // a modified but uncommitted automations.yaml must not go into the commit
         let st = g.cmd(&["status", "--porcelain"]).unwrap();
         assert!(st.contains("automations.yaml"), "{st}");
     }
@@ -265,7 +265,7 @@ mod tests {
     #[test]
     fn sync_exclude_drops_dot_files_from_old_repo() {
         let (root, _d, g) = setup();
-        // эмулируем старый репо: dot-файл попал в индекс
+        // emulate an old repository: a dot file is in the index
         std::fs::write(root.path().join(".cloud"), "token: abc\n").unwrap();
         let old_exclude = "/.storage/\n/.git/\n/.cache/\n";
         std::fs::write(g.dir.join("info/exclude"), old_exclude).unwrap();
@@ -274,7 +274,7 @@ mod tests {
         assert!(g.cmd(&["ls-files"]).unwrap().contains(".cloud"));
         g.ensure_repo().unwrap();
         assert!(!g.cmd(&["ls-files"]).unwrap().contains(".cloud"));
-        assert!(root.path().join(".cloud").exists(), "файл на диске не тронут");
+        assert!(root.path().join(".cloud").exists(), "file on disk is untouched");
     }
 
     #[test]

@@ -1,5 +1,5 @@
-// Все надписи панели — только здесь, ключ → текст. См. FR-013.
-// tlh (клингонский, tlhIngan Hol) — пасхалка для фанатов: перевод сочинён, носителями не выверен.
+// All panel strings live here, key → text.
+// tlh (Klingon, tlhIngan Hol) is an easter egg: the translation is made up, not checked by native speakers.
 const LANGS = ["en","ru","de","nl","fr","es","it","pl","pt","pt-BR","sv","cs","da","nb","ro","uk","hu","fi","zh-Hans","zh-Hant","ja","ko","tlh"];
 const LANG_NAMES = {"en":"English", "ru":"Русский", "de":"Deutsch", "nl":"Nederlands", "fr":"Français", "es":"Español", "it":"Italiano", "pl":"Polski", "pt":"Português", "pt-BR":"Português (BR)", "sv":"Svenska", "cs":"Čeština", "da":"Dansk", "nb":"Norsk bokmål", "ro":"Română", "uk":"Українська", "hu":"Magyar", "fi":"Suomi", "zh-Hans":"简体中文", "zh-Hant":"繁體中文", "ja":"日本語", "ko":"한국어", "tlh":"tlhIngan Hol"};
 const STR = {
@@ -2420,7 +2420,7 @@ const STR = {
   }
 };
 
-// Тег браузера/опции аддона → код локали: zh-CN→zh-Hans, zh-TW/HK→zh-Hant, pt-BR→pt-BR, de-AT→de.
+// Browser or app option tag → locale code: zh-CN→zh-Hans, zh-TW/HK→zh-Hant, pt-BR→pt-BR, de-AT→de.
 function matchLang(tag) {
   if (!tag) return "";
   const raw = String(tag).replace("_", "-");

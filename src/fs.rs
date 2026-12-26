@@ -56,11 +56,11 @@ pub fn has_text_ext(name: &str) -> bool {
     }
 }
 
-/// Скрытые имена (с точки) и служебные каталоги/файлы не видны и не доступны.
+/// Dot files and service folders/files are hidden and not reachable.
 ///
-/// Исключения проверяются по расширению/суффиксу имени, а не по подстроке:
-/// `foo.logic.yaml`, `my.db-notes.yaml`, `arch.tar.yaml` — нормальные файлы HA
-/// (проверено: `!include_dir_named` их подхватывает), а служебные — `home-assistant_v2.db`,
+/// Exclusions are matched by extension/suffix, not by substring:
+/// `foo.logic.yaml`, `my.db-notes.yaml`, `arch.tar.yaml` are ordinary Home Assistant files
+/// (checked: `!include_dir_named` picks them up), while `home-assistant_v2.db` is a service file,
 /// `home-assistant_v2.db-wal`, `home-assistant.log.1`, `backup.tar`.
 pub fn is_excluded_rel(rel: &str) -> bool {
     if rel.is_empty() {
@@ -82,8 +82,8 @@ pub fn is_excluded_rel(rel: &str) -> bool {
     is_service_file(name)
 }
 
-/// Служебный файл: база SQLite и её журналы (`*.db`, `*.db-shm`, `*.db-wal`, `*.db-journal`),
-/// логи HA (`home-assistant.log`, `.log.1`, `.log.gz`, `.log.fault`) и архивы (`*.tar`).
+/// Service file: the SQLite database and its journals (`*.db`, `*.db-shm`, `*.db-wal`, `*.db-journal`),
+/// Home Assistant logs (`home-assistant.log`, `.log.1`, `.log.gz`, `.log.fault`) and archives (`*.tar`).
 fn is_service_file(name: &str) -> bool {
     if name.ends_with(".tar") || name.ends_with(".db") {
         return true;
@@ -91,7 +91,7 @@ fn is_service_file(name: &str) -> bool {
     if let Some((_, ext)) = name.rsplit_once(".db-") {
         return matches!(ext, "shm" | "wal" | "journal");
     }
-    // лог HA: home-assistant.log, home-assistant.log.1, home-assistant.log.fault, home-assistant.log.gz
+    // Home Assistant log: home-assistant.log, home-assistant.log.1, home-assistant.log.fault, home-assistant.log.gz
     if name.starts_with("home-assistant.log") || name.ends_with(".log") {
         return true;
     }
@@ -101,7 +101,7 @@ fn is_service_file(name: &str) -> bool {
     false
 }
 
-/// Нормализует относительный путь: без ведущего '/', без '..' и '\\'.
+/// Normalises a relative path: no leading '/', no '..' and no '\\'.
 pub fn rel_norm(rel: &str) -> Result<String, ApiError> {
     let rel = rel.trim();
     if rel.contains('\\') || rel.contains('\0') {
@@ -122,8 +122,8 @@ pub fn rel_norm(rel: &str) -> Result<String, ApiError> {
     Ok(out.join("/"))
 }
 
-/// Возвращает (нормализованный rel, абсолютный путь). Для несуществующего файла
-/// канонизируется родитель; всё обязано остаться внутри root.
+/// Returns (normalised rel, absolute path). For a file that does not exist yet the
+/// parent is canonicalised; everything has to stay inside root.
 pub fn resolve(root: &Path, rel: &str) -> Result<(String, PathBuf), ApiError> {
     let rel = rel_norm(rel)?;
     if is_excluded_rel(&rel) {
@@ -132,7 +132,7 @@ pub fn resolve(root: &Path, rel: &str) -> Result<(String, PathBuf), ApiError> {
     let canon_root = root.canonicalize().map_err(|_| ApiError::new("io"))?;
     let full = canon_root.join(&rel);
     if full.exists() {
-        // симлинк — отказ: иначе он даёт доступ к .storage и прочим исключённым путям
+        // a symlink is refused: otherwise it gives access to .storage and other excluded paths
         let md = fs::symlink_metadata(&full).map_err(|_| ApiError::new("denied"))?;
         if md.file_type().is_symlink() {
             return Err(ApiError::new("denied"));
@@ -141,7 +141,7 @@ pub fn resolve(root: &Path, rel: &str) -> Result<(String, PathBuf), ApiError> {
         if !c.starts_with(&canon_root) {
             return Err(ApiError::new("denied"));
         }
-        // симлинк в родительских папках тоже мог увести в исключённое
+        // a symlink in a parent folder could lead into an excluded path as well
         if let Ok(crel) = c.strip_prefix(&canon_root) {
             if is_excluded_rel(&crel.to_string_lossy().replace('\\', "/")) {
                 return Err(ApiError::new("denied"));
@@ -149,7 +149,7 @@ pub fn resolve(root: &Path, rel: &str) -> Result<(String, PathBuf), ApiError> {
         }
         return Ok((rel, c));
     }
-    // висячий симлинк (цель не существует) тоже отказ — иначе запись заменит ссылку файлом
+    // a dangling symlink (target missing) is refused too: writing would replace the link with a file
     if let Ok(md) = fs::symlink_metadata(&full) {
         if md.file_type().is_symlink() {
             return Err(ApiError::new("denied"));
@@ -204,7 +204,7 @@ pub fn read(root: &Path, rel: &str) -> Result<String, ApiError> {
     String::from_utf8(bytes).map_err(|_| ApiError::new("not_text"))
 }
 
-/// Атомарная запись: временный файл рядом + rename.
+/// Atomic write: a temporary file next to it, then rename.
 pub fn write(root: &Path, rel: &str, text: &str) -> Result<(), ApiError> {
     let (rel, p) = resolve(root, rel)?;
     if rel.is_empty() || p.is_dir() {
@@ -217,7 +217,7 @@ pub fn write(root: &Path, rel: &str, text: &str) -> Result<(), ApiError> {
     let dir = p.parent().ok_or_else(|| ApiError::new("bad_request"))?;
     let tmp = dir.join(format!(".facilis-tmp-{}", std::process::id()));
     fs::write(&tmp, text).map_err(|_| ApiError::new("io"))?;
-    // rename создаёт файл с umask — возвращаем права исходного (secrets.yaml 600 и т.п.)
+    // rename creates the file with the umask, so restore the original mode (secrets.yaml 600 and so on)
     if let Ok(md) = fs::metadata(&p) {
         let _ = fs::set_permissions(&tmp, md.permissions());
     }
@@ -319,7 +319,7 @@ mod tests {
         assert_eq!(write(d.path(), "peek.yaml", "x: 1\n").unwrap_err().code, "denied");
         std::os::unix::fs::symlink(d.path().join(".storage"), d.path().join("pkg2")).unwrap();
         assert_eq!(list(d.path(), "pkg2").unwrap_err().code, "denied");
-        // висячий симлинк: цель не существует, но и читать/писать «по ссылке» нельзя
+        // dangling symlink: the target is missing, and reading or writing "through the link" is refused anyway
         std::os::unix::fs::symlink(d.path().join(".storage/nope"), d.path().join("dangling.yaml")).unwrap();
         assert_eq!(read(d.path(), "dangling.yaml").unwrap_err().code, "denied");
         assert_eq!(write(d.path(), "dangling.yaml", "x: 1\n").unwrap_err().code, "denied");
@@ -338,12 +338,12 @@ mod tests {
 
     #[test]
     fn service_filter_is_not_substring() {
-        // имена, которые HA грузит как обычные пакеты (include_dir_named) — видны и доступны
+        // names Home Assistant loads as ordinary packages (include_dir_named) are shown and reachable
         for rel in ["packages/foo.logic.yaml", "packages/my.db-notes.yaml", "arch.tar.yaml", "x.logic.yaml"] {
             assert!(!is_excluded_rel(rel), "{rel} must be visible");
             assert!(!is_excluded_rel(&rel.replace('/', "_")));
         }
-        // настоящие служебные — скрыты
+        // real service files stay hidden
         for rel in [
             "home-assistant_v2.db",
             "home-assistant_v2.db-wal",
@@ -371,7 +371,7 @@ mod tests {
         let names: Vec<String> = list(d.path(), "packages").unwrap().into_iter().map(|e| e.name).collect();
         assert!(names.contains(&"foo.logic.yaml".to_string()), "{names:?}");
         assert!(names.contains(&"my.db-notes.yaml".to_string()), "{names:?}");
-        // и читаются/пишутся как обычные файлы
+        // and are read and written as ordinary files
         assert_eq!(read(d.path(), "packages/foo.logic.yaml").unwrap(), "a: 1\n");
         write(d.path(), "packages/my.db-notes.yaml", "b: 3\n").unwrap();
         assert_eq!(read(d.path(), "packages/my.db-notes.yaml").unwrap(), "b: 3\n");

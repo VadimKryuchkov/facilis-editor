@@ -14,7 +14,9 @@
 
 Facilis Editor is a Home Assistant app (add-on) that opens a panel in the sidebar. You edit the files of your configuration folder there, get YAML and JSON syntax errors while typing, check the configuration, reload or restart Home Assistant, and roll back any change from a built-in git history — all inside your Home Assistant login, with no Samba or SSH app needed.
 
-![Facilis Editor in the dark theme](docs/screenshots/editor-dark.png)
+![Facilis Editor, dark theme](docs/screenshots/editor-dark.png)
+
+![Facilis Editor, light theme](docs/screenshots/editor-light.png)
 
 ## Features
 

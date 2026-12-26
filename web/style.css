@@ -73,17 +73,17 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .statusbar .ok { color: var(--ok); }
 .node { position: relative; display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 4px; cursor: pointer; font-size: 12px; }
 .node:hover { background: var(--panel-2); }
-/* стрелка раскрытия — только у папок, перед иконкой; иконки папок и файлов одного
-   уровня выровнены (у файлов тот же пустой слот ::before) */
+/* expand arrow only on folders, before the icon; folder and file icons at the same
+   level line up (files get the same empty ::before slot) */
 .node::before { content: ""; display: inline-block; width: 10px; flex: none; text-align: center; color: var(--muted); font-size: 10px; }
 .node.dir::before { content: "▸"; }
 .node.dir.open::before { content: "▾"; }
-/* имя не переносится и не растягивает строку: хвост обрезается, полное имя — в title */
+/* the name never wraps or stretches the row: the tail is cut, the full name is in title */
 .node .name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* меню (✎/✕) поверх правого края строки, вне потока — строка не прыгает при наведении */
+/* row menu (edit/delete) over the right edge of the row, out of flow — the row does not jump on hover */
 .node .acts { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: none; gap: 2px;
   padding: 0 2px; background: var(--panel-2); border-radius: 4px; }
-/* плавное затухание имени под кнопками: градиент, а не цветная тень */
+/* name fades out under the buttons: a gradient, not a coloured shadow */
 .node .acts::before { content: ""; position: absolute; right: 100%; top: 0; bottom: 0; width: 10px;
   background: linear-gradient(to right, transparent, var(--panel-2)); pointer-events: none; }
 .node:hover .acts { display: flex; }
@@ -105,7 +105,7 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .errbox { padding: 6px 8px; border-top: 1px solid var(--border); background: var(--panel); color: var(--err); font-size: 12px; white-space: pre-wrap; }
 .errbox small { color: var(--muted); display: block; }
 
-/* --- Дерево: иконки и шеврон --- */
+/* --- Tree: icons and chevron --- */
 .node .ico { width: 15px; height: 15px; flex: none; display: inline-flex; align-items: center; }
 .node .ico svg { width: 15px; height: 15px; }
 .node .ico-dir { color: var(--accent); }
@@ -114,7 +114,7 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .node .ico-file { color: var(--muted); }
 .node .ico-py { color: #4b8bbe; }
 
-/* --- Направляющие отступов --- */
+/* --- Indent guides --- */
 .igl { background: linear-gradient(to right, transparent calc(50% - 0.5px), var(--border) calc(50% - 0.5px), var(--border) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
 .igr { display: inline-block; }
 .igr.r0 { background: rgba(145,167,220,.22); }
@@ -124,7 +124,7 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .igr.r4 { background: rgba(255,140,140,.18); }
 .igr.r5 { background: rgba(120,220,230,.20); }
 
-/* --- Автодополнение сущностей --- */
+/* --- Entity autocompletion --- */
 #ac { display: none; position: absolute; z-index: 5; max-height: 200px; background: var(--panel);
   border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 #acList { max-height: 198px; overflow: auto; scrollbar-width: none; -ms-overflow-style: none; border-radius: 6px; }
@@ -137,16 +137,16 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 #acHThumb { display: none; position: absolute; bottom: 2px; height: 5px; border-radius: 3px; background: var(--muted); opacity: .6; cursor: pointer; }
 #ac.vscroll .ac-item { padding-right: 16px; }
 
-/* --- Ошибка проверки конфига как ссылка --- */
+/* --- Config check error as a link --- */
 .statusbar .link { cursor: pointer; text-decoration: underline dotted; }
 
-/* --- Свои диалоги (alert/confirm/prompt) --- */
+/* --- In-app dialogs (alert/confirm/prompt) --- */
 .dialog { width: min(420px, 92vw); }
 .dialog-body { white-space: pre-wrap; margin: 6px 0 10px; font-size: 13px; }
 .dialog-input { width: 100%; background: var(--panel-2); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 13px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
-/* тултип с полным именем обрезанного узла дерева */
+/* tooltip with the full name of a truncated tree node */
 #elTip { display: none; position: fixed; z-index: 20; max-width: 80vw; padding: 2px 6px; border-radius: 4px;
   background: var(--panel-2); color: var(--fg); border: 1px solid var(--border); font: 12px/1.4 var(--mono);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
@@ -154,7 +154,7 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .statusbar .dim { color: var(--muted); }
 .statusbar .link { text-decoration: underline dotted; }
 
-/* --- Своя прокрутка документа --- */
+/* --- Custom document scrolling --- */
 #docV { position: absolute; right: 2px; top: 0; width: 7px; background: transparent; z-index: 4; }
 #docVThumb { position: absolute; left: 0; width: 7px; border-radius: 4px; background: var(--muted); opacity: .55; cursor: pointer; }
 #docVThumb:hover { opacity: .9; }
@@ -162,7 +162,7 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 #docHThumb { position: absolute; top: 0; height: 7px; border-radius: 4px; background: var(--muted); opacity: .55; cursor: pointer; }
 #docHThumb:hover { opacity: .9; }
 
-/* --- Нижний тулбар: блок HA справа, иконки, перезапуск --- */
+/* --- Bottom toolbar: config block on the right, icons, reload/restart --- */
 .statusbar { gap: 10px; }
 .ha-block { display: inline-flex; align-items: center; gap: 6px; }
 .ha-badge { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
@@ -179,7 +179,7 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .restart-item:hover { background: var(--panel-2); }
 .restart-item small { display: block; color: var(--muted); font-size: 11px; }
 
-/* --- Окно истории: три блока (заголовок / тело с прокруткой / кнопки), фиксированная высота --- */
+/* --- History dialog: three blocks (header / scrollable body / buttons), fixed height --- */
 .panel.dialog-window { display: flex; flex-direction: column; overflow: hidden; width: min(820px, 94vw); height: min(76vh, calc(100vh - 12vh)); max-height: none; padding: 0; }
 .dialog-head { flex: none; padding: 12px 14px 8px; border-bottom: 1px solid var(--border); }
 .dialog-head h3 { margin: 0; }

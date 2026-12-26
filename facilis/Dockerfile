@@ -1,12 +1,12 @@
 ARG BUILD_FROM=ghcr.io/home-assistant/base:3.24
 FROM ${BUILD_FROM}
 
-# git для истории версий /config
+# git for the version history of the configuration folder
 RUN apk add --no-cache git
 
 COPY rootfs /
 
-# Бинарник под архитектуру сборки (Supervisor передаёт BUILD_ARCH: amd64 или aarch64)
+# Binary for the architecture being built (the Supervisor passes BUILD_ARCH: amd64 or aarch64)
 ARG BUILD_ARCH=amd64
 RUN case "${BUILD_ARCH}" in \
       aarch64) cp /usr/bin/facilis-aarch64 /usr/bin/facilis ;; \

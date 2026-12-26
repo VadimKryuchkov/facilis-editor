@@ -1,5 +1,5 @@
-// Facilis Editor — фронт без фреймворков. Все URL относительные: ingress-префикс
-// подставляет Supervisor, ведущий '/' увёл бы запрос в корень HA.
+// Facilis Editor — the front end, no frameworks. All URLs are relative: the ingress prefix
+// is added by the Supervisor, a leading '/' would point at the Home Assistant root.
 "use strict";
 
 const S = {
@@ -10,9 +10,9 @@ const S = {
   syntaxSeq: 0,
   syntaxTimer: null,
   undoTimer: null,
-  entities: [],    // entity_id из HA для автодополнения
+  entities: [],    // entity_id values from Home Assistant for autocompletion
   ac: { on: false, items: [], idx: 0, start: 0, end: 0, justAccepted: false },
-  haCheck: null,   // {result, errors, warnings} последней проверки конфига HA
+  haCheck: null,   // {result, errors, warnings} of the last config check
   indent: "lines"  // lines | rainbow | off
 };
 
@@ -43,7 +43,7 @@ async function api(path, opts) {
 
 function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 
-// --- Подсветка (YAML/JSON построчно, regex) ---
+// --- Highlighting (YAML/JSON line by line, regex based) ---
 function hlLine(line, lang) {
   const e = esc(line);
   if (lang === "json") {
@@ -54,7 +54,7 @@ function hlLine(line, lang) {
       .replace(/(?<![\w"])(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\w"])/g, '<span class="tok-n">$1</span>');
   }
   if (lang === "py") {
-    // посимвольный разбор: строки, комментарий, ключевые слова, числа, декораторы
+    // character scan: strings, comments, keywords, numbers, decorators
     const KW = /^(def|class|return|if|elif|else|for|while|in|not|and|or|is|None|True|False|import|from|as|try|except|finally|with|pass|break|continue|lambda|yield|global|nonlocal|assert|raise|del|async|await)\b/;
     let out = "", i = 0;
     while (i < line.length) {
@@ -122,7 +122,7 @@ function langOf(path) {
   return "plain";
 }
 
-// --- Направляющие отступов (линии или радужные блоки) ---
+// --- Indent guides (lines or rainbow blocks) ---
 function guideHtml(line, unit) {
   const u = unit || 2;
   const m = line.match(/^ */);
@@ -142,8 +142,8 @@ function guideHtml(line, unit) {
   return { pre: out, rest: line.slice(n) };
 }
 
-// --- Сворачивание блоков и отображение строк ---
-// tab.show — видимые строки [{mi, text}], mi — индекс строки в tab.text.
+// --- Folding and visible lines ---
+// tab.show — visible lines [{mi, text}], mi is the index of the line in tab.text.
 function foldRanges(lines, lang) {
   const r = new Map();
   if (lang === "yaml") {
@@ -157,7 +157,7 @@ function foldRanges(lines, lang) {
       let last = -1;
       for (let j = i + 1; j < lines.length; j++) {
         if (!lines[j].trim()) continue;
-        // список может стоять на одном уровне с ключом: list:\n- x
+        // a list can sit at the same level as its key: list:\n- x
         if (ind[j] > ind[i] || (isKey && ind[j] === ind[i] && /^-\s/.test(lines[j].trim()))) last = j; else break;
       }
       if (last > i) r.set(i, last);
@@ -216,9 +216,9 @@ function rebuildShow(tab) {
   return show.map(x => x.text).join("\n");
 }
 
-// Новые видимые строки (массив строк) → модель: заменяем изменившийся кусок,
-// скрытые строки остаются на своих местах. Индексы свёрток сдвигаются на delta;
-// правка самой строки-открывашки снимает её свёртку.
+// New visible lines (array of strings) → model: replace the changed part,
+// hidden lines stay where they are. Fold indexes shift by delta;
+// editing the opening line itself drops its fold.
 function applyEditToModel(tab, newShow) {
   const prev = tab.show.map(x => x.text);
   let p = 0;
@@ -258,9 +258,9 @@ function paintHighlight() {
   const lang = langOf(tab.path);
   const errLine = tab.errors && tab.errors.length ? tab.errors[0].line : 0;
   const lines = ta.value.split("\n");
-  let inTriple = null;  // python: внутри строки, открытой тройной кавычкой
-  let yamlBlock = -1;   // yaml: отступ ключа с блочным скаляром (| или >)
-  let yamlPlain = -1;   // yaml: отступ ключа с обычным скаляром, который переносится на след. строки
+  let inTriple = null;  // python: inside a string opened with a triple quote
+  let yamlBlock = -1;   // yaml: indent of the key with a block scalar (| or >)
+  let yamlPlain = -1;   // yaml: indent of the key with a plain scalar continued on the next lines
   const yamlKey = /^\s*(?:-\s+)?[\w.$@/-]+\s*:/;
   const yamlHdr = /(?:^\s*(?:-\s+)?[^\s:][^:]*:\s+|^\s*-\s+)[|>][+-]?\d*\s*(?:#.*)?$/;
   pre.innerHTML = lines.map((l, i) => {
@@ -272,8 +272,8 @@ function paintHighlight() {
       html = g.pre + '<span class="tok-s">' + esc(g.rest) + "</span>";
       if (g.rest.includes(inTriple)) inTriple = null;
     } else if (lang === "yaml" && (yamlBlock >= 0 || yamlPlain >= 0)) {
-      // продолжение скаляра: у блочного — любой отступ правее ключа, у обычного —
-      // отступ правее ключа, но не новая пара «ключ:» и не новый элемент списка
+      // scalar continuation: for a block scalar any indent right of the key, for a plain one
+      // an indent right of the key but not a new "key:" pair or a new list item
       const cont = !l.trim() ? true
         : yamlBlock >= 0 ? ind > yamlBlock
         : ind > yamlPlain && !yamlKey.test(l) && !/^\s*-\s/.test(l);
@@ -345,7 +345,7 @@ function toggleFold(mi) {
   tab.scroll = ta.scrollTop;
 }
 
-// --- Дерево ---
+// --- Tree ---
 const ICONS = {
   dir: '<svg viewBox="0 0 16 16"><path d="M1.5 3.5h4.2l1.5 1.8h7.3v7.2H1.5z" fill="currentColor"/></svg>',
   yaml: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M5.5 6.5h5M5.5 9h5M5.5 11.5h3" stroke="currentColor"/></svg>',
@@ -366,7 +366,7 @@ function ico(kind) {
   return s;
 }
 
-// Имя узла: длинное обрезается многоточием, полное показывает свой тултип при наведении.
+// Node name: a long one is cut with an ellipsis, its own tooltip shows the full name on hover.
 function treeName(name, rel) {
   const n = el("span", { class: "name" }, name);
   n.addEventListener("mouseenter", e => {
@@ -396,8 +396,8 @@ function tipHide() {
   if (tip) tip.style.display = "none";
 }
 
-// «Обновить»: перечитать с диска корень и все раскрытые папки (файлы могли появиться
-// извне), исчезнувшие папки убрать из раскрытых, заодно обновить список сущностей.
+// Refresh: reload the root and every expanded folder from disk (files may have appeared
+// outside), drop folders that are gone from the expanded set, and update the entity list.
 async function refreshTree() {
   S.dirCache.clear();
   S.entities = [];
@@ -407,13 +407,13 @@ async function refreshTree() {
   try { await loadDir(""); } catch (e) { uiAlert(e.message); return; }
   renderTree();
   loadEntities();
-  // Открытые вкладки: перечитываем файлы с диска. Чистые вкладки заменяем новым текстом,
-  // вкладки с несохранёнными правками не трогаем (спрашиваем — перечитать, потеряв правки).
+  // Open tabs: reload the files from disk. Clean tabs get the new text,
+  // tabs with unsaved edits are left alone (we ask before reloading and losing the edits).
   const refreshed = [], keptDirty = [], closedMissing = [], dirtyChanged = [];
   for (const tab of S.tabs) {
     if (tab.text !== tab.saved) {
-      // грязную вкладку не перезаписываем молча, но если файл на диске успел измениться —
-      // скажем и спросим (перечитать = потерять несохранённые правки)
+      // a dirty tab is never overwritten silently, but if the file on disk has changed we
+      // say so and ask (reload = lose the unsaved edits)
       try {
         const data = await api("file?path=" + encodeURIComponent(tab.path));
         if (data.text !== tab.saved) dirtyChanged.push({ tab, disk: data.text });
@@ -504,7 +504,7 @@ function dirChildren(dir) {
   return frag;
 }
 
-// --- Вкладки и редактор ---
+// --- Tabs and editor ---
 function newTab(path, text) {
   return { path, text, saved: text, errors: [], scroll: 0, folded: new Set(), show: [], ranges: new Map(),
     hist: [{ text, a: 0, b: 0 }], redo: [] };
@@ -527,8 +527,8 @@ async function openFile(path) {
   persistOpen();
 }
 
-// Вкладки: помещаются — показываем все; не помещаются — активная + сколько влезло
-// от начала, остальные под кнопкой ▾ со списком (горизонтальной прокрутки нет).
+// Tabs: when they fit, show them all; when they do not, the active one plus as many
+// from the start as fit, the rest under a ▾ button (no horizontal scrolling).
 function renderTabs() {
   const bar = $("#tabs");
   bar.innerHTML = "";
@@ -542,19 +542,19 @@ function renderTabs() {
     n.addEventListener("click", () => { S.active = i; renderTabs(); showEditor(); renderTree(); persistOpen(); });
     return n;
   };
-  // все вкладки разом, потом меряем фактические ширины (оценка по символам врёт)
+  // render all tabs at once, then measure the real widths (a character estimate is off)
   tabs.forEach((t2, i) => bar.append(mk(t2, i)));
   const nodes = [...bar.children];
   const barW = bar.clientWidth;
   const widths = nodes.map(n => n.offsetWidth);
   const total = widths.reduce((a, b) => a + b, 0);
   if (!barW || total <= barW) return;
-  // нужна кнопка ▾ — примеряем её ширину
+  // the ▾ button is needed — reserve its width
   const moreProbe = el("button", { class: "tabs-more" }, "▾ " + tabs.length);
   bar.append(moreProbe);
   const moreW = moreProbe.offsetWidth + 4;
   moreProbe.remove();
-  // сколько влезает слева направо; активная видна всегда и место под неё резервируется
+  // how many fit left to right; the active tab is always visible and its place is reserved
   const fit = new Set();
   let used = 0;
   for (let i = 0; i < tabs.length; i++) {
@@ -562,7 +562,7 @@ function renderTabs() {
     fit.add(i); used += widths[i];
   }
   if (!fit.has(S.active)) {
-    // активная не влезла — отдаём под неё место: с конца убираем, пока не поместится
+    // the active tab did not fit — make room for it by dropping tabs from the end
     while (fit.size && used + widths[S.active] + moreW > barW) {
       const last = [...fit].sort((a, b) => b - a)[0];
       fit.delete(last);
@@ -576,7 +576,7 @@ function renderTabs() {
   bar.append(more);
 }
 
-// Выпадающий список скрытых вкладок
+// Dropdown list of hidden tabs
 function toggleTabMenu(btn, hidden) {
   const old = $("#tabMenu");
   if (old) { old.remove(); return; }
@@ -602,9 +602,9 @@ function closeTabMenuOnOutside(e) {
   else if (m) setTimeout(() => document.addEventListener("mousedown", closeTabMenuOnOutside, { once: true }), 0);
 }
 
-// Единственное место, где вкладка удаляется из S.tabs: индекс активной сдвигается,
-// если убрали левее неё (иначе Ctrl+S сохранит чужой файл). Раньше это было скопировано
-// в closeTab и delPath, и в обоих местах индекс не сдвигался.
+// The single place where a tab is removed from S.tabs: the active index shifts
+// when a tab left of it goes away (otherwise Ctrl+S would save the wrong file). This used
+// to be copied into closeTab and delPath, and neither shifted the index.
 function removeTabAt(i) {
   if (i < 0 || i >= S.tabs.length) return;
   S.tabs.splice(i, 1);
@@ -625,7 +625,7 @@ async function closeTab(i) {
   persistOpen();
 }
 
-// Последние открытые вкладки — в localStorage, чтобы панель открывалась там же.
+// Last open tabs are kept in localStorage so the panel opens where it was.
 function persistOpen() {
   try {
     localStorage.setItem("facilis.open", JSON.stringify({
@@ -661,9 +661,9 @@ function showEditor() {
   renderStatus();
 }
 
-// Бейдж проверки конфига HA в статус-строке: клик по нему — принудительная перепроверка
-// (отдельной кнопки «Check HA config» в тулбаре больше нет).
-// Иконки нижнего тулбара
+// Config check badge in the status bar: a click forces a re-check
+// (there is no separate "Check HA config" button in the toolbar any more).
+// Bottom toolbar icons
 const ST_ICONS = {
   ok: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M2.5 8.5l3.4 3.4L13.5 4"/></svg>',
   err: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
@@ -701,11 +701,11 @@ function renderHaBadge(status) {
   status.append(renderRestartBlock());
 }
 
-// Блок «Перезапуск»: доступен, только если проверка конфига пройдена (valid) и не устарела.
+// The Reload/Restart block: available only when the config check passed (valid) and is not stale.
 function renderRestartBlock() {
   const hc = S.haCheck || {};
   const ok = hc.result === "valid" && !haRunning && haCheckedRev === haRev && !S.tabs.some(t2 => t2.text !== t2.saved);
-  // disabled ставим только когда нельзя: setAttribute("disabled", null) всё равно включает атрибут
+  // set disabled only when it cannot be used: setAttribute("disabled", null) still sets the attribute
   const btn = el("button", { class: "restart-btn",
     title: ok ? t("restart_title") : t("restart_disabled"), onclick: () => { if (ok) toggleRestartMenu(btn); } },
     stIcon("restart"), t("restart"));
@@ -723,7 +723,7 @@ function toggleRestartMenu(btn) {
     try {
       const r = await api("apply", { method: "POST", body: JSON.stringify({ mode: action }) });
       flash(r && r.mode === "restart" ? t("restart_sent") : t("reload_sent"));
-      haRev++; // применяем — состояние конфига изменилось
+      haRev++; // applying changes the configuration state
       scheduleHaCheck(1200);
     } catch (e) { uiAlert(e.message); }
   } }, el("div", {}, label), el("small", {}, hint));
@@ -738,7 +738,7 @@ function toggleRestartMenu(btn) {
   }), 0);
 }
 
-// Save — primary только когда в активной вкладке есть несохранённые изменения
+// Save is primary only while the active tab has unsaved changes
 function syncSaveBtn(dirty) {
   const b = $("#saveBtn");
   if (!b) return;
@@ -750,7 +750,7 @@ function renderStatus() {
   const status = $("#status"), errBox = $("#errbox");
   status.innerHTML = "";
   if (!tab) {
-    // без открытой вкладки — всё равно показываем результат проверки конфига (клик = перепроверить)
+    // with no open tab still show the config check result (a click re-checks)
     syncSaveBtn(false);
     status.append(el("span", { class: "spacer", style: "flex:1" }));
     renderHaBadge(status);
@@ -795,7 +795,7 @@ async function checkSyntaxNow(tab) {
     const r = await api("syntax", { method: "POST", body: JSON.stringify({ path: tab.path, text: tab.text }) });
     tab.errors = r.errors || [];
     tab.syntaxChecked = true;
-  } catch (_) { /* сеть упала — оставляем прежние ошибки, сохранение всё равно проверит сервер */ }
+  } catch (_) { /* the network is down: keep the previous errors, the server checks on save anyway */ }
   return tab.errors;
 }
 
@@ -816,8 +816,8 @@ function scheduleSyntax() {
 async function saveActive() {
   const tab = S.tabs[S.active];
   if (!tab) return;
-  // Все правки отменены (текст как при открытии): писать имеет смысл, только если
-  // файл на диске успел измениться помимо нас — иначе ни записи, ни коммита.
+  // All edits undone (text as it was on open): writing makes sense only if the
+  // file changed on disk behind our back — otherwise neither write nor commit.
   if (tab.text === tab.saved) {
     let disk = null;
     try { disk = (await api("file?path=" + encodeURIComponent(tab.path))).text; } catch (_) {}
@@ -830,21 +830,21 @@ async function saveActive() {
     flash(t("save_blocked"), true);
     return;
   }
-  const sent = tab.text; // пока POST в полёте, пользователь мог допечатать — сохраняем именно отправленное
+  const sent = tab.text; // the user can keep typing while the POST is in flight — save what was sent
   const send = async expect => api("file", { method: "POST", body: JSON.stringify({ path: tab.path, text: sent, expect }) });
   try {
     try {
       await send(tab.saved);
     } catch (e) {
       if (e.code !== "conflict") throw e;
-      // файл на диске изменился, пока вкладка была открыта (правил HA или другая сессия)
+      // the file on disk changed while the tab was open (edited by Home Assistant or another session)
       if (!(await uiConfirm(t("confirm_overwrite", { path: tab.path })))) return;
       await send(null);
     }
     tab.saved = sent;
     renderTabs(); renderStatus();
     flash(t("saved"));
-    haTouched(tab.path); // проверка конфига HA после сохранения (одна на серию правок)
+    haTouched(tab.path); // config check after a save (one per series of edits)
   } catch (e) {
     if (e.code === "syntax_error" && e.errors) { tab.errors = e.errors; renderStatus(); paintHighlight(); }
     flash(e.message, true);
@@ -852,14 +852,14 @@ async function saveActive() {
 }
 
 let flashTimer = null;
-// --- Умная проверка конфига HA ---
-// haRev растёт на каждое изменение конфига (сохранение/удаление/переименование/создание/restore),
-// haCheckedRev — ревизия, на которой отработала последняя проверка. Пока они не равны или есть
-// несохранённые вкладки — результат считается устаревшим. Несколько правок подряд дают одну
-// проверку (дебаунс), проверка во время уже идущей ставит флаг и повторяется после неё.
+// --- Smart Home Assistant config check ---
+// haRev grows on every config change (save, delete, rename, create, restore),
+// haCheckedRev is the revision the last check ran on. While they differ or there are
+// unsaved tabs the result is considered stale. A series of edits gives one check
+// (debounce); a check during a running one sets a flag and repeats after it.
 let haRev = 0, haCheckedRev = -1, haRunning = false, haAgain = false, haTimer = null;
 
-// Файлы-ассеты (www/, themes/) HA при проверке конфига не читает — их правки не гоняют проверку.
+// Asset files (www/, themes/) are not read by the config check — edits there do not trigger it.
 function haRelevant(path) {
   return !/^(www|themes)\//.test(path);
 }
@@ -869,7 +869,7 @@ function scheduleHaCheck(delay) {
   haTimer = setTimeout(() => checkHA(), delay == null ? 800 : delay);
 }
 
-// Конфиг изменился (сохранение, удаление, переименование, создание папки, restore).
+// The config changed (save, delete, rename, folder creation, restore).
 function haTouched(path) {
   if (path && !haRelevant(path)) return;
   haRev++;
@@ -884,7 +884,7 @@ function flash(msg, isErr) {
   flashTimer = setTimeout(() => n.remove(), 3000);
 }
 
-// --- Свои диалоги (вместо браузерных alert/confirm/prompt) ---
+// --- In-app dialogs (instead of the browser alert/confirm/prompt) ---
 function modal(panel, opts) {
   const o = opts || {};
   return new Promise(resolve => {
@@ -936,7 +936,7 @@ function uiPrompt(msg, value, title) {
   return modal(panel, { dismissValue: null }).then(v => v === null ? null : v);
 }
 
-// --- Отмена (Ctrl+Z) и повтор (Ctrl+Y / Ctrl+Shift+Z) ---
+// --- Undo (Ctrl+Z) and redo (Ctrl+Y / Ctrl+Shift+Z) ---
 function pushUndo(tab) {
   const ta = $("#editor");
   const snap = { text: tab.text, a: ta.selectionStart, b: ta.selectionEnd };
@@ -982,13 +982,13 @@ function redo() {
   applySnap(tab, next);
 }
 
-// --- Автодополнение сущностей (подстрока по entity_id из HA) ---
+// --- Entity autocompletion (substring match on entity_id from Home Assistant) ---
 async function loadEntities() {
   if (S.entities.length) return;
   try {
     const r = await api("states");
     S.entities = (r.entities || []).map(x => x.toLowerCase());
-  } catch (_) { /* HA недоступен — автодополнение просто не появится */ }
+  } catch (_) { /* Home Assistant unreachable: autocompletion simply does not show up */ }
 }
 
 function entityWord(ta) {
@@ -1018,22 +1018,22 @@ function acRender() {
     const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, it);
     list.append(row);
   });
-  // ширина — по самому длинному пункту (не обрезаем имена), но не шире поля редактора
+  // width follows the longest entry (names are not cut), but not wider than the editor field
   const area = $("#codeArea").getBoundingClientRect();
   const maxW = Math.max(160, area.width - 16);
   box.style.width = "auto";
   box.style.maxWidth = maxW + "px";
-  // сброс, чтобы измерить натуральную ширину
+  // reset to measure the natural width
   list.style.paddingRight = "";
   box.classList.remove("vscroll", "hscroll");
-  // вертикальная прокрутка: свой ползунок + его ширина учитывается в отступе пунктов
+  // vertical scrolling: own thumb, whose width is added to the item padding
   const needV = list.scrollHeight > list.clientHeight + 1;
   const needH = list.scrollWidth > list.clientWidth + 1;
   box.classList.toggle("vscroll", needV);
   box.classList.toggle("hscroll", needH);
   if (needV) list.style.paddingRight = AC_SCROLL + "px" ;
   if (needH) list.style.paddingBottom = AC_HSCROLL + "px";
-  // ползунки
+  // thumbs
   const drawThumbs = () => {
     if (needV) {
       thumb.style.display = "block";
@@ -1054,7 +1054,7 @@ function acRender() {
   };
   list.onscroll = drawThumbs;
   drawThumbs();
-  // позиционирование у курсора
+  // position at the caret
   const ta = $("#editor");
   const before = ta.value.slice(0, ac.end);
   const line = before.split("\n").length - 1;
@@ -1069,7 +1069,7 @@ function acRender() {
   box.style.top = Math.max(0, y) + "px";
 }
 
-// --- Своя прокрутка окна истории (та же геометрия, что у редактора) ---
+// --- Custom scrolling for the history dialog (same geometry as the editor) ---
 function drawHistScroll() {
   const body = $(".hist-body"), v = $("#histV"), thumb = $("#histVThumb");
   if (!body || !v || !thumb) return;
@@ -1100,9 +1100,9 @@ function histThumbDrag(e) {
   document.addEventListener("mouseup", up);
 }
 
-// --- Своя прокрутка документа: ползунки считаются по реальным scrollHeight/Width ---
-const DOC_SB = 10;      // ширина полосы прокрутки
-const DOC_MIN = 24;     // минимальная длина ползунка
+// --- Custom document scrolling: thumbs are computed from the real scrollHeight/Width ---
+const DOC_SB = 10;      // scrollbar width
+const DOC_MIN = 24;     // minimum thumb length
 
 function drawDocScroll() {
   const ta = $("#editor"), v = $("#docV"), h = $("#docH");
@@ -1127,7 +1127,7 @@ function drawDocScroll() {
     thumb.style.left = (ta.scrollLeft / Math.max(1, ta.scrollWidth - track)) * (track - tw) + "px";
     h.style.width = track + "px";
   }
-  // текст не залезает под полосы: добавляем отступ в padding самого textarea
+  // text must not run under the bars: add their width to the textarea padding
   const ta0 = getComputedStyle(ta);
   const padR = needV ? DOC_SB : 0, padB = needH ? DOC_SB : 0;
   if (ta.dataset.sb !== (needV ? "v" : "") + (needH ? "h" : "")) {
@@ -1139,7 +1139,7 @@ function drawDocScroll() {
   }
 }
 
-// Тянем ползунок: пересчёт в scrollTop/scrollLeft; колесо мыши и клавиатура работают сами.
+// Drag the thumb: converted to scrollTop/scrollLeft; wheel and keyboard work natively.
 function docThumbDrag(e, vertical) {
   const ta = $("#editor");
   e.preventDefault();
@@ -1161,7 +1161,7 @@ function docThumbDrag(e, vertical) {
   document.addEventListener("mouseup", up);
 }
 
-// свой ползунок: тянем большим пальцем, колесо мыши работает нативным overflow
+// own thumb: drag it, the wheel uses the native overflow
 function acThumbDrag(e, vertical) {
   const list = $("#acList");
   e.preventDefault();
@@ -1230,7 +1230,7 @@ function acAccept() {
   onEdit();
 }
 
-// --- Файловые операции ---
+// --- File operations ---
 async function newFile(dir) {
   const name = await uiPrompt(t("prompt_new_file"), dir ? dir + "/" : "");
   if (!name) return;
@@ -1278,11 +1278,11 @@ async function delPath(path) {
   } catch (e) { uiAlert(e.message); }
 }
 
-// --- Проверка конфига HA (вручную и после сохранения) ---
+// --- Config check (manual and after a save) ---
 async function checkHA(opts) {
   const force = !!(opts && opts.force);
   if (haRunning) { haAgain = true; return; }
-  if (!force && haCheckedRev === haRev) return; // уже проверено на этой ревизии
+  if (!force && haCheckedRev === haRev) return; // already checked at this revision
   haRunning = true; haAgain = false;
   const rev = haRev;
   renderStatus();
@@ -1297,8 +1297,8 @@ async function checkHA(opts) {
   if (haAgain || haRev !== haCheckedRev) { haAgain = false; checkHA(); }
 }
 
-// --- История ---
-// Сообщения коммитов пишет бэкенд (edit path / mkdir / rename / delete / restore / baseline) — переводим для показа.
+// --- History ---
+// Commit messages are written by the backend (edit path / mkdir / rename / delete / restore / baseline) — translated for display.
 function histMsg(m) {
   if (m === "baseline") return t("hist_baseline");
   let x;
@@ -1331,7 +1331,7 @@ async function showHistory() {
       } catch (e) { uiAlert(e.message); }
     } }, t("restore"));
     const item = el("div", { class: "hist-item" }, el("span", { class: "msg" }, histMsg(c.message)), el("span", { class: "time" }, c.time.slice(0, 16).replace("T", " ")));
-    // клик по diff — раскрыть, повторный клик — схлопнуть
+    // a click on diff expands, a second click collapses
     let diffOpen = false;
     const viewBtn = el("button", { onclick: async () => {
       if (diffOpen) { diffBox.style.display = "none"; diffBox.innerHTML = ""; diffOpen = false; viewBtn.classList.remove("open"); drawHistScroll(); return; }
@@ -1360,15 +1360,15 @@ async function showHistory() {
       histWrap,
       el("div", { class: "dialog-foot" }, el("button", { onclick: () => overlay.remove() }, t("close")))));
   document.body.append(overlay);
-  // своя прокрутка тела (как у редактора): после вставки в DOM (раскладка может
-  // досчитаться не сразу — поэтому rAF + короткий таймер) и после каждого diff
+  // custom scrolling for the body (as in the editor): after insertion into the DOM (layout may
+  // not be computed right away, hence rAF + a short timer) and after every diff
   setTimeout(drawHistScroll, 0); setTimeout(drawHistScroll, 60);
-  // высота окна меняется (resize/поворот) — пересчитать ползунок
+  // the window height changes (resize/rotation): recompute the thumb
   const ro = window.ResizeObserver ? new ResizeObserver(() => drawHistScroll()) : null;
   if (ro) ro.observe(body);
 }
 
-// --- Тема (тёмная / светлая / как в приложении) ---
+// --- Theme (dark / light / follow the app) ---
 function applyTheme() {
   const pref = localStorage.getItem("facilis.theme") || "auto";
   let dark = pref === "dark";
@@ -1379,7 +1379,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = dark ? "dark" : "light";
 }
 
-// --- Настройки ---
+// --- Settings ---
 function showSettings() {
   const themeSel = el("select", {},
     el("option", { value: "auto" }, t("theme_auto")),
@@ -1410,7 +1410,7 @@ function showSettings() {
   document.body.append(overlay);
 }
 
-// --- Поиск по файлу (Ctrl+F) ---
+// --- Find in file (Ctrl+F) ---
 function toggleFind(force) {
   const bar = $("#findBar");
   const on = force != null ? force : !bar.classList.contains("on");
@@ -1438,7 +1438,7 @@ function findJump(dir) {
   syncGutter();
 }
 
-// --- Tab / Shift+Tab / автоотступ в YAML ---
+// --- Tab / Shift+Tab / auto-indent in YAML ---
 function replaceRange(ta, start, end, text, selA, selB) {
   ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
   ta.setSelectionRange(selA, selB == null ? selA : selB);
@@ -1512,7 +1512,7 @@ function setTreeHidden(hidden) {
   if (!hidden) renderTree();
 }
 
-// Иконка-кнопка: SVG внутри, текст — в title/aria-label (тултип свой, не браузерный).
+// Icon button: SVG inside, text in title/aria-label (own tooltip, not the browser one).
 const UI_ICONS = {
   gear: '<svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M8 5.2A2.8 2.8 0 1 0 8 10.8 2.8 2.8 0 0 0 8 5.2zm6.4 3.3-.9-.3a5.6 5.6 0 0 0-.4-1l.5-.8a.4.4 0 0 0-.1-.5l-.9-.9a.4.4 0 0 0-.5-.1l-.8.5c-.3-.2-.7-.3-1-.4l-.3-.9a.4.4 0 0 0-.4-.3H8.8a.4.4 0 0 0-.4.3l-.3.9c-.3.1-.7.2-1 .4l-.8-.5a.4.4 0 0 0-.5.1l-.9.9a.4.4 0 0 0-.1.5l.5.8c-.2.3-.3.7-.4 1l-.9.3a.4.4 0 0 0-.3.4v1.2c0 .2.1.3.3.4l.9.3c.1.3.2.7.4 1l-.5.8a.4.4 0 0 0 .1.5l.9.9c.1.1.3.2.5.1l.8-.5c.3.2.7.3 1 .4l.3.9c.1.2.2.3.4.3h1.2c.2 0 .3-.1.4-.3l.3-.9c.3-.1.7-.2 1-.4l.8.5c.2.1.4 0 .5-.1l.9-.9a.4.4 0 0 0 .1-.5l-.5-.8c.2-.3.3-.7.4-1l.9-.3c.2-.1.3-.2.3-.4V8.9c0-.2-.1-.3-.3-.4z"/></svg>',
   refresh: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M13 8a5 5 0 1 1-1.5-3.6"/><path fill="currentColor" d="M13.2 2.2v3.4h-3.4z"/></svg>',
@@ -1526,7 +1526,7 @@ function iconButton(kind, label, onclick, id) {
   return b;
 }
 
-// --- Сборка UI ---
+// --- UI assembly ---
 function build() {
   applyTheme();
   if (window.matchMedia) {
@@ -1540,7 +1540,7 @@ function build() {
 
   const app = $("#app");
   app.innerHTML = "";
-  // Панель действий — над документами (справа от дерева)
+  // Action panel above the documents (right of the tree)
   const toolbar = el("div", { id: "toolbar" },
     el("button", { id: "saveBtn", onclick: saveActive, title: "Ctrl+S" }, t("save")),
     el("span", { class: "spacer" }),
@@ -1552,7 +1552,7 @@ function build() {
     el("button", { onclick: () => findJump(1) }, "↓"),
     el("button", { onclick: () => toggleFind(false) }, "×"));
 
-  // Дерево: только кнопка скрытия; обратная — на тулбаре
+  // Tree: only the hide button; the way back is on the toolbar
   const treeToggle = el("button", { id: "treeHide", title: t("hide_tree"), onclick: () => setTreeHidden(true) }, "«");
   const aside = el("aside", {}, el("div", { id: "treeHead" },
     el("span", { class: "tree-title" }, t("files")),
@@ -1591,7 +1591,7 @@ function build() {
     resizeTimer = setTimeout(() => { renderTabs(); drawDocScroll(); }, 120);
   });
 
-  // Ctrl+Z в русской раскладке даёт e.key = "я", поэтому смотрим на e.code (физическая клавиша).
+  // Ctrl+Z in the Russian layout gives e.key = "я", so look at e.code (physical key).
   document.addEventListener("keydown", e => {
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) { if (e.key === "Escape" && document.activeElement !== $("#findInput")) toggleFind(false); return; }
@@ -1609,7 +1609,7 @@ function onEdit() {
   if (!tab) return;
   const ta = $("#editor");
   applyEditToModel(tab, ta.value.split("\n"));
-  // устаревшая ошибка исчезает сразу, свежую принесёт проверка через 300 мс
+  // a stale error disappears at once, a fresh one comes with the check in 300 ms
   tab.errors = [];
   const rebuilt = rebuildShow(tab);
   if (rebuilt !== ta.value) {
@@ -1640,10 +1640,10 @@ async function boot() {
   renderTree();
   showEditor();
   loadEntities();
-  scheduleHaCheck(0); // проверка конфига при открытии панели (сразу, без ожидания)
+  scheduleHaCheck(0); // config check on panel open (immediately, no waiting)
   const hash = location.hash.replace(/^#\//, "");
   if (hash) { openFile(decodeURIComponent(hash)); return; }
-  // последние открытые вкладки
+  // last open tabs
   try {
     const saved = JSON.parse(localStorage.getItem("facilis.open") || "null");
     if (saved && Array.isArray(saved.tabs)) {

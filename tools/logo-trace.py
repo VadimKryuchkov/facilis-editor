@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Трассировка финального логотипа Facilis Editor (PNG с прозрачным фоном) в SVG.
+"""Trace the final Facilis Editor logo (PNG with transparent background) into SVG.
 
-Запуск:
+Usage:
     python3 tools/logo-trace.py <logo.png> [out_dir]   # out_dir = facilis/
 
-Нужны numpy, Pillow и potracer (pip install potracer).
+Requires numpy, Pillow and potracer (pip install potracer).
 
-Пиксели: альфа > 128 -> «чернила», цвет -> ближайший из палитры.
-Знак: три наложенных слоя, рисуем снизу вверх (maroon -> red -> orange),
-нижние маски = объединение с верхними — между цветами нет швов.
-Текст: строка 1 («Facilis») maroon, строка 2 («Editor») pink.
-Пишет: logo.svg (знак + текст), logo-mark.svg (только знак),
-logo-mark-mono.svg (знак одним цветом, fill="currentColor").
-Цвета сняты с финального логотипа (PNG 1448x1086): знак — три слоя,
-«Facilis» — maroon, «Editor» — pink. MARK_X1 и TEXT_SPLIT_Y — границы
-знак/текст и строка/строка в координатах этого PNG.
+Pixels: alpha > 128 -> "ink", colour -> nearest in the palette.
+Mark: three overlapping layers, drawn bottom-up (maroon -> red -> orange),
+lower masks = union with the upper ones — no seams between the colours.
+Text: line 1 ("Facilis") maroon, line 2 ("Editor") pink.
+Writes: logo.svg (mark + text), logo-mark.svg (mark only),
+logo-mark-mono.svg (mark in one colour, fill="currentColor").
+Colours sampled from the final logo (PNG 1448x1086): mark — three layers,
+"Facilis" — maroon, "Editor" — pink. MARK_X1 and TEXT_SPLIT_Y are the
+mark/text and line/line boundaries in this PNG's coordinates.
 """
 import sys
 from collections import deque
@@ -23,16 +23,16 @@ import numpy as np
 import potrace
 from PIL import Image
 
-# цвета, снятые с финального логотипа
-ORANGE = (231, 117, 55)   # #E77537 — верх знака
-RED = (216, 66, 86)       # #D84256 — середина знака
-MAROON = (95, 22, 59)     # #5F163B — низ знака и слово «Facilis»
-PINK = (223, 68, 89)      # #DF4459 — слово «Editor»
+# colours sampled from the final logo
+ORANGE = (231, 117, 55)   # #E77537 — top of the mark
+RED = (216, 66, 86)       # #D84256 — middle of the mark
+MAROON = (95, 22, 59)     # #5F163B — bottom of the mark and the word "Facilis"
+PINK = (223, 68, 89)      # #DF4459 — the word "Editor"
 
-MARK_X1 = 640       # знак левее, текст правее
-TEXT_SPLIT_Y = 557  # граница строк «Facilis» / «Editor»
+MARK_X1 = 640       # mark to the left, text to the right
+TEXT_SPLIT_Y = 557  # "Facilis" / "Editor" line boundary
 
-# знак трассируем в 2x — острия, разрез и стыки слоёв сохраняются точнее
+# trace the mark at 2x — tips, the slit and layer joints are kept more accurately
 UP = 1
 TURDSIZE = 20
 ALPHAMAX = 1.0
@@ -40,7 +40,7 @@ OPT = 0.15
 
 
 def clean(mask, min_area=600):
-    """Убрать мелкие компоненты — антиалиасную пыль на краях."""
+    """Drop small components — antialiasing dust at the edges."""
     h, w = mask.shape
     lab = np.zeros((h, w), np.int32)
     keep = np.zeros_like(mask)
@@ -65,7 +65,7 @@ def clean(mask, min_area=600):
 
 
 def paths_for(mask, up=UP, turdsize=TURDSIZE, opt=OPT):
-    """potrace читает маску как чёрное на белом, поэтому отдаём ~mask."""
+    """potrace reads the mask as black on white, so we pass ~mask."""
     big = np.repeat(np.repeat(mask, up, axis=0), up, axis=1) if up > 1 else mask
     plist = potrace.Bitmap(~big).trace(
         turdsize=max(2, turdsize * up), alphamax=ALPHAMAX, opttolerance=opt)
@@ -107,11 +107,11 @@ def build(img_path, out_dir="."):
         layers[name] = clean(mark_ink & (idx == i))
         print(f"mark {name}: area {int(layers[name].sum())}", file=sys.stderr)
 
-    # наложение: нижние слои = объединение с верхними
+    # overlap: lower layers = union with the upper ones
     layers["red"] |= layers["orange"]
     layers["maroon"] |= layers["red"]
 
-    # текст: две строки, каждая своим цветом
+    # text: two lines, each in its own colour
     text_ink = np.zeros_like(ink)
     text_ink[:, MARK_X1:] = ink[:, MARK_X1:]
     text_ink = clean(text_ink, min_area=60)
@@ -120,7 +120,7 @@ def build(img_path, out_dir="."):
     row1[:TEXT_SPLIT_Y] = text_ink[:TEXT_SPLIT_Y]
     row2[TEXT_SPLIT_Y:] = text_ink[TEXT_SPLIT_Y:]
 
-    # (имя, маска, цвет, текстовая ли)
+    # (name, mask, colour, is_text)
     full = [
         ("maroon", layers["maroon"], MAROON, False),
         ("facilis", row1, MAROON, True),
@@ -132,7 +132,7 @@ def build(img_path, out_dir="."):
     def emit(items):
         body = []
         for name, mask, color, is_text in items:
-            # текст мельче и тоньше — трассируем по пикселям, без сглаживания
+            # text is smaller and thinner — trace pixel by pixel, without smoothing
             path, curves = paths_for(mask, up=1, turdsize=4, opt=0.1) if is_text \
                 else paths_for(mask)
             print(f"  {name}: curves={curves} area={int(mask.sum())}", file=sys.stderr)
@@ -165,7 +165,7 @@ def build(img_path, out_dir="."):
     write("logo-mark.svg", body_mark,
           bbox([layers["maroon"], layers["red"], layers["orange"]]))
 
-    # монохром: один силуэт знака, цвет берётся из CSS (currentColor)
+    # monochrome: one silhouette of the mark, colour comes from CSS (currentColor)
     mono_mask = layers["maroon"] | layers["red"] | layers["orange"]
     mono_path, curves = paths_for(mono_mask)
     print(f"  mono: curves={curves} area={int(mono_mask.sum())}", file=sys.stderr)

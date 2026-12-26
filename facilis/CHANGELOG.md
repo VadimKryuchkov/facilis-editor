@@ -2,247 +2,222 @@
 
 ## 0.12.4
 
-- **aarch64 снова в `arch`** — и теперь это правда: бинарник для ARM собирается кросс-сборкой
-  (musl, `aarch64-linux-gnu-gcc`), в папке аддона два файла `facilis-amd64` и `facilis-aarch64`,
-  `Dockerfile` по `ARG BUILD_ARCH` кладёт нужный как `/usr/bin/facilis`. `tools/build.sh` собирает
-  обе архитектуры (aarch64 — если есть кросс-тулчейн).
+- **aarch64 is back in `arch`**, and this time it works: the ARM binary is cross-built for musl,
+  both `facilis-amd64` and `facilis-aarch64` live in the app folder, and the Dockerfile copies the
+  right one to `/usr/bin/facilis` based on `BUILD_ARCH`. `tools/build.sh` builds both.
 
 ## 0.12.3
 
-- Контактный адрес для связи по Facilis — `vadim@levia.team` (пересылка на гмейл через
-  Cloudflare Email Routing): добавлен в раздел «Help and support» `DOCS.md` и всех переводов,
-  в `repository.yaml` как `maintainer`.
+- Contact address `vadim@levia.team` in "Help and support" of `DOCS.md` and its translations, and
+  as `maintainer` in `repository.yaml`.
 
 ## 0.12.2
 
-- **Документация аддона по требованиям магазина HA — на английском.** `DOCS.md` переписан по
-  разделам, которые ждёт магазин (установка, обе опции с примерами, права и зачем они, ограничения,
-  помощь/баги, лицензия): 6,6 КБ вместо 3,8, 8 разделов. `README.md` (описание для магазина) —
-  короткое, английское, со ссылками на переводы.
-- **Переводы документации:** `docs/DOCS.ru.md`, `.de.md`, `.nl.md`, `.fr.md`, `.zh-Hans.md` —
-  по одному в репозитории (локализованных DOCS у Supervisor нет, поэтому переводы живут в `docs/`
-  и связаны ссылками вверху каждого файла).
-- **Подписи опций (`translations/`):** было ru/en, стало 6 файлов — en, ru, de, nl, fr, zh-Hans.
+- **App documentation rewritten in English** along the sections the store expects: installation,
+  both options with examples, permissions and why they are needed, limitations, help and bugs,
+  license.
+- **Translated documentation** in `docs/DOCS.ru.md`, `.de.md`, `.nl.md`, `.fr.md`, `.zh-Hans.md`,
+  linked to each other from the top of every file.
+- **Option labels** (`translations/`) in six languages: en, ru, de, nl, fr, zh-Hans.
 
 ## 0.12.1
 
-- **Пасхалка: клингонский (tlh, tlhIngan Hol)** — 23-я локаль в списке языков, полностью переведённые
-  105 ключей. Перевод сочинённый (канонических слов для «вкладка», «diff», «Supervisor» в языке нет),
-  помечен комментарием в `web/i18n.js`; в `schema.language` добавлен `tlh`. В HA-фронте клингонского нет,
-  поэтому в списке HA его не будет — только в нашей панели и в опции `language`.
+- **Easter egg: Klingon (tlh)** as the 23rd locale, all interface keys translated. The translation
+  is invented; it is marked with a comment in `web/i18n.js` and listed in `schema.language`.
 
 ## 0.12.0
 
-- **Интерфейс на 22 языках** (было ru/en): ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb,
-  ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko — по языкам из статистики установок HA
-  (de 176 тыс., nl 59 тыс., fr 59 тыс., zh 35 тыс., es 34 тыс., it 26 тыс., …). 105 ключей `web/i18n.js`
-  переведены полностью, плейсхолдеры (`{path}`, `{n}`, …) и переводы строк сверены тестом.
-- Язык определяется так: `localStorage` → опция аддона `language` (теперь принимает любой код локали:
-  `de`, `pt-BR`, `zh-Hans`, …) → `navigator.language`; теги сводятся к локали (`de-AT`→`de`,
-  `zh-CN`→`zh-Hans`, `zh-TW/HK`→`zh-Hant`, `pt-BR` отдельно от `pt`). В настройках — полный список названий.
-- `src/main.rs`: `FACILIS_LANG` валидируется как код локали (буквы, цифры, дефис, 2–10 символов) и уходит
-  в `data-lang`; неизвестный код игнорируется, фронт откатывается на язык браузера/английский.
-- Тесты: `tools/front_test.js` проверяет парность ключей, плейсхолдеры и переводы строк по всем 22 локалям,
-  плюс `matchLang`; `cargo test` — 60, `node tools/front_test.js` — 4850.
+- **Interface in 22 languages**: ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk,
+  hu, fi, zh-Hans, zh-Hant, ja, ko, chosen after the Home Assistant installation statistics. All
+  keys translated, placeholders and line breaks checked by tests.
+- Language is taken from `localStorage`, then the `language` option (any locale code), then the
+  browser language; tags are normalised (`de-AT` → `de`, `zh-CN` → `zh-Hans`, `zh-TW` → `zh-Hant`).
 
 ## 0.11.5
 
-- **Свой знак в сайдбаре HA.** `panel_icon: facilis:mark` — силуэт из `logo-mark-mono.svg`
-  (один `<path>`, viewBox `84 248 549 611`, `fill=currentColor`): ha-icon красит его в цвет
-  текста сайдбара. Модуль с iconset `facilis` аддон кладёт сам: `init-facilis` копирует
-  `/usr/share/facilis/facilis-icons.js` → `/config/www/facilis-icons.js` (только если файл
-  изменился). В HA нужен `frontend: extra_module_url: [/local/facilis-icons.js]` + перезапуск
-  Core; без модуля префикс `facilis` неизвестен и иконка пустая — откат на `mdi:*` описан в DOCS.
-- **Иконка и логотип аддона — цветной логотип** на светлой подложке `#f6f6fb` (128×128 и
-  250×100): тёмно-бордовый слой `#5F163B` на тёмной теме HA даёт контраст 1.4:1 и пропадает.
-  Генератор `tools/icons.py` (JS-модуль из моно-SVG + HTML-страница для сохранения PNG).
-- `README.md` и `DOCS.md`: логотип в описании, раздел «Иконка в сайдбаре» с инструкцией.
+- **Own mark in the sidebar**: `panel_icon: facilis:mark`, a single-path silhouette in
+  `currentColor`, so the sidebar text colour applies. The app installs the icon module to
+  `/config/www/facilis-icons.js` itself; Home Assistant needs
+  `frontend: extra_module_url: [/local/facilis-icons.js]` once.
+- **App icon and logo** are the colour logo on a light backdrop, so the dark burgundy layer stays
+  visible on dark themes. Generator: `tools/icons.py`.
 
 ## 0.11.4
 
-- **Кнопки действий в дереве (✎/✕)**: цветная тень-«свечение» (`box-shadow: -6px 0 6px var(--panel-2)`)
-  заменена на нейтральный градиент затухания (`::before` 10px, прозрачный → фон панели).
-  Внешний вид тот же, но это не цветная тень на тёмном фоне.
-
+- Row actions in the file tree: neutral fade gradient instead of a coloured shadow.
 
 ## 0.11.3
 
-- **Многострочные скаляры YAML, которые не начинаются с `|`/`>`**: продолжение обычного скаляра
-  (`description: Тревога ...` + перенос на следующую строку) и скаляра в кавычках
-  (`message: 'Zigbee2MQTT не видит ...` + переносы) теперь тоже красятся как строка на всех строках,
-  а не только на первой. Продолжение = отступ правее ключа, кроме новой пары «ключ:» и нового
-  элемента списка; пустые строки внутри — тоже продолжение.
-- Тесты в `tools/front_test.js` (блок 26b, +4 проверки на реальных фрагментах `automations.yaml`):
-  на старом коде 2 FAIL, на новом 0; `front_test` 268.
-
+- Multi-line YAML scalars that do not start with `|` or `>` (plain and quoted) are highlighted on
+  every line, not just the first.
 
 ## 0.11.2
 
-- **Подсветка блочного скаляра YAML (`|`, `>`, `|-`, `|+2`, в т.ч. в элементе списка `- |`)**:
-  раньше в цвет значения попадала только строка с индикатором, а содержимое блока (все строки ниже)
-  оставалось белым. Теперь строки блока красятся как строка, пока отступ не вернётся к отступу ключа
-  (пустые строки внутри блока не обрывают). `echo a | b` и `key: |x` блоком не считаются.
-- Тесты в `tools/front_test.js` (блок 26b, 9 проверок): literal, folded, список, пустая строка внутри,
-  закрытие блока, ложные срабатывания, регрессия Python-троек. `front_test` 264.
-
+- Block scalars (`|`, `>`, `|-`, `|+2`, including inside list items) are highlighted for the whole
+  block, until the indentation returns to the key.
 
 ## 0.11.1
 
-- **Фильтр служебных файлов больше не режет по подстроке.** `foo.logic.yaml`, `my.db-notes.yaml`,
-  `arch.tar.yaml` — обычные пакеты HA (проверено в живом HA: `!include_dir_named` их подхватывает),
-  теперь они видны в дереве, читаются и пишутся, и попадают в git-историю.
-  Скрыты по-прежнему только настоящие служебные: `*.db`, `*.db-shm`, `*.db-wal`, `*.db-journal`,
-  `*.log`, `*.log.<N>`, `*.log.gz`, `home-assistant.log*`, `*.tar` (`src/fs.rs::is_service_file`).
-- Тот же принцип в `info/exclude` для git: `*.log*`/`*.db-*` заменены на точные шаблоны
-  (`*.db-shm`, `*.db-wal`, `*.db-journal`, `*.log`, `*.log.*`, `home-assistant.log*`) — иначе
-  пакеты с точками в имени выпадали бы из истории версий.
-- Тесты: `service_filter_is_not_substring`, `tree_shows_dot_names_in_yaml`,
-  `exclude_keeps_dotted_package_names`; `cargo test` 60 (было 47).
-
+- Service files are matched by extension instead of substring: `foo.logic.yaml`,
+  `my.db-notes.yaml` and `arch.tar.yaml` are ordinary Home Assistant packages and are shown, edited
+  and tracked again. Hidden are still only the real service files: `*.db`, `*.db-shm`, `*.db-wal`,
+  `*.db-journal`, `*.log`, `*.log.<N>`, `*.log.gz`, `home-assistant.log*` and `*.tar`, with the
+  same exact patterns in the git `info/exclude`.
 
 ## 0.11.0
 
-Исправления по ревью `review-2026-12-26.md` (must-fix 1–6, should-fix 7–12, nice 13–14):
+Review fixes:
 
-- **API не замирает** во время проверки HA, git и файловых операций: все блокирующие вызовы уведены в `spawn_blocking`.
-- **Симлинк внутри `/config`** больше не даёт доступ к `.storage` и прочим исключённым путям (`resolve` отказывает симлинкам и проверяет исключения по канонизированному пути).
-- **Сохранение не теряет набранное**: `tab.saved` = отправленный текст, а не текущий.
-- **Закрытие вкладки левее активной** не переключает на чужой файл: единый `removeTabAt(i)` (closeTab, delPath, refreshTree).
-- **Dot-файлы** (`.HA_VERSION`, `.cloud` и т.п.) не попадают в git-историю; существующий репо чистится автоматически при старте (`sync_exclude`: новый `info/exclude` + `git rm --cached` + коммит).
-- **Коммит только изменённых путей** (`commit_paths`), а не `git add -A` по всему `/config` — правки HA в других файлах не уезжают в наш коммит.
-- **Конфликт сохранения**: если файл на диске изменился, пока вкладка была открыта, — 409 и наша форма «всё равно перезаписать?».
-- **YAML как у HA**: дубли ключей и multi-document больше не ошибка (PyYAML их принимает), структурные ошибки ловятся.
-- **Лимит тела 16 МБ** (было 2 МБ) и переведённая ошибка `too_large` на 413.
-- **Права файла сохраняются** при атомарной записи (`secrets.yaml` 600 остаётся 600).
-- **`arch: amd64`** — убрали aarch64, пока нет кросс-сборки (иначе установка на малинке падала бы на старте).
-- Мёртвый код удалён (`Git::head_blob`, `Git::root_path`, `S.find`, 7 ключей i18n), README и статусы спеки обновлены.
-- Тесты: `cargo test` 46 (новые: симлинк, права, dot-файлы, точечный коммит, конфликт, дубли/multidoc); `node tools/front_test.js` 218 (поведенческие тесты на `removeTabAt` и гонку `saveActive`).
-
+- The API no longer blocks during config checks, git or file operations (all blocking calls run in
+  `spawn_blocking`).
+- A symlink inside the configuration folder no longer gives access to `.storage` and other
+  excluded paths.
+- Saving keeps the text that was sent, so typing during a save cannot be lost.
+- Closing a tab left of the active one no longer switches to a foreign file.
+- Dot files (`.HA_VERSION`, `.cloud`, …) stay out of the history; an existing repository is cleaned
+  on start.
+- Only changed paths are committed, so Home Assistant writes to other files do not end up in
+  Facilis commits.
+- If a file changed on disk while its tab was open, saving returns 409 and asks before overwriting.
+- YAML is parsed as Home Assistant parses it: duplicate keys and multi-document files are accepted,
+  structural errors are caught.
+- Request body limit raised to 16 MB, with a translated 413 error.
+- File permissions are preserved on save (`secrets.yaml` stays `600` itself).
 
 ## 0.10.7
 
-- Перевод: кнопка «diff» в истории — через i18n («Изменения» / «Diff»), сообщения коммитов в истории переводятся («правка …», «начальное состояние», «… возвращён к версии …» / «edit …», «initial state», …); тест проверяет, что у каждого ключа `t()` есть ru и en.
+- The diff button and the commit messages in the history dialog are translated.
 
 ## 0.10.6
 
-- Сохранение без изменений больше не показывает «Нечего сохранять» — просто ничего не происходит.
-- Подпись панели в навигации HA: «Facilis Editor» (`panel_title`).
+- Saving with no changes does nothing instead of reporting "nothing to save".
+- Sidebar entry label: `Facilis Editor`.
 
 ## 0.10.5
 
-- Кнопка «Save» становится primary (акцентной) только когда в активной вкладке есть несохранённые изменения; при переключении вкладок состояние пересчитывается (чистая вкладка — обычная кнопка, грязная — primary).
+- **Save** is the primary button only while the active tab has unsaved changes.
 
 ## 0.10.4
 
-- Кнопка «История» убрана из тулбара: история версий файла открывается кликом по «сохранено» / «изменено» в статус-строке (подсказка «История версий файла»).
+- The History button left the toolbar: history opens by clicking the saved/modified badge in the
+  status bar.
 
 ## 0.10.3
 
-- Кнопка «diff» в окне истории работает как переключатель: первый клик раскрывает diff, повторный — схлопывает (кнопка получает класс `open`).
+- The diff button in the history dialog toggles the diff view.
 
 ## 0.10.2
 
-- Окно истории: своя прокрутка тела, как у редактора — нативный скроллбар скрыт, тонкий ползунок справа (7px, цвет темы), перетаскивается мышью, колесо работает; пересчёт после diff и при изменении размера окна.
+- History dialog: custom scrollbar for the body, as in the editor.
 
 ## 0.10.1
 
-- Окно истории: заголовок, тело с прокруткой и кнопки — три отдельных блока, шапка и кнопки не прокручиваются; окно фиксированной высоты по доступной высоте (min(76vh, 100vh − 12vh)); прокрутка тела обычная (нативная); кнопка «Восстановить» больше не выделена цветом — как «diff».
+- History dialog: header, scrollable body and footer as separate blocks, fixed height.
 
 ## 0.10.0
 
-- Нижний тулбар: блок проверки HA прижат вправо, valid/invalid — иконками (зелёная галочка / красный крест), клик — перепроверка/попап ошибки.
-- Блок «Перезапуск» (рядом, справа): выпадашка «Без перезагрузки» (`homeassistant.reload_all`) и «Перезагрузка HA» (`homeassistant.restart`), обе с подтверждением; кнопка активна только когда конфиг valid, проверка не устарела и все правки сохранены. Новый бэкенд-эндпоинт `POST /api/apply {mode: reload|restart}`.
+- Bottom toolbar: config status on the right, click to re-check; **Reload** (`reload_all`) and
+  **Restart** (`restart`) only when the check passed and all edits are saved.
+  New endpoint `POST /api/apply {mode: reload|restart}`.
 
 ## 0.9.3
 
-- «Обновить»: если вкладка с несохранёнными правками, а файл на диске изменился (его обновила другая сессия) — своя форма подтверждения «перечитать с диска и потерять правки?»; Cancel оставляет правки и предупреждает в статусе, OK — перечитывает.
+- Refresh: if a tab with unsaved edits changed on disk, ask whether to reload and lose the edits.
 
 ## 0.9.2
 
-- «Обновить» перечитывает и открытые вкладки: чистые вкладки подхватывают изменения с диска (и сбрасывают историю отмены), вкладки с несохранёнными правками не трогаются (в статусе — сколько таких); вкладки, чьи файлы удалены с диска, закрываются с уведомлением.
+- Refresh reloads open clean tabs, leaves tabs with unsaved edits alone and closes tabs whose files
+  disappeared.
 
 ## 0.9.1
 
-- Кнопка «Check HA config» убрана из тулбара: перепроверка — кликом по бейджу «HA config: valid/invalid» в статус-строке (принудительно, работает и без открытой вкладки); бейдж теперь виден и когда файл не открыт.
+- Re-check the configuration by clicking the status badge; the separate toolbar button is gone.
 
 ## 0.9.0
 
-- Своя прокрутка документа: вертикальная и горизонтальная полосы (тонкие ползунки в цветах темы, нативный скроллбар редактора скрыт), длина ползунка по реальному объёму, перетаскивание мышью, колесо и клавиатура — как обычно; при появлении полосы к padding текста добавляется её ширина, чтобы текст не залезал под неё.
+- Custom document scrolling: vertical and horizontal, drag, wheel and keyboard, with padding added
+  so text does not run under the scrollbar.
 
 ## 0.8.3
 
-- Создание файла в корне (иконка в шапке дерева): новый файл сразу появляется в дереве (кеш родительской папки сбрасывается и перечитывается).
+- A file created in the root appears in the tree immediately.
 
 ## 0.8.2
 
-- В шапке дерева — иконки «новый файл» и «новая папка» в корень /config (рядом с «Обновить» и ««»).
+- New file and new folder icons in the tree header.
 
 ## 0.8.1
 
-- Кнопка «Обновить» — иконкой в шапке дерева (после заголовка «Файлы»); кнопки «Новый файл»/«Новая папка» из тулбара убраны (остались в дереве); «Настройки» — иконкой-шестерёнкой.
+- Refresh as an icon in the tree header; new file and folder moved into the tree; Settings as a
+  gear icon.
 
 ## 0.8.0
 
-- Умная проверка конфига HA: результат проверки привязан к ревизии конфига и помечается «устарело», пока конфиг менялся после неё (или есть несохранённые правки); серия сохранений даёт одну проверку (дебаунс 800 мс), проверка во время уже идущей повторяется после неё, кнопка «Check HA config» и клик по метке проверяют принудительно; проверка запускается при открытии панели; правки в `www/` и `themes/` проверку не запускают.
+- Smart config check: the result is tied to the configuration revision and marked stale once the
+  configuration changes; a series of saves triggers one check (800 ms debounce); a check runs when
+  the panel opens; edits under `www/` and `themes/` do not trigger it.
 
 ## 0.7.1
 
-- «Обновить»: перечитывает с диска корень и все раскрытые папки (раньше — только корень, раскрытые папки пустели и дерево схлопывалось), заодно обновляет список сущностей HA; в статусе «Дерево обновлено».
+- Refresh reloads the root and every expanded folder, and updates the entity list.
 
 ## 0.7.0
 
-- Вкладки: если их много и они не помещаются — лишние скрываются под кнопку «▾ N» с выпадающим списком; горизонтальной прокрутки у вкладок и у документа нет.
-- Панель кнопок (Save, Check HA config, History, …) перенесена над вкладками; дерево файлов скрывается кнопкой ««», обратная кнопка «»» — в тулбаре (состояние запоминается).
+- Tabs that do not fit move into a `▾ N` menu instead of scrolling horizontally.
+- The button row moved above the tabs; the file tree collapses with `«` and returns with `»`.
 
 ## 0.6.1
 
-- Дерево: длинные имена обрезаются многоточием в одну строку (полное имя — в своём тултипе при наведении), меню ✎/✕ показывается поверх правого края строки — дерево не прыгает и строки не разрываются.
+- Long names are truncated with a tooltip; row actions appear over the row edge, so the tree does
+  not jump.
 
 ## 0.6.0
 
-- Выпадающий список сущностей: свой ползунок прокрутки (нативный скроллбар скрыт), ширина по самому длинному пункту (до ширины редактора), горизонтальная прокрутка только если длинное имя не влезает, отступ пунктов учитывает ползунок; стрелки клавиатуры прокручивают список к выбранному пункту.
+- Entity suggestion list: custom scrollbar, width follows the longest entry, horizontal scroll only
+  when needed.
 
 ## 0.5.2
 
-- Закрытие вкладки снимает выделение файла в дереве (и чистит `#/path` в адресе, если вкладок не осталось).
+- Closing a tab clears the selection in the tree.
 
 ## 0.5.1
 
-- Сохранение после отмены всех правок: если файл на диске не менялся — «нечего сохранять» (ни записи, ни коммита); если файл изменили снаружи, пока вкладка была открыта, — сохраняем текст редактора.
+- Saving after undoing all edits: nothing to save when the file did not change on disk, otherwise
+  the editor text is saved.
+- In-app dialogs instead of `alert`/`confirm`/`prompt`.
+- Entity autocompletion opens from the first character.
 
 ## 0.5.0
 
-- Исправлено: сохранение файла, в котором все правки отменены (текст совпадает с сохранённым) — теперь «нечего сохранять», файл не перезаписывается и коммит не создаётся.
-- Свои диалоги вместо браузерных alert/confirm/prompt (подтверждения закрытия/удаления/восстановления, запрос имени файла/папки, ошибки).
-- Автодополнение сущностей открывается с первого символа (раньше — с трёх).
+- Saving a file whose edits were all undone no longer rewrites it or creates a commit.
 
 ## 0.4.1
 
-- Дерево: стрелка раскрытия у папок снова перед иконкой (как в альтернативном редакторе и VS Code), но у файлов тот же пустой слот — иконки папок и файлов одного уровня выровнены по одной вертикали.
+- Tree alignment: folder arrows back before the icon, empty slot for files.
 
 ## 0.4.0
 
-- Дерево: убран треугольник перед иконкой папки (иконки на одной вертикали).
-- Python (.py): своя иконка, подсветка синтаксиса, сворачивание блоков, Tab/Enter по 4 пробела, редактирование и сохранение.
+- Tree without the chevron before folder icons.
+- Python files: icon, highlighting, folding, four-space indent, editing and saving.
 
 ## 0.3.0
 
-- Иконки в дереве: папка, YAML, JSON, прочие файлы.
-- Автоматическая проверка конфига HA после сохранения; при ошибке — кликабельная надпись в статусе, попап с подробностями.
-- Отмена/повтор (Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y), работает в русской раскладке.
-- Автодополнение сущностей HA по подстроке (`/api/states`).
-- Направляющие отступов: линии / радужные пробелы / выкл (в настройках).
-- Тема «как в приложении» (auto по prefers-color-scheme).
-- Восстановление последних открытых вкладок после перезагрузки панели.
+- Tree icons for folders, YAML, JSON and other files.
+- Automatic config check after a save, with a clickable status label and an error popup.
+- Undo/redo (also in the Russian keyboard layout).
+- Entity autocompletion by substring (`/api/states`).
+- Indent guides: lines, rainbow or off. Theme "follow the app". Last open tabs restored.
 
 ## 0.2.0
 
-- Табуляция в YAML/JSON: Tab — 2 пробела (по выделенным строкам тоже), Shift+Tab — снять отступ, Enter после `key:`/`-` — автоотступ.
-- Сворачивание блоков YAML/JSON в жёлобе (▾/▸); правка видимого текста не теряет скрытые строки.
-- Номера строк слева.
-- Невалидный YAML/JSON не сохраняется (проверка на фронте и `422 syntax_error` на бэкенде); пустой новый файл создать можно.
-- Ошибка синтаксиса снимается сразу при исправлении текста.
+- YAML/JSON indentation: Tab and Shift+Tab, auto-indent after `key:` and `-`.
+- Code folding in the gutter; editing visible lines keeps hidden ones.
+- Line numbers.
+- Invalid YAML/JSON is never saved (checked in the front end and `422 syntax_error` on the server);
+  an empty new file is allowed.
+- The syntax error clears as soon as it is fixed.
 
 ## 0.1.0
 
-- Первая версия: дерево, вкладки, подсветка YAML/JSON, ошибки синтаксиса, проверка конфига HA, git-история, ru/en.
+- First version: file tree, tabs, YAML/JSON highlighting, syntax errors, Home Assistant config
+  check, git history, ru/en.

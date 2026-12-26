@@ -11,7 +11,7 @@ pub struct SyntaxError {
     pub message: String,
 }
 
-/// Классификатор сырого сообщения парсера в закрытый список кодов (см. design §6).
+/// Classifies a raw parser message into the closed list of codes.
 pub fn classify(lang: &str, msg: &str) -> &'static str {
     let m = msg.to_ascii_lowercase();
     if lang == "json" {
@@ -72,8 +72,8 @@ pub fn check(path: &str, text: &str) -> Result<Vec<SyntaxError>, ApiError> {
             }],
         });
     }
-    // Дубли ключей serde считает ошибкой, а PyYAML (которым парсит HA) — нет: последний
-    // побеждает. Поэтому идём по документам сами: структурные ошибки ловим, дубли пропускаем.
+    // serde treats duplicate keys as an error, PyYAML (what Home Assistant parses with) does not:
+    // the last one wins. So we walk the documents ourselves: catch structural errors, skip duplicates.
     let mut first_err: Option<serde_yaml_ng::Error> = None;
     for doc in serde_yaml_ng::Deserializer::from_str(text) {
         if let Err(e) = serde_yaml_ng::Value::deserialize(doc) {
@@ -149,7 +149,7 @@ mod tests {
     fn duplicate_keys_and_multidoc_allowed_like_ha() {
         assert!(check("x.yaml", "a: 1\na: 2\n").unwrap().is_empty(), "duplicates ok as in PyYAML");
         assert!(check("x.yaml", "a: 1\n---\nb: 2\n").unwrap().is_empty(), "multidoc parses");
-        // структурная ошибка в дубле всё равно ловится
+        // a structural error inside a duplicate is still caught
         assert_eq!(check("x.yaml", "a: 1\na: [1, 2\n").unwrap()[0].code, "bad_flow");
     }
 
