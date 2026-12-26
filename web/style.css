@@ -39,9 +39,16 @@ aside { width: 260px; min-width: 180px; overflow: auto; background: var(--panel)
 .tab.active { color: var(--fg); background: var(--panel-2); }
 .tab .x { opacity: .6; }
 .tab.dirty .name::after { content: " ●"; color: var(--accent); }
-#editorWrap { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+#editorWrap { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+#gutter { flex: none; overflow: hidden; padding: 10px 6px 10px 8px; background: var(--panel); border-right: 1px solid var(--border); font: var(--font-size)/1.5 var(--mono); color: var(--muted); user-select: none; text-align: right; }
+#gutter .ln { display: flex; align-items: center; gap: 4px; justify-content: flex-end; height: 1.5em; white-space: nowrap; }
+#gutter .fold { width: 1em; cursor: pointer; color: var(--muted); text-align: center; }
+#gutter .fold.none { visibility: hidden; }
+#gutter .fold.folded { color: var(--accent); }
+#codeArea { flex: 1; min-width: 0; position: relative; overflow: hidden; }
 #highlight, #editor { position: absolute; inset: 0; margin: 0; padding: 10px; font: var(--font-size)/1.5 var(--mono); white-space: pre; overflow: auto; tab-size: 2; border: 0; }
 #highlight { pointer-events: none; overflow: hidden; color: var(--fg); }
+#highlight .errline { background: rgba(255,122,122,.16); display: inline-block; min-width: 100%; }
 #editor { background: transparent; color: transparent; caret-color: var(--fg); resize: none; outline: none; }
 #editor::selection { background: rgba(145,167,220,.35); }
 .tok-k { color: #8fb7ff; } .tok-s { color: #a5e8b0; } .tok-n { color: #ffcb80; } .tok-c { color: var(--muted); font-style: italic; } .tok-p { color: #d3b3ff; }

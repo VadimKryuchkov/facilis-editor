@@ -112,6 +112,17 @@ struct SaveBody {
 async fn save_file(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<SaveBody>) -> Response {
     guard!(info);
     let _g = st.lock.lock().await;
+    // Невалидный YAML/JSON не сохраняем; пустой новый файл создать можно.
+    let exists = fs::resolve(&st.root, &b.path).map(|(_, p)| p.exists()).unwrap_or(false);
+    if !(b.text.is_empty() && !exists) {
+        match syntax::check(&b.path, &b.text) {
+            Ok(errors) if !errors.is_empty() => {
+                return (StatusCode::UNPROCESSABLE_ENTITY, Json(serde_json::json!({ "code": "syntax_error", "errors": errors }))).into_response();
+            }
+            Err(e) => return e.into_response(),
+            _ => {}
+        }
+    }
     if let Err(e) = fs::write(&st.root, &b.path, &b.text) {
         return e.into_response();
     }
@@ -384,6 +395,31 @@ mod tests {
         assert_eq!(v["text"], "a: 1\n");
         let (_, v) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
         assert_eq!(v.as_array().unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn invalid_yaml_is_not_saved() {
+        let (_r, _d, st) = state();
+        let (s, v) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a:\n\tb: 1\n"}))).await;
+        assert_eq!(s, 422);
+        assert_eq!(v["code"], "syntax_error");
+        assert_eq!(v["errors"][0]["code"], "tab_indent");
+        let (_, v) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
+        assert_eq!(v["text"], "a: 1\n");
+        let (_, h) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
+        assert_eq!(h.as_array().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn new_empty_json_allowed_but_bad_json_not() {
+        let (_r, _d, st) = state();
+        let (s, _) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"new.json","text":""}))).await;
+        assert_eq!(s, 200);
+        let (s, v) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"new.json","text":"{bad"}))).await;
+        assert_eq!(s, 422);
+        assert_eq!(v["code"], "syntax_error");
+        let (s, _) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"notes.md","text":"not: [yaml"}))).await;
+        assert_eq!(s, 200);
     }
 
     #[tokio::test]

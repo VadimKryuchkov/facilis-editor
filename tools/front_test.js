@@ -1,0 +1,112 @@
+// Проверка фронта без браузера: node tools/front_test.js
+const fs = require("fs");
+const node = () => ({ setAttribute(){}, addEventListener(){}, append(){}, style:{}, className:"", textContent:"", innerHTML:"", scrollTop:0, scrollLeft:0, querySelector: () => null });
+let curTa = null;
+const byId = {};
+global.localStorage = { getItem: () => null, setItem: () => {} };
+global.fetch = () => Promise.reject(new Error("no net"));
+global.document = {
+  documentElement: { dataset: {}, style: { setProperty(){} } },
+  querySelector: (sel) => {
+    if (sel === "#editor") return curTa;
+    if (sel === "#highlight" || sel === "#gutter" || sel === "#status" || sel === "#errbox" || sel === "#tabs") return (byId[sel] = byId[sel] || node());
+    return null;
+  },
+  createElement: node, createTextNode: () => ({}), createDocumentFragment: () => ({ append(){}, children:[] }), addEventListener(){}
+};
+global.navigator = { language: "ru" };
+global.location = { hash: "" };
+const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
+const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold };");
+const M = factory(global.document, global.localStorage, global.navigator, global.location);
+const { handleKey, foldRanges, applyEditToModel, rebuildShow, S } = M;
+let ok = 0, fail = 0;
+const assert = (c, m) => { if (c) ok++; else { fail++; console.log("FAIL", m); } };
+function mkTa(val, a, b) { return { value: val, selectionStart: a, selectionEnd: b == null ? a : b, setSelectionRange(x, y){ this.selectionStart = x; this.selectionEnd = y; } }; }
+const ev = (o) => Object.assign({ preventDefault(){} }, o);
+const newTab = (path, text) => ({ path, text, saved: text, errors: [], scroll: 0, folded: new Set(), show: [], ranges: new Map() });
+
+S.tabs = [newTab("x.yaml", "a:\n  b: 1\n")]; S.active = 0;
+rebuildShow(S.tabs[0]);
+curTa = mkTa("a:\n  b: 1\n", 2);
+let handled = handleKey(curTa, ev({ key: "Enter", shiftKey:false, ctrlKey:false, metaKey:false }));
+assert(handled && curTa.value === "a:\n  \n  b: 1\n" && curTa.selectionStart === 5, "enter indent: " + JSON.stringify(curTa.value) + " " + curTa.selectionStart);
+assert(S.tabs[0].text === "a:\n  \n  b: 1\n", "model updated after enter: " + JSON.stringify(S.tabs[0].text));
+
+curTa = mkTa("a:\n  b: 1\n", 5);
+handled = handleKey(curTa, ev({ key: "Tab", shiftKey:false }));
+assert(handled && curTa.value === "a:\n    b: 1\n" && curTa.selectionStart === 7, "tab 2 spaces: " + JSON.stringify(curTa.value) + " " + curTa.selectionStart);
+
+curTa = mkTa("a:\n    b: 1\n", 9);
+handled = handleKey(curTa, ev({ key: "Tab", shiftKey:true }));
+assert(handled && curTa.value === "a:\n  b: 1\n", "shift-tab outdents: " + JSON.stringify(curTa.value));
+
+// shift+tab по нескольким выделенным строкам
+curTa = mkTa("a:\n    b: 1\n    c: 2\n", 3, 16);
+handled = handleKey(curTa, ev({ key: "Tab", shiftKey:true }));
+assert(handled && curTa.value === "a:\n  b: 1\n  c: 2\n", "shift-tab multi: " + JSON.stringify(curTa.value));
+
+// tab по нескольким строкам
+curTa = mkTa("a:\n  b: 1\n  c: 2\n", 3, 14);
+handled = handleKey(curTa, ev({ key: "Tab", shiftKey:false }));
+assert(handled && curTa.value === "a:\n    b: 1\n    c: 2\n", "tab multi: " + JSON.stringify(curTa.value));
+
+const lines = ["homeassistant:", "  name: x", "  latitude: 1", "packages:", "  a:", "    b: 1", "", "list:", "- x", "- y"];
+const r = foldRanges(lines, "yaml");
+assert(r.get(0) === 2, "fold 0..2 got " + r.get(0));
+assert(r.get(3) === 5, "fold 3..5 got " + r.get(3));
+assert(r.get(7) === 9, "fold 7..9 got " + r.get(7));
+assert(r.get(4) === 5, "nested fold 4..5 got " + r.get(4));
+
+const jl = ["{", '  "a": {', '    "b": 1', "  },", '  "c": [1, 2]', "}"];
+const jr = foldRanges(jl, "json");
+assert(jr.get(0) === 4, "json root got " + jr.get(0));
+assert(jr.get(1) === 2, "json a got " + jr.get(1));
+
+let tab = newTab("x.yaml", lines.join("\n"));
+tab.folded = new Set([3]);
+let vis = rebuildShow(tab);
+assert(vis.split("\n").length === 8, "folded 3 hidden: " + vis.split("\n").length);
+assert(!vis.includes("b: 1"), "hidden content");
+
+let newShow = vis.split("\n");
+newShow.splice(1, 0, "extra: 1");
+applyEditToModel(tab, newShow);
+assert(tab.text.split("\n").length === 11, "lines after insert: " + tab.text.split("\n").length);
+assert(tab.text.includes("b: 1") && tab.text.includes("extra: 1"), "kept hidden + new");
+assert(tab.folded.has(4), "fold shifted to 4: " + [...tab.folded]);
+
+vis = rebuildShow(tab);
+newShow = vis.split("\n");
+newShow[0] = "homeassistant2:";
+applyEditToModel(tab, newShow);
+assert(tab.text.startsWith("homeassistant2:"), "line edit applied: " + tab.text.slice(0, 40));
+assert(tab.text.includes("b: 1"), "hidden kept after line edit");
+
+vis = rebuildShow(tab);
+newShow = vis.split("\n");
+newShow.splice(0, 1);
+applyEditToModel(tab, newShow);
+assert(!tab.text.includes("homeassistant2:"), "line deleted");
+assert(tab.text.includes("b: 1"), "hidden kept after delete");
+assert(tab.folded.size === 1 && tab.folded.has(3), "fold shifted back to 3: " + [...tab.folded]);
+
+// сворачивание: скрытые строки не теряются при разворачивании
+tab = newTab("x.yaml", lines.join("\n"));
+tab.folded = new Set([0, 3]);
+vis = rebuildShow(tab);
+assert(vis === "homeassistant:\npackages:\n\nlist:\n- x\n- y", "nested folds show: " + JSON.stringify(vis));
+assert(rebuildShow(Object.assign(newTab("x.yaml", lines.join("\n")), {folded: new Set([7])})) === "homeassistant:\n  name: x\n  latitude: 1\npackages:\n  a:\n    b: 1\n\nlist:", "list fold at same indent");
+tab.folded = new Set();
+vis = rebuildShow(tab);
+assert(vis === lines.join("\n"), "unfold restores full text");
+
+// пустые строки не ломают свёртку
+assert(foldRanges(["a:", "  b: 1", "", "c: 2"], "yaml").get(0) === 1, "blank line stops fold");
+
+// не-yaml: сворачивания нет
+assert(foldRanges(["a:", "  b: 1"], "plain").size === 0, "plain no folds");
+
+console.log(`ok=${ok} fail=${fail}`);
+process.exit(fail ? 1 : 0);
