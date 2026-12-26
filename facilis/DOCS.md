@@ -1,3 +1,5 @@
+<p><img src="https://raw.githubusercontent.com/VadimKryuchkov/facilis-editor/master/facilis/logo.svg" alt="Facilis Editor" width="250"></p>
+
 # Facilis Editor
 
 Аддон открывает панель **Facilis** в сайдбаре Home Assistant (ingress, вход через HA).
@@ -25,6 +27,26 @@
 - Правки только внутри `/config` (в контейнере `/homeassistant`); `.storage`, базы и логи недоступны.
 - Бинарники и нетекстовые файлы не открываются.
 - История не коммитит базы и `.storage` (исключения в `info/exclude` git-репо).
+
+## Иконка в сайдбаре
+
+По умолчанию в сайдбаре стоит знак Facilis — белый силуэт из `logo-mark-mono.svg`,
+он красится в цвет текста сайдбара. Чтобы это работало, HA должен подключать модуль
+с описанием знака:
+
+1. Аддон сам кладёт `facilis-icons.js` в `/config/www/facilis-icons.js` при каждом старте.
+2. В `configuration.yaml` добавьте модуль и перезапустите Home Assistant:
+
+```yaml
+frontend:
+  themes: !include_dir_merge_named themes
+  extra_module_url:
+    - /local/facilis-icons.js
+```
+
+3. В настройках аддона `panel_icon` уже `facilis:mark`. Без пункта 2 префикс
+   `facilis` неизвестен и иконка в сайдбаре будет пустой — тогда верните
+   `panel_icon: mdi:file-document-edit` (или другую mdi-иконку).
 
 ## Лицензия
 

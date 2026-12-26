@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.5
+
+- **Свой знак в сайдбаре HA.** `panel_icon: facilis:mark` — силуэт из `logo-mark-mono.svg`
+  (один `<path>`, viewBox `84 248 549 611`, `fill=currentColor`): ha-icon красит его в цвет
+  текста сайдбара. Модуль с iconset `facilis` аддон кладёт сам: `init-facilis` копирует
+  `/usr/share/facilis/facilis-icons.js` → `/config/www/facilis-icons.js` (только если файл
+  изменился). В HA нужен `frontend: extra_module_url: [/local/facilis-icons.js]` + перезапуск
+  Core; без модуля префикс `facilis` неизвестен и иконка пустая — откат на `mdi:*` описан в DOCS.
+- **Иконка и логотип аддона — цветной логотип** на светлой подложке `#f6f6fb` (128×128 и
+  250×100): тёмно-бордовый слой `#5F163B` на тёмной теме HA даёт контраст 1.4:1 и пропадает.
+  Генератор `tools/icons.py` (JS-модуль из моно-SVG + HTML-страница для сохранения PNG).
+- `README.md` и `DOCS.md`: логотип в описании, раздел «Иконка в сайдбаре» с инструкцией.
+
 ## 0.11.4
 
 - **Кнопки действий в дереве (✎/✕)**: цветная тень-«свечение» (`box-shadow: -6px 0 6px var(--panel-2)`)

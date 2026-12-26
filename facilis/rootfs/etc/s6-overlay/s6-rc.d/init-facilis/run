@@ -6,3 +6,16 @@ LANG_OPT=$(bashio::config 'language' 'auto')
 if bashio::var.has_value "${LANG_OPT}" && [ "${LANG_OPT}" != "auto" ]; then
     echo -n "${LANG_OPT}" > /var/run/s6/container_environment/FACILIS_LANG
 fi
+
+# Знак Facilis для иконки панели в сайдбаре: HA раздаёт /local/ из /config/www/,
+# а модуль должен лежать там, чтобы его подхватил frontend: extra_module_url.
+# Копируем при каждом старте: обновление аддона обновляет и модуль.
+MODULE_SRC=/usr/share/facilis/facilis-icons.js
+MODULE_DST=/homeassistant/www/facilis-icons.js
+if [ -f "${MODULE_SRC}" ]; then
+    mkdir -p /homeassistant/www
+    if ! cmp -s "${MODULE_SRC}" "${MODULE_DST}"; then
+        cp "${MODULE_SRC}" "${MODULE_DST}"
+        bashio::log.info "Updated ${MODULE_DST} (add panel_icon: facilis:mark + frontend.extra_module_url to use it)"
+    fi
+fi
