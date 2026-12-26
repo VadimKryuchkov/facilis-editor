@@ -602,14 +602,19 @@ function renderStatus() {
       status.append(el("span", { class: "ok" }, t("syntax_ok")));
     }
   }
-  if (S.haCheck) {
+  if (haRunning) {
+    status.append(el("span", { class: "dim" }, t("check_running")));
+  } else if (S.haCheck) {
     const hc = S.haCheck;
+    const stale = haCheckedRev !== haRev || S.tabs.some(t2 => t2.text !== t2.saved);
+    const staleMark = stale ? " · " + t("check_stale") : "";
+    const recheck = () => checkHA({ force: true });
     if (hc.result === "valid") {
-      status.append(el("span", { class: "ok" }, t("check_valid")));
+      status.append(el("span", { class: (stale ? "dim link" : "ok") + " link", title: stale ? t("check_stale_hint") : "", onclick: recheck }, t("check_valid") + staleMark));
     } else if (hc.result === "invalid") {
-      status.append(el("span", { class: "err link", title: t("click_details"), onclick: showCheckPopup }, t("check_invalid") + " ⓘ"));
+      status.append(el("span", { class: "err link", title: t("click_details"), onclick: showCheckPopup }, t("check_invalid") + " ⓘ" + staleMark));
     } else {
-      status.append(el("span", {}, hc.errors || t("err_check_unavailable")));
+      status.append(el("span", { class: "dim link", onclick: recheck }, (hc.errors || t("err_check_unavailable")) + staleMark));
     }
   }
   status.append(el("span", { class: "spacer", style: "flex:1" }));
@@ -672,7 +677,7 @@ async function saveActive() {
     tab.saved = tab.text;
     renderTabs(); renderStatus();
     flash(t("saved"));
-    checkHA(); // проверка конфига HA после сохранения
+    haTouched(tab.path); // проверка конфига HA после сохранения (одна на серию правок)
   } catch (e) {
     if (e.code === "syntax_error" && e.errors) { tab.errors = e.errors; renderStatus(); paintHighlight(); }
     flash(e.message, true);
@@ -680,6 +685,30 @@ async function saveActive() {
 }
 
 let flashTimer = null;
+// --- Умная проверка конфига HA ---
+// haRev растёт на каждое изменение конфига (сохранение/удаление/переименование/создание/restore),
+// haCheckedRev — ревизия, на которой отработала последняя проверка. Пока они не равны или есть
+// несохранённые вкладки — результат считается устаревшим. Несколько правок подряд дают одну
+// проверку (дебаунс), проверка во время уже идущей ставит флаг и повторяется после неё.
+let haRev = 0, haCheckedRev = -1, haRunning = false, haAgain = false, haTimer = null;
+
+// Файлы-ассеты (www/, themes/) HA при проверке конфига не читает — их правки не гоняют проверку.
+function haRelevant(path) {
+  return !/^(www|themes)\//.test(path);
+}
+
+function scheduleHaCheck(delay) {
+  clearTimeout(haTimer);
+  haTimer = setTimeout(() => checkHA(), delay == null ? 800 : delay);
+}
+
+// Конфиг изменился (сохранение, удаление, переименование, создание папки, restore).
+function haTouched(path) {
+  if (path && !haRelevant(path)) return;
+  haRev++;
+  scheduleHaCheck();
+}
+
 function flash(msg, isErr) {
   const s = $("#status");
   const n = el("span", { class: isErr ? "err" : "ok" }, msg);
@@ -969,6 +998,7 @@ async function renamePath(path) {
     await api("rename", { method: "POST", body: JSON.stringify({ from: path, to: to.replace(/^\/+/, "") }) });
     const tab = S.tabs.find(t2 => t2.path === path);
     if (tab) tab.path = to.replace(/^\/+/, "");
+    haTouched(to);
     S.dirCache.clear(); await loadDir("");
     renderTree(); renderTabs(); persistOpen();
   } catch (e) { uiAlert(e.message); }
@@ -978,6 +1008,7 @@ async function delPath(path) {
   if (!(await uiConfirm(t("confirm_delete", { path })))) return;
   try {
     await api("delete", { method: "POST", body: JSON.stringify({ path }) });
+    haTouched(path);
     const i = S.tabs.findIndex(t2 => t2.path === path);
     if (i >= 0) { S.tabs.splice(i, 1); if (S.active >= S.tabs.length) S.active = S.tabs.length - 1; renderTabs(); showEditor(); persistOpen(); }
     S.dirCache.clear(); await loadDir("");
@@ -986,14 +1017,22 @@ async function delPath(path) {
 }
 
 // --- Проверка конфига HA (вручную и после сохранения) ---
-async function checkHA() {
+async function checkHA(opts) {
+  const force = !!(opts && opts.force);
+  if (haRunning) { haAgain = true; return; }
+  if (!force && haCheckedRev === haRev) return; // уже проверено на этой ревизии
+  haRunning = true; haAgain = false;
+  const rev = haRev;
+  renderStatus();
   try {
-    const r = await api("check", { method: "POST" });
-    S.haCheck = r;
+    S.haCheck = await api("check", { method: "POST" });
   } catch (e) {
     S.haCheck = { result: "unavailable", errors: e.message, warnings: null };
   }
+  haCheckedRev = rev;
+  haRunning = false;
   renderStatus();
+  if (haAgain || haRev !== haCheckedRev) { haAgain = false; checkHA(); }
 }
 
 // --- История ---
@@ -1012,6 +1051,7 @@ async function showHistory() {
         const r = await api("restore", { method: "POST", body: JSON.stringify({ path: tab.path, hash: c.hash }) });
         tab.text = r.text; tab.saved = r.text; tab.errors = []; tab.folded = new Set();
         tab.hist = [{ text: r.text, a: 0, b: 0 }]; tab.redo = [];
+        haTouched(tab.path);
         renderTabs(); showEditor(); flash(t("restore_done"));
         overlay.remove();
       } catch (e) { uiAlert(e.message); }
@@ -1198,7 +1238,7 @@ function build() {
   // Панель действий — над документами (справа от дерева)
   const toolbar = el("div", { id: "toolbar" },
     el("button", { class: "primary", onclick: saveActive, title: "Ctrl+S" }, t("save")),
-    el("button", { onclick: checkHA }, t("check_config")),
+    el("button", { onclick: () => checkHA({ force: true }) }, t("check_config")),
     el("button", { onclick: showHistory }, t("history")),
     el("button", { onclick: () => newFile("") }, t("new_file")),
     el("button", { onclick: () => newDir("") }, t("new_dir")),
@@ -1291,6 +1331,7 @@ async function boot() {
   renderTree();
   showEditor();
   loadEntities();
+  scheduleHaCheck(0); // проверка конфига при открытии панели (сразу, без ожидания)
   const hash = location.hash.replace(/^#\//, "");
   if (hash) { openFile(decodeURIComponent(hash)); return; }
   // последние открытые вкладки

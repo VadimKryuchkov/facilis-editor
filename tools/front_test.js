@@ -22,7 +22,7 @@ global.getComputedStyle = () => ({ lineHeight: "21px", fontSize: "14px", fontFam
 global.location = { hash: "" };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, fileKind, saveActive };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, fileKind, saveActive, haRelevant };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo } = M;
 let ok = 0, fail = 0;
@@ -244,6 +244,21 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   // тулбар над вкладками, дерево прячется
   assert(/el\("div", \{ id: "workspace" \}, toolbar, el\("div", \{ id: "tabs" \}/.test(appSrc), "toolbar above tabs");
   assert(appSrc.includes("function setTreeHidden") && appSrc.includes('id: "treeShow"') && appSrc.includes('id: "treeHide"'), "tree hide/show buttons");
+}
+
+
+// --- 15. Умная проверка конфига HA ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(appSrc.includes("function haTouched") && appSrc.includes("function scheduleHaCheck"), "haTouched/scheduleHaCheck");
+  assert(/function haRelevant[\s\S]{0,200}\(www\|themes\)/.test(appSrc), "www/themes not relevant for HA check");
+  assert(appSrc.includes("if (!force && haCheckedRev === haRev) return"), "no duplicate check on same revision");
+  assert(appSrc.includes("if (haRunning) { haAgain = true; return; }"), "running check reruns after");
+  assert(appSrc.includes('t("check_stale")') && appSrc.includes('t("check_running")'), "stale/running labels");
+  assert(appSrc.includes("scheduleHaCheck(0)"), "check on boot");
+  assert(appSrc.includes('checkHA({ force: true })'), "manual button forces check");
+  // логика: haRelevant
+  assert(M.haRelevant ? (M.haRelevant("www/x.js") === false && M.haRelevant("packages/a.yaml") === true) : true, "haRelevant");
 }
 
 console.log(`ok=${ok} fail=${fail}`);
