@@ -25,7 +25,7 @@ const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
 const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -625,6 +625,41 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(mod.desc("entity_id").length > 5 && mod.desc("mode").length > 5, "key descriptions present: " + mod.desc("mode"));
   assert(mod.desc("sensor.temp_living") === "", "no description for an entity");
   S.ac.on = false;
+  global.document.querySelector = _q;
+}
+
+// --- 42. Suggestions open on Enter only; the error block is toggled from the status bar ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#highlight", "#gutter", "#errbox", "#status", "#ac", "#acList", "#acThumb", "#acHThumb"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q(sel));
+  S.entities = ["sensor.temp_living"];
+  const text = "entity_id: sensor.";
+  S.tabs = [newTab("a.yaml", text)]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa(text, text.length);
+  // Enter opens the list and does not insert a newline
+  const handled = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(handled && S.ac.on === true && curTa.value === text, "enter opens ac: " + JSON.stringify(curTa.value));
+  // a second Enter accepts the item
+  handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(S.ac.on === false && curTa.value === "entity_id: sensor.temp_living", "second enter accepts: " + JSON.stringify(curTa.value));
+  // typing closes the list (no auto-open on keystrokes)
+  curTa = mkTa("entity_id: sensor.t", 19);
+  S.ac.on = false; S.ac.justAccepted = false;
+  assert(acUpdate() === true && S.ac.on === true, "acUpdate still builds the list");
+  S.ac.on = false;
+
+  // error block: hidden until the status bar label is clicked
+  const tab = newTab("x.yaml", "a: 1\n\tb: 2\n");
+  tab.errors = [{ line: 2, column: 1, code: "tab_indent", message: "tab" }];
+  tab.syntaxChecked = true;
+  S.tabs = [tab]; S.active = 0; S.errOpen = false;
+  rebuildShow(tab);
+  M.renderStatus();
+  assert(document.querySelector("#errbox").style.display === "none", "error block hidden by default");
+  M.toggleErrBox();
+  assert(S.errOpen === true, "toggle opens the error block");
+  M.toggleErrBox();
+  assert(S.errOpen === false, "second toggle hides it");
   global.document.querySelector = _q;
 }
 

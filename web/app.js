@@ -8,6 +8,7 @@ const S = {
   expanded: new Set(),
   dirCache: new Map(),
   syntaxSeq: 0,
+  errOpen: false,
   syntaxTimer: null,
   undoTimer: null,
   entities: [],    // entity_id values from Home Assistant for autocompletion
@@ -766,8 +767,8 @@ function renderStatus() {
   errBox.innerHTML = "";
   const errs = tab.errors || [];
   if (errs.length) {
-    status.append(el("span", { class: "err" }, t("errors") + " " + errs.length));
-    errBox.style.display = "block";
+    status.append(el("span", { class: "err link", title: t("errors_hint"), onclick: toggleErrBox }, t("errors") + " " + errs.length));
+    errBox.style.display = S.errOpen ? "block" : "none";
     errs.forEach(e => {
       const code = "syn_" + e.code;
       const item = el("div", { class: "err-item", title: t("line_col", { line: e.line, col: e.column }), onclick: () => gotoErrLine(e.line) },
@@ -779,12 +780,21 @@ function renderStatus() {
     markActiveError();
   } else {
     errBox.style.display = "none";
+    S.errOpen = false;
     if (langOf(tab.path) !== "plain" && tab.syntaxChecked) {
       status.append(el("span", { class: "ok" }, t("syntax_ok")));
     }
   }
   status.append(el("span", { class: "spacer", style: "flex:1" }));
   renderHaBadge(status);
+}
+
+// Show or hide the error block; the status-bar "errors N" label calls it.
+function toggleErrBox() {
+  S.errOpen = !S.errOpen;
+  const errBox = $("#errbox");
+  if (errBox) errBox.style.display = S.errOpen && errBox.children && errBox.children.length ? "block" : "none";
+  if (S.errOpen) markActiveError();
 }
 
 // Jump to a line with a syntax error and mark its item in the error block.
@@ -1259,9 +1269,12 @@ function acUpdate() {
     items = (mod.items() || []).filter(e => e.includes(word.toLowerCase()));
   }
   items = (items || []).slice(0, 12);
-  if (!items.length) { acClose(); return; }
+  if (!items.length) { acClose(); return false; }
+  // nothing to offer when the only candidate is exactly what is already typed
+  if (items.length === 1 && items[0].toLowerCase() === word.toLowerCase()) { acClose(); return false; }
   S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, desc: mod.desc || null };
   acRender();
+  return true;
 }
 
 function acEnsureVisible() {
@@ -1511,6 +1524,9 @@ function handleKey(ta, e) {
     if (e.key === "ArrowUp") { e.preventDefault(); S.ac.idx = (S.ac.idx - 1 + S.ac.items.length) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
     if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); acAccept(); return true; }
     if (e.key === "Escape") { e.preventDefault(); acClose(); return true; }
+  } else if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+    // Enter opens the suggestion list for the word before the caret; a second Enter accepts
+    if (acUpdate()) { e.preventDefault(); return true; }
   }
   const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
   const lang = langOf(tab.path);
@@ -1691,7 +1707,9 @@ function onEdit() {
   const t0 = tab;
   clearTimeout(S.undoTimer);
   S.undoTimer = setTimeout(() => { if (t0.text !== undefined) pushUndo(t0); }, 400);
-  acUpdate();
+  // suggestions are no longer opened on every keystroke (Enter does that); an open list
+  // keeps following what is typed
+  if (S.ac.on) acUpdate(); else acClose();
 }
 
 async function boot() {

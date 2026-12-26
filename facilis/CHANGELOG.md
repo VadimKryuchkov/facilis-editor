@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.1
+
+- **Suggestions open on Enter**: no popup while typing; press Enter on a word to see what fits
+  (keys, enum values, entity_id…), pick with the arrows, Enter accepts, Esc closes. While the list
+  is open it keeps filtering as you type.
+- **The error block no longer covers the editor by default**: it opens and closes by a click on
+  `errors N` in the status bar (dotted underline shows it is clickable); all error lines stay
+  highlighted in the editor.
+
 ## 0.13.0
 
 - **Schema descriptions under the completion list**: the selected key gets a one-line explanation

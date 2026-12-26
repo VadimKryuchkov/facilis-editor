@@ -70,6 +70,7 @@ aside { width: 260px; min-width: 180px; display: flex; flex-direction: column; b
 html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .tok-s { color: #1f7a45; } html[data-theme="light"] .tok-n { color: #a85a00; }
 .statusbar { display: flex; gap: 14px; align-items: center; padding: 4px 10px; background: var(--panel); border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); min-height: 26px; }
 .statusbar .err { color: var(--err); }
+.statusbar .err.link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .statusbar .ok { color: var(--ok); }
 .node { position: relative; display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 4px; cursor: pointer; font-size: 12px; }
 .node:hover { background: var(--panel-2); }
