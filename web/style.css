@@ -108,6 +108,7 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .err-item { padding: 4px 6px; border-left: 3px solid transparent; cursor: pointer; }
 .err-item:hover { background: var(--panel-2); }
 .err-item.active { border-left-color: var(--err); background: var(--panel-2); }
+.err-pos { margin-left: 8px; color: var(--muted); font-size: 11px; }
 
 /* --- Tree: icons and chevron --- */
 .node .ico { width: 15px; height: 15px; flex: none; display: inline-flex; align-items: center; }

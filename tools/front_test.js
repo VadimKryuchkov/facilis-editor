@@ -162,16 +162,16 @@ assert(curTa.value.includes("sensor.temp"), "textarea value set");
 // emulate acUpdate: replace document.querySelector("#editor")
 const _origQ = global.document.querySelector;
 global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _origQ(sel);
-acUpdate();
+acUpdate(true);
 assert(S.ac.on === true && S.ac.items.length === 2, "ac open: " + JSON.stringify(S.ac.items));
 assert(S.ac.items.every(x => x.includes("sensor.temp")), "substring filter");
 // from the first character: "s" already opens the list
 curTa = mkTa("entity_id: s", 12);
-acUpdate();
+acUpdate(true);
 assert(S.ac.on === true && S.ac.items.length === 2, "1 char opens ac: " + JSON.stringify(S.ac.items));
 // empty word (after a space/colon) — do not open
 curTa = mkTa("entity_id: ", 11);
-acUpdate();
+acUpdate(true);
 assert(S.ac.on === false, "empty word closes ac");
 global.document.querySelector = _origQ;
 
@@ -584,13 +584,13 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   S.tabs = [newTab("x.json", "{\"entity_id\": \"sensor.\"}")]; S.active = 0;
   rebuildShow(S.tabs[0]);
   curTa = mkTa("{\"entity_id\": \"sensor.", 22);
-  acUpdate();
+  acUpdate(true);
   assert(S.ac.on === false, "json has no autocompletion");
   // YAML still has it
   S.tabs = [newTab("x.yaml", "entity_id: sensor.")]; S.active = 0;
   rebuildShow(S.tabs[0]);
   curTa = mkTa("entity_id: sensor.", 18);
-  acUpdate();
+  acUpdate(true);
   assert(S.ac.on === true && S.ac.items.length === 1, "yaml autocompletion still works");
   S.ac.on = false;
   global.document.querySelector = _q;
@@ -601,7 +601,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   const _q = global.document.querySelector;
   global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
   S.entities = ["sensor.temp_living"];
-  const at = (text) => { S.tabs = [newTab("a.yaml", text)]; S.active = 0; rebuildShow(S.tabs[0]); curTa = mkTa(text, text.length); acUpdate(); return S.ac.items || []; };
+  const at = (text) => { S.tabs = [newTab("a.yaml", text)]; S.active = 0; rebuildShow(S.tabs[0]); curTa = mkTa(text, text.length); acUpdate(true); return S.ac.items || []; };
   // "- trigger: state" -> keys of the state trigger (typed "e")
   let items = at("triggers:\n  - trigger: state\n    e");
   assert(items.includes("entity_id") && items.includes("enabled") && !items.includes("calendar"), "state trigger keys: " + JSON.stringify(items));
@@ -633,19 +633,29 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   const _q = global.document.querySelector;
   global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#highlight", "#gutter", "#errbox", "#status", "#ac", "#acList", "#acThumb", "#acHThumb"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q(sel));
   S.entities = ["sensor.temp_living"];
-  const text = "entity_id: sensor.";
+  const text = "triggers:\n  - trigger: state";
   S.tabs = [newTab("a.yaml", text)]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa(text, text.length);
-  // Enter opens the list and does not insert a newline
+  // while typing nothing opens by itself
+  assert(acUpdate() === false && S.ac.on === false, "no popup on a keystroke");
+  // Enter is a plain newline and opens the list for the fresh line
   const handled = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
-  assert(handled && S.ac.on === true && curTa.value === text, "enter opens ac: " + JSON.stringify(curTa.value));
-  // a second Enter accepts the item
+  assert(handled && curTa.value === text + "\n    " && S.ac.on === true, "enter newline + list: " + JSON.stringify(curTa.value) + " on=" + S.ac.on);
+  assert(S.ac.items.includes("entity_id"), "keys of the block offered: " + JSON.stringify(S.ac.items));
+  // Enter on a fresh line stays a newline; once a word is typed Enter accepts the suggestion
   handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
-  assert(S.ac.on === false && curTa.value === "entity_id: sensor.temp_living", "second enter accepts: " + JSON.stringify(curTa.value));
-  // typing closes the list (no auto-open on keystrokes)
-  curTa = mkTa("entity_id: sensor.t", 19);
+  assert(curTa.value === text + "\n    \n    ", "enter on a fresh line is a newline: " + JSON.stringify(curTa.value));
+  curTa = mkTa("triggers:\n  - trigger: state\n    en", ("triggers:\n  - trigger: state\n    en").length);
   S.ac.on = false; S.ac.justAccepted = false;
-  assert(acUpdate() === true && S.ac.on === true, "acUpdate still builds the list");
+  assert(acUpdate(true) === true, "list opens for a word");
+  const first = S.ac.items[0];
+  handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(S.ac.on === false && curTa.value === "triggers:\n  - trigger: state\n    " + first, "enter accepts: " + JSON.stringify(curTa.value));
+  // inside an unclosed quote there is no list
+  S.tabs = [newTab("a.yaml", 'message: "sensor.')]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa('message: "sensor.', 18);
+  S.ac.on = false; S.ac.justAccepted = false;
+  assert(acUpdate() === false, "no suggestions inside an unclosed quote");
   S.ac.on = false;
 
   // error block: hidden until the status bar label is clicked
@@ -656,6 +666,8 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   rebuildShow(tab);
   M.renderStatus();
   assert(document.querySelector("#errbox").style.display === "none", "error block hidden by default");
+  // the item carries the line and column visibly, not only in the hover title
+  assert(/err-pos/.test(fs.readFileSync(__dirname + "/../web/app.js", "utf8")), "error item shows its position");
   M.toggleErrBox();
   assert(S.errOpen === true, "toggle opens the error block");
   M.toggleErrBox();
@@ -699,7 +711,7 @@ global.__undoSaveTest = async () => {
   global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
   S.tabs = [newTab("x.yaml", "entity_id: s")]; S.active = 0; rebuildShow(S.tabs[0]);
   S.entities = Array.from({ length: 20 }, (_, i) => "sensor.s" + i);
-  acUpdate();
+  acUpdate(true);
   assert(S.ac.on === true && S.ac.items.length === 12, "ac capped at 12: " + S.ac.items.length);
   global.document.querySelector = _q;
 

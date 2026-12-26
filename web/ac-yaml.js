@@ -68,18 +68,20 @@
     return [];
   }
 
-  function suggest(ta) {
+  function suggest(ta, open) {
     const v = ta.value, pos = ta.selectionStart;
     const upToCaret = v.slice(0, pos);
     const nl = upToCaret.lastIndexOf("\n");
     const line = upToCaret.slice(nl + 1);
     const pre = v.slice(0, nl < 0 ? 0 : nl).split("\n");
     const indent = indentOf(line);
+    // inside an unclosed quoted string there is nothing to suggest
+    if ((line.match(/"/g) || []).length % 2 || (line.match(/'/g) || []).length % 2) return [];
     // the word being typed right before the caret
     const wm = line.match(/[A-Za-z0-9_.-]*$/);
     const word = wm ? wm[0].toLowerCase() : "";
-    // nothing typed yet: no popup (a list of 45 keys on an empty line only gets in the way)
-    if (!word) return [];
+    // open = the caret is on a fresh line after Enter: offer the keys of the block
+    if (!word && !open) return [];
     const pick = (arr) => arr.filter(x => x.toLowerCase().startsWith(word)).slice(0, 12);
 
     // a value of a known key on this line: "mode: s" -> single
@@ -92,9 +94,10 @@
     // at the start of a line: keys of the current block
     if (!mVal) {
       const keys = keyCandidates(pre, indent);
-      const found = keys.length ? pick(keys) : [];
+      const found = keys.length ? (word ? pick(keys) : keys) : [];
       if (found.length) return found;
     }
+    if (!word) return [];
 
     // everything else: entity_id from Home Assistant
     return (S.entities || []).filter(e => e.includes(word)).slice(0, 12);

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.2
+
+- **Error items show the line and column** next to the error title again (was only in the hover
+  tooltip).
+- **Enter is a newline again**: it inserts the line and, if the block has keys, opens the suggestion
+  list for the fresh line; Enter on that empty line is another newline, Enter after a typed word
+  accepts the suggestion.
+- **No suggestions inside an unclosed quoted string** on the line (`message: "sensor.`).
+
 ## 0.13.1
 
 - **Suggestions open on Enter**: no popup while typing; press Enter on a word to see what fits

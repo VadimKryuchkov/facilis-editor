@@ -771,8 +771,9 @@ function renderStatus() {
     errBox.style.display = S.errOpen ? "block" : "none";
     errs.forEach(e => {
       const code = "syn_" + e.code;
-      const item = el("div", { class: "err-item", title: t("line_col", { line: e.line, col: e.column }), onclick: () => gotoErrLine(e.line) },
-        el("div", {}, t(code) !== code ? t(code) : t("syn_other")),
+      const pos = t("line_col", { line: e.line, col: e.column });
+      const item = el("div", { class: "err-item", title: pos, onclick: () => gotoErrLine(e.line) },
+        el("div", {}, t(code) !== code ? t(code) : t("syn_other"), el("span", { class: "err-pos" }, pos)),
         e.code !== "other" && e.message ? el("small", {}, e.message) : null);
       item._line = e.line;
       errBox.append(item);
@@ -1251,7 +1252,9 @@ function acModule(lang) {
   return mods[lang];
 }
 
-function acUpdate() {
+function acUpdate(open) {
+  // only an explicit request (Enter => open = true) opens a closed list
+  if (!open && !S.ac.on) { acClose(); return false; }
   const ta = $("#editor");
   const tab = S.tabs[S.active];
   if (!ta || !tab || S.ac.justAccepted) { S.ac.justAccepted = false; acClose(); return; }
@@ -1263,16 +1266,16 @@ function acUpdate() {
   // word; otherwise it is a plain substring filter over mod.items() and needs a word
   let items;
   if (mod.suggest) {
-    items = mod.suggest(ta);
+    items = mod.suggest(ta, open);
   } else {
-    if (!word) { acClose(); return; }
+    if (!word) { acClose(); return false; }
     items = (mod.items() || []).filter(e => e.includes(word.toLowerCase()));
   }
   items = (items || []).slice(0, 12);
   if (!items.length) { acClose(); return false; }
   // nothing to offer when the only candidate is exactly what is already typed
-  if (items.length === 1 && items[0].toLowerCase() === word.toLowerCase()) { acClose(); return false; }
-  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, desc: mod.desc || null };
+  if (word && items.length === 1 && items[0].toLowerCase() === word.toLowerCase()) { acClose(); return false; }
+  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, word, desc: mod.desc || null };
   acRender();
   return true;
 }
@@ -1522,11 +1525,10 @@ function handleKey(ta, e) {
   if (S.ac.on) {
     if (e.key === "ArrowDown") { e.preventDefault(); S.ac.idx = (S.ac.idx + 1) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
     if (e.key === "ArrowUp") { e.preventDefault(); S.ac.idx = (S.ac.idx - 1 + S.ac.items.length) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
-    if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); acAccept(); return true; }
+    if (e.key === "Enter" && S.ac.word) { e.preventDefault(); acAccept(); return true; }
+    // on a fresh line (nothing typed yet) Enter is still a newline and Tab still indents
+    if (e.key === "Enter" || e.key === "Tab") { acClose(); }
     if (e.key === "Escape") { e.preventDefault(); acClose(); return true; }
-  } else if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-    // Enter opens the suggestion list for the word before the caret; a second Enter accepts
-    if (acUpdate()) { e.preventDefault(); return true; }
   }
   const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
   const lang = langOf(tab.path);
@@ -1562,10 +1564,11 @@ function handleKey(ta, e) {
     const indent = (line.match(/^ */)[0] || "");
     const trimmed = line.trim();
     const extra = /:$/.test(trimmed) || trimmed === "-" || /^-\s/.test(trimmed) ? sp : "";
-    if (!indent && !extra) return false;
     e.preventDefault();
     const ins = "\n" + indent + extra;
     replaceRange(ta, a, b, ins, a + ins.length);
+    // the new line opens the suggestion list for the block it is in
+    acUpdate(true);
     return true;
   }
   return false;
@@ -1707,9 +1710,8 @@ function onEdit() {
   const t0 = tab;
   clearTimeout(S.undoTimer);
   S.undoTimer = setTimeout(() => { if (t0.text !== undefined) pushUndo(t0); }, 400);
-  // suggestions are no longer opened on every keystroke (Enter does that); an open list
-  // keeps following what is typed
-  if (S.ac.on) acUpdate(); else acClose();
+  // a closed list stays closed while typing; an open one keeps filtering
+  acUpdate();
 }
 
 async function boot() {
