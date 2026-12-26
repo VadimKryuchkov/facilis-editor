@@ -1260,6 +1260,18 @@ async function checkHA(opts) {
 }
 
 // --- История ---
+// Сообщения коммитов пишет бэкенд (edit path / mkdir / rename / delete / restore / baseline) — переводим для показа.
+function histMsg(m) {
+  if (m === "baseline") return t("hist_baseline");
+  let x;
+  if ((x = /^edit (.+)$/.exec(m))) return t("hist_edit", { path: x[1] });
+  if ((x = /^mkdir (.+)$/.exec(m))) return t("hist_mkdir", { path: x[1] });
+  if ((x = /^rename (.+) -> (.+)$/.exec(m))) return t("hist_rename", { from: x[1], to: x[2] });
+  if ((x = /^delete (.+)$/.exec(m))) return t("hist_delete", { path: x[1] });
+  if ((x = /^restore (.+) to (\S+)$/.exec(m))) return t("hist_restore", { path: x[1], hash: x[2] });
+  return m;
+}
+
 async function showHistory() {
   const tab = S.tabs[S.active];
   if (!tab) return;
@@ -1280,7 +1292,7 @@ async function showHistory() {
         overlay.remove();
       } catch (e) { uiAlert(e.message); }
     } }, t("restore"));
-    const item = el("div", { class: "hist-item" }, el("span", { class: "msg" }, c.message), el("span", { class: "time" }, c.time.slice(0, 16).replace("T", " ")));
+    const item = el("div", { class: "hist-item" }, el("span", { class: "msg" }, histMsg(c.message)), el("span", { class: "time" }, c.time.slice(0, 16).replace("T", " ")));
     // клик по diff — раскрыть, повторный клик — схлопнуть
     let diffOpen = false;
     const viewBtn = el("button", { onclick: async () => {
@@ -1297,7 +1309,7 @@ async function showHistory() {
         diffBox.scrollIntoView({ block: "nearest" });
         drawHistScroll();
       } catch (e) { uiAlert(e.message); }
-    } }, "diff");
+    } }, t("diff"));
     item.append(viewBtn, restoreBtn);
     body.append(item, diffBox);
   }

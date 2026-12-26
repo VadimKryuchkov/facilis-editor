@@ -361,6 +361,26 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(appSrc.includes("syncSaveBtn(dirty);") && appSrc.includes("syncSaveBtn(false);"), "syncSaveBtn called with dirty/empty state");
 }
 
+
+// --- 26. Перевод: все ключи есть в ru+en, сообщения коммитов переводятся, «diff» через t() ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  const i18nSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
+  const used = [...appSrc.matchAll(/\bt\("([a-z0-9_]+)"/g)].map(m => m[1]);
+  for (const k of new Set(used)) {
+    if (k === "err_") continue; // t("err_" + code) — собирается динамически
+    const n = i18nSrc.split("\n").filter(l => l.trim().startsWith(k + ":")).length;
+    assert(n === 2, "key in ru+en: " + k + " (" + n + ")");
+  }
+  assert(appSrc.includes("function histMsg") && appSrc.includes('t("hist_edit"') && appSrc.includes('t("hist_baseline"'), "commit messages localized");
+  assert(/histMsg\(c\.message\)/.test(appSrc), "history uses histMsg");
+  assert(!/}\s*,\s*"diff"\)/.test(appSrc) && /}\s*,\s*t\("diff"\)\)/.test(appSrc), "diff button label via t()");
+  // ключи синтаксических ошибок: syn_* из бэкенда
+  for (const c of ["tab_indent","mapping_in_value","expected_key","bad_flow","duplicate_key","bad_json_token","eof","other"]) {
+    assert(i18nSrc.includes("syn_" + c + ":"), "syntax key syn_" + c);
+  }
+}
+
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });
