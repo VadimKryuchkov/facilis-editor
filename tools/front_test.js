@@ -430,6 +430,18 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   // и «key: |x» тоже не блок
   L = hl("x.yaml", "k: |x\nnext: 1\n");
   assert(!lit(L[1]) && L[1].includes('tok-k'), "key: |x is not a block: " + JSON.stringify(L));
+  // многострочный скаляр в одинарных кавычках (реальный automations.yaml, message)
+  L = hl("automations.yaml", "      - action: x\n        data:\n          message: 'Zigbee2MQTT не видит координатор (host,\n            192.168.10.60) дольше 2 минут. Проверить:\n            консоль http://host/ и журнал.'\n        next: 1\n");
+  assert(lit(L[3]) && lit(L[4]) && !lit(L[5]), "quoted multiline scalar: " + JSON.stringify(L.slice(2, 6)));
+  // обычный многострочный скаляр без кавычек (реальный description)
+  L = hl("automations.yaml", "  description: Тревога в Telegram через релей, если мост теряет координатор\n    (и отбой при восстановлении)\n  triggers:\n");
+  assert(lit(L[0]) && lit(L[1]) && !lit(L[2]), "plain multiline scalar: " + JSON.stringify(L.slice(0, 3)));
+  // следующий элемент списка на том же уровне продолжением не считается
+  L = hl("automations.yaml", "  description: not wrapped\n  - item\n");
+  assert(!lit(L[1]) && L[1].includes("tok-p"), "list item on key indent is not a continuation: " + JSON.stringify(L[1]));
+  // вложенный ключ с большим отступом — обычная строка-ключ, а не продолжение
+  L = hl("automations.yaml", "  data:\n    title: x\n  mode: single\n");
+  assert(L[1].includes("tok-k") && L[2].includes("tok-k"), "nested keys are keys: " + JSON.stringify(L.slice(1, 3)));
   // python-тройные кавычки по-прежнему работают (регрессия)
   L = hl("x.py", 'x = """\none\ntwo\n"""\ny = 1\n');
   assert(lit(L[1]) && lit(L[2]) && lit(L[3]) && !lit(L[4]), "py triple quotes intact: " + JSON.stringify(L));

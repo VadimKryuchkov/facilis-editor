@@ -259,35 +259,45 @@ function paintHighlight() {
   const errLine = tab.errors && tab.errors.length ? tab.errors[0].line : 0;
   const lines = ta.value.split("\n");
   let inTriple = null;  // python: внутри строки, открытой тройной кавычкой
-  let yamlBlock = -1;   // yaml: отступ строки-ключа с блочным скаляром (| или >)
+  let yamlBlock = -1;   // yaml: отступ ключа с блочным скаляром (| или >)
+  let yamlPlain = -1;   // yaml: отступ ключа с обычным скаляром, который переносится на след. строки
+  const yamlKey = /^\s*(?:-\s+)?[\w.$@/-]+\s*:/;
+  const yamlHdr = /(?:^\s*(?:-\s+)?[^\s:][^:]*:\s+|^\s*-\s+)[|>][+-]?\d*\s*(?:#.*)?$/;
   pre.innerHTML = lines.map((l, i) => {
     const mi = tab.show && tab.show[i] ? tab.show[i].mi : i;
     const g = guideHtml(l, lang === "py" ? 4 : 2);
+    const ind = l.match(/^ */)[0].length;
     let html;
     if (lang === "py" && inTriple) {
       html = g.pre + '<span class="tok-s">' + esc(g.rest) + "</span>";
       if (g.rest.includes(inTriple)) inTriple = null;
-    } else if (lang === "yaml" && yamlBlock >= 0) {
-      // содержимое блочного скаляра: всё, что правее ключа (пустые строки — тоже внутри)
-      if (l.trim() && l.match(/^ */)[0].length <= yamlBlock) {
-        yamlBlock = -1;
-        html = g.pre + hlLine(g.rest, lang);
-      } else {
+    } else if (lang === "yaml" && (yamlBlock >= 0 || yamlPlain >= 0)) {
+      // продолжение скаляра: у блочного — любой отступ правее ключа, у обычного —
+      // отступ правее ключа, но не новая пара «ключ:» и не новый элемент списка
+      const cont = !l.trim() ? true
+        : yamlBlock >= 0 ? ind > yamlBlock
+        : ind > yamlPlain && !yamlKey.test(l) && !/^\s*-\s/.test(l);
+      if (cont) {
         html = g.rest ? g.pre + '<span class="tok-s">' + esc(g.rest) + "</span>" : g.pre;
+      } else {
+        yamlBlock = yamlPlain = -1;
+        if (lang === "yaml") openYaml(l, ind);
+        html = g.pre + hlLine(g.rest, lang);
       }
     } else {
       if (lang === "py") {
         const t3 = g.rest.match(/"""|\'\'\'/g) || [];
         if (t3.length % 2 === 1) inTriple = t3[t3.length - 1];
       }
-      // «key: |», «- >-», «key: |+2» — блочный скаляр; «echo a | b» и «key: |x» — нет
-      if (lang === "yaml" && /(?:^\s*(?:-\s+)?[^\s:][^:]*:\s+|^\s*-\s+)[|>][+-]?\d*\s*(?:#.*)?$/.test(l)) {
-        yamlBlock = l.match(/^ */)[0].length;
-      }
+      if (lang === "yaml") openYaml(l, ind);
       html = g.pre + hlLine(g.rest, lang);
     }
     return errLine && mi === errLine - 1 ? '<span class="errline">' + html + "</span>" : html;
   }).join("\n") + "\n";
+  function openYaml(l, ind) {
+    if (yamlHdr.test(l)) yamlBlock = ind;
+    else if (yamlKey.test(l) ? /:\s+[^\s#[]/.test(l) : /^\s*-\s+\S/.test(l) && !yamlKey.test(l)) yamlPlain = ind;
+  }
   pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft;
 }
 
