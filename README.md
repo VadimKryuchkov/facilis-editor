@@ -31,6 +31,7 @@ ha apps install local_facilis && ha apps start local_facilis
 | `.specify/specs/001-facilis-editor/design.md` | Дизайн: подходы, API, структура, риски |
 | `.specify/specs/001-facilis-editor/research.md` | Живые проверки HA/sandbox (пути, порты, объёмы) |
 | `.specify/specs/001-facilis-editor/plan.md` | План реализации по фазам Ф0–Ф7 |
+| `.specify/specs/001-facilis-editor/review-2026-12-26.md` | Ревью кода и архитектуры: находки, живые проверки, вердикт |
 | `facilis/` | папка аддона: config.yaml, Dockerfile, rootfs/ (s6, бинарник), apparmor.txt, переводы, DOCS/CHANGELOG/LICENSE, иконки |
 | `src/` | Rust-крейт: main (axum, API, статика), fs, syntax, git, ha |
 | `web/` | фронт: index.html, app.js, i18n.js, style.css — вшиваются в бинарник |
