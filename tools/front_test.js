@@ -445,6 +445,10 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 // a nested key with a larger indent is a regular key line, not a continuation
   L = hl("automations.yaml", "  data:\n    title: x\n  mode: single\n");
   assert(L[1].includes("tok-k") && L[2].includes("tok-k"), "nested keys are keys: " + JSON.stringify(L.slice(1, 3)));
+// a key inside a list item ("- trigger: time") is a key too, with the dash as the marker
+  L = hl("automations.yaml", "triggers:\n  - trigger: time\n    - platform: state\n");
+  assert(L[1].includes("tok-k") && L[1].includes(">trigger<") && L[1].includes("tok-p"), "key after dash is a key: " + JSON.stringify(L[1]));
+  assert(L[2].includes("tok-k") && L[2].includes(">platform<"), "deeper key after dash is a key: " + JSON.stringify(L[2]));
 // python triple quotes still work (regression)
   L = hl("x.py", 'x = """\none\ntwo\n"""\ny = 1\n');
   assert(lit(L[1]) && lit(L[2]) && lit(L[3]) && !lit(L[4]), "py triple quotes intact: " + JSON.stringify(L));

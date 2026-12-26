@@ -101,8 +101,11 @@ function hlLine(line, lang) {
     let m = e.match(/^(\s*)(#.*)$/);
     if (m) return m[1] + '<span class="tok-c">' + m[2] + "</span>";
     let out = e;
+    // key first: a line like "- trigger: time" must keep its dash outside the key match,
+    // and after the dash is wrapped in a span the key regex no longer sees it at line start
+    out = out.replace(/^(\s*)(-\s)?([\w.$@/-]+)(\s*:)(?=\s|$)/, (_, ind, dash, key, colon) =>
+      ind + (dash ? '<span class="tok-p">' + dash + "</span>" : "") + '<span class="tok-k">' + key + "</span>" + colon);
     out = out.replace(/^(\s*)(-\s)/, '$1<span class="tok-p">$2</span>');
-    out = out.replace(/^(\s*(?:-\s+)?)([\w.$@/-]+)(\s*:)(?=\s|$)/, '$1<span class="tok-k">$2</span>$3');
     out = out.replace(/(:\s+)(.+?)(\s+#.*)?$/, function (_, a, v, c) {
       let t2 = v;
       if (/^-?\d+(\.\d+)?$/.test(t2) || /^(true|false|null|yes|no|on|off)$/i.test(t2)) t2 = '<span class="tok-n">' + t2 + "</span>";
