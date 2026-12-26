@@ -352,6 +352,15 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(/class: \(dirty \? "" : "ok "\) \+ "link", title: t\("history_hint"\), onclick: showHistory/.test(appSrc), "saved/not_saved opens history");
 }
 
+
+// --- 25. Save — primary только когда есть изменения (учитывается при переключении вкладок) ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(appSrc.includes('el("button", { id: "saveBtn"') && !/id: "saveBtn"[^)]*class: "primary"/s.test(appSrc), "save btn has no static primary");
+  assert(/function syncSaveBtn\(dirty\)[\s\S]{0,200}classList\.toggle\("primary", !!dirty\)/.test(appSrc), "syncSaveBtn toggles primary");
+  assert(appSrc.includes("syncSaveBtn(dirty);") && appSrc.includes("syncSaveBtn(false);"), "syncSaveBtn called with dirty/empty state");
+}
+
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });

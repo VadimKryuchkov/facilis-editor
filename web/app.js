@@ -709,12 +709,20 @@ function toggleRestartMenu(btn) {
   }), 0);
 }
 
+// Save — primary только когда в активной вкладке есть несохранённые изменения
+function syncSaveBtn(dirty) {
+  const b = $("#saveBtn");
+  if (!b) return;
+  b.classList.toggle("primary", !!dirty);
+}
+
 function renderStatus() {
   const tab = S.tabs[S.active];
   const status = $("#status"), errBox = $("#errbox");
   status.innerHTML = "";
   if (!tab) {
     // без открытой вкладки — всё равно показываем результат проверки конфига (клик = перепроверить)
+    syncSaveBtn(false);
     status.append(el("span", { class: "spacer", style: "flex:1" }));
     renderHaBadge(status);
     return;
@@ -722,6 +730,7 @@ function renderStatus() {
   status.append(el("span", {}, tab.path));
   const dirty = tab.text !== tab.saved;
   status.append(el("span", { class: (dirty ? "" : "ok ") + "link", title: t("history_hint"), onclick: showHistory }, dirty ? t("not_saved") : t("saved")));
+  syncSaveBtn(dirty);
   errBox.innerHTML = "";
   if (tab.errors && tab.errors.length) {
     const e0 = tab.errors[0];
@@ -1483,7 +1492,7 @@ function build() {
   app.innerHTML = "";
   // Панель действий — над документами (справа от дерева)
   const toolbar = el("div", { id: "toolbar" },
-    el("button", { class: "primary", onclick: saveActive, title: "Ctrl+S" }, t("save")),
+    el("button", { id: "saveBtn", onclick: saveActive, title: "Ctrl+S" }, t("save")),
     el("span", { class: "spacer" }),
     iconButton("gear", t("settings"), showSettings, "settings"));
 
