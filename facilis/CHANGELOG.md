@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.7
+
+- **Syntax errors: all of them, not the first one.** `syntax.rs` now finds one error per line, up to
+  five (blank the line, parse again); JSON keeps the first error because its positions cascade.
+- **New error block above the status bar**: every error as its own item (translated title +
+  parser message), a click jumps to the line, the item whose line holds the caret is marked; an
+  error item leaves the block as soon as the error is fixed.
+- **All error lines are highlighted** in the editor (was: only the first).
+- **Status bar**: `errors N` in red or `syntax ok` in green instead of the line/column text.
+
 ## 0.12.6
 
 - **YAML: keys inside list items are highlighted again** — `- trigger: time`, `- platform: state`
