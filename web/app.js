@@ -1022,6 +1022,37 @@ function acRender() {
   box.style.top = Math.max(0, y) + "px";
 }
 
+// --- Своя прокрутка окна истории (та же геометрия, что у редактора) ---
+function drawHistScroll() {
+  const body = $(".hist-body"), v = $("#histV"), thumb = $("#histVThumb");
+  if (!body || !v || !thumb) return;
+  const needV = body.scrollHeight > body.clientHeight + 1;
+  v.style.display = needV ? "block" : "none";
+  if (!needV) return;
+  const track = body.clientHeight;
+  const th = Math.max(DOC_MIN, Math.round(track * track / body.scrollHeight));
+  thumb.style.height = th + "px";
+  thumb.style.top = (body.scrollTop / Math.max(1, body.scrollHeight - track)) * (track - th) + "px";
+  v.style.height = track + "px";
+  body.style.paddingRight = (14 + DOC_SB) + "px";
+}
+
+function histThumbDrag(e) {
+  const body = $(".hist-body"), thumb = $("#histVThumb");
+  if (!body || !thumb) return;
+  e.preventDefault();
+  const track = body.clientHeight, total = body.scrollHeight, th = thumb.offsetHeight;
+  const start = e.clientY, sl0 = body.scrollTop;
+  const move = ev => {
+    const d = ev.clientY - start;
+    body.scrollTop = Math.max(0, Math.min(total - track, sl0 + d * (total - track) / Math.max(1, track - th)));
+    drawHistScroll();
+  };
+  const up = () => { document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); };
+  document.addEventListener("mousemove", move);
+  document.addEventListener("mouseup", up);
+}
+
 // --- Своя прокрутка документа: ползунки считаются по реальным scrollHeight/Width ---
 const DOC_SB = 10;      // ширина полосы прокрутки
 const DOC_MIN = 24;     // минимальная длина ползунка
@@ -1250,17 +1281,27 @@ async function showHistory() {
           diffBox.append(el("span", { class: cls }, line + "\n"));
         }
         diffBox.scrollIntoView({ block: "nearest" });
+        drawHistScroll();
       } catch (e) { uiAlert(e.message); }
     } }, "diff");
     item.append(viewBtn, restoreBtn);
     body.append(item, diffBox);
   }
+  body.addEventListener("scroll", drawHistScroll);
+  const histWrap = el("div", { class: "hist-wrap" }, body,
+    el("div", { id: "histV", onmousedown: e => histThumbDrag(e) }, el("div", { id: "histVThumb" })));
   const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } },
     el("div", { class: "panel dialog-window" },
       el("div", { class: "dialog-head" }, el("h3", {}, t("history") + ": " + tab.path)),
-      body,
+      histWrap,
       el("div", { class: "dialog-foot" }, el("button", { onclick: () => overlay.remove() }, t("close")))));
   document.body.append(overlay);
+  // своя прокрутка тела (как у редактора): после вставки в DOM (раскладка может
+  // досчитаться не сразу — поэтому rAF + короткий таймер) и после каждого diff
+  setTimeout(drawHistScroll, 0); setTimeout(drawHistScroll, 60);
+  // высота окна меняется (resize/поворот) — пересчитать ползунок
+  const ro = window.ResizeObserver ? new ResizeObserver(() => drawHistScroll()) : null;
+  if (ro) ro.observe(body);
 }
 
 // --- Тема (тёмная / светлая / как в приложении) ---

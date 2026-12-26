@@ -333,6 +333,17 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(appSrc.includes('api("apply"') && appSrc.includes('"reload"') && appSrc.includes('"restart"'), "apply api call");
 }
 
+
+// --- 23. Окно истории: своя прокрутка (ползунок), нативная скрыта ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(appSrc.includes("function drawHistScroll") && appSrc.includes("function histThumbDrag"), "hist scroll functions");
+  assert(appSrc.includes('id: "histV"') && appSrc.includes('id: "histVThumb"'), "hist scrollbar markup");
+  assert(appSrc.includes("body.addEventListener(\"scroll\", drawHistScroll)") && appSrc.includes("setTimeout(drawHistScroll, 0)"), "hist scroll wired");
+  assert(/\.hist-body \{[^}]*scrollbar-width: none/.test(css) && /\.hist-body::-webkit-scrollbar \{ display: none/.test(css), "native hist scrollbar hidden");
+  assert(/#histVThumb \{/.test(css), "hist thumb css");
+}
+
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });
