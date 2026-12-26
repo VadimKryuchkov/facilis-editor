@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.4
+
+- **aarch64 снова в `arch`** — и теперь это правда: бинарник для ARM собирается кросс-сборкой
+  (musl, `aarch64-linux-gnu-gcc`), в папке аддона два файла `facilis-amd64` и `facilis-aarch64`,
+  `Dockerfile` по `ARG BUILD_ARCH` кладёт нужный как `/usr/bin/facilis`. `tools/build.sh` собирает
+  обе архитектуры (aarch64 — если есть кросс-тулчейн).
+
 ## 0.12.3
 
 - Контактный адрес для связи по Facilis — `vadim@levia.team` (пересылка на гмейл через
