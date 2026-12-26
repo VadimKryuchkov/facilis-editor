@@ -261,6 +261,19 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(M.haRelevant ? (M.haRelevant("www/x.js") === false && M.haRelevant("packages/a.yaml") === true) : true, "haRelevant");
 }
 
+
+// --- 16. Тулбар: refresh в шапке дерева иконкой, new file/folder убраны, настройки — иконка ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(/const toolbar = el\("div", \{ id: "toolbar" \},[\s\S]{0,400}iconButton\("gear", t\("settings"\)/.test(appSrc), "settings is icon button in toolbar");
+  assert(!/id: "toolbar"[\s\S]{0,500}new_file/.test(appSrc), "no new file button in toolbar");
+  assert(!/id: "toolbar"[\s\S]{0,500}new_dir/.test(appSrc), "no new folder button in toolbar");
+  assert(/id: "treeHead"[\s\S]{0,300}iconButton\("refresh", t\("refresh"\), refreshTree, "treeRefresh"\)/.test(appSrc), "refresh icon in tree head");
+  assert(appSrc.includes("function iconButton") && appSrc.includes("UI_ICONS"), "iconButton helper");
+  // new_file/new_dir остаются в дереве (у папок и пустое место дерева)
+  assert(appSrc.includes('title: t("new_file"), onclick: e => { e.stopPropagation(); newFile(rel); }'), "new file still in tree dir actions");
+}
+
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });
