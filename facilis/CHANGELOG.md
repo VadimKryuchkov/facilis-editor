@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.5
+
+- **Prebuilt images on ghcr.io**: `image: ghcr.io/vadimkryuchkov/facilis` in `config.yaml`, so
+  Home Assistant installs the app from the repository without building it on your machine. The
+  `Build image` workflow builds the binary for each architecture on a release and publishes the
+  amd64 and aarch64 images with a multi-arch manifest.
+
 ## 0.12.4
 
 - **aarch64 is back in `arch`**, and this time it works: the ARM binary is cross-built for musl,

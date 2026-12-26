@@ -78,7 +78,9 @@ node tools/front_test.js     # front-end tests
 tools/build.sh               # facilis-amd64 and facilis-aarch64 into facilis/rootfs/usr/bin/
 ```
 
-The Dockerfile in `facilis/` picks the binary for the architecture being built (`BUILD_ARCH`). To try a local build, copy the `facilis/` folder into the local apps directory of Home Assistant OS (`/mnt/data/supervisor/apps/local/facilis`) and run `ha store reload && ha apps install local_facilis && ha apps start local_facilis`.
+The Dockerfile in `facilis/` picks the binary for the architecture being built (`BUILD_ARCH`). To try a local build, run `tools/build.sh` first (the binaries are not kept in git), copy the `facilis/` folder into the local apps directory of Home Assistant OS (`/mnt/data/supervisor/apps/local/facilis`) and run `ha store reload && ha apps install local_facilis && ha apps start local_facilis`.
+
+Images are built and published by the **Build image** workflow on every published release (`ghcr.io/vadimkryuchkov/facilis` for amd64 and aarch64).
 
 ## Project layout
 
@@ -90,6 +92,7 @@ The Dockerfile in `facilis/` picks the binary for the architecture being built (
 | `docs/` | Translated documentation (`DOCS.*.md`) and screenshots |
 | `tools/` | `build.sh` (both architectures), `front_test.js`, icon and logo generators |
 | `.github/workflows/ci.yaml` | CI: hadolint, yamllint, ShellCheck, tests, builds for amd64 and aarch64 |
+| `.github/workflows/build.yaml` | On a release: builds the binary per architecture and publishes `ghcr.io/vadimkryuchkov/facilis` (amd64, aarch64, multi-arch manifest) |
 
 ## Limitations
 

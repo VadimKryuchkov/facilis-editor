@@ -1,8 +1,9 @@
 name: "Facilis Editor"
-version: "0.12.4"
+version: "0.12.5"
 slug: "facilis"
 description: "Lightweight file editor for Home Assistant with tabs, YAML/JSON syntax checking and git history"
 url: "https://github.com/VadimKryuchkov/facilis-editor"
+image: "ghcr.io/vadimkryuchkov/facilis"
 arch:
   - amd64
   - aarch64

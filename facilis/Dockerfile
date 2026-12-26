@@ -6,14 +6,11 @@ RUN apk add --no-cache git
 
 COPY rootfs /
 
-# Binary for the architecture being built (the Supervisor passes BUILD_ARCH: amd64 or aarch64)
+# The binary for this architecture, built by CI (or tools/build.sh for a local build)
 ARG BUILD_ARCH=amd64
-RUN case "${BUILD_ARCH}" in \
-      aarch64) cp /usr/bin/facilis-aarch64 /usr/bin/facilis ;; \
-      *) cp /usr/bin/facilis-amd64 /usr/bin/facilis ;; \
-    esac \
+RUN cp "/usr/bin/facilis-${BUILD_ARCH}" /usr/bin/facilis \
     && chmod 0755 /usr/bin/facilis \
-    && rm -f /usr/bin/facilis-amd64 /usr/bin/facilis-aarch64
+    && rm -f /usr/bin/facilis-*
 
 LABEL \
     org.opencontainers.image.title="Home Assistant App: Facilis Editor" \
