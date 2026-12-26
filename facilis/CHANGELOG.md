@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0
+
+- **Schema descriptions under the completion list**: the selected key gets a one-line explanation
+  from the Home Assistant schema (e.g. `entity_id` — "The entity (or entities) to execute this
+  service call on."), so a key can be recognised without leaving the editor.
+- `web/ha-schema.js` now carries the descriptions too (18.9 KB instead of 5.2 KB, still no
+  validation rules); `tools/ha_schema.py` trims them to the first line without URLs.
+
 ## 0.12.9
 
 - **YAML key autocompletion from the Home Assistant JSON Schema**: typing at a key position offers

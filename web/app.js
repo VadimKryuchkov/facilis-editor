@@ -1045,6 +1045,7 @@ function charWidth() {
 function acRender() {
   const box = $("#ac"), list = $("#acList"), thumb = $("#acThumb"), hthumb = $("#acHThumb");
   if (!box) return;
+  const descEl = box.querySelector ? box.querySelector("#acDesc") : null;
   const ac = S.ac;
   if (!ac.on || !ac.items.length) { box.style.display = "none"; return; }
   box.style.display = "block";
@@ -1053,6 +1054,12 @@ function acRender() {
     const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, it);
     list.append(row);
   });
+  // one line under the list: what the selected key does (schema description, if any)
+  if (descEl) {
+    const text = ac.desc ? (ac.desc(ac.items[ac.idx]) || "") : "";
+    descEl.textContent = text;
+    descEl.style.display = text ? "block" : "none";
+  }
   // width follows the longest entry (names are not cut), but not wider than the editor field
   const area = $("#codeArea").getBoundingClientRect();
   const maxW = Math.max(160, area.width - 16);
@@ -1253,7 +1260,7 @@ function acUpdate() {
   }
   items = (items || []).slice(0, 12);
   if (!items.length) { acClose(); return; }
-  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false };
+  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, desc: mod.desc || null };
   acRender();
 }
 
@@ -1630,7 +1637,8 @@ function build() {
       el("div", { id: "docV", onmousedown: e => docThumbDrag(e, true) }, el("div", { id: "docVThumb" })),
       el("div", { id: "docH", onmousedown: e => docThumbDrag(e, false) }, el("div", { id: "docHThumb" })),
       el("div", { id: "ac" },
-        el("div", { id: "acList" }),
+      el("div", { id: "acList" }),
+      el("div", { id: "acDesc", class: "ac-desc", style: "display:none" }),
         el("div", { id: "acThumb", onmousedown: e => acThumbDrag(e, true) }),
         el("div", { id: "acHThumb", onmousedown: e => acThumbDrag(e, false) }))));
 

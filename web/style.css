@@ -128,13 +128,14 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .igr.r5 { background: rgba(120,220,230,.20); }
 
 /* --- Entity autocompletion --- */
-#ac { display: none; position: absolute; z-index: 5; max-height: 200px; background: var(--panel);
+#ac { display: none; position: absolute; z-index: 5; max-height: 240px; background: var(--panel);
   border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 #acList { max-height: 198px; overflow: auto; scrollbar-width: none; -ms-overflow-style: none; border-radius: 6px; }
 #acList::-webkit-scrollbar { display: none; height: 0; width: 0; }
 .ac-item { padding: 3px 8px; font: 12px/1.4 var(--mono); cursor: pointer; white-space: nowrap; }
 .ac-item:hover { background: var(--panel-2); }
 .ac-item.sel { background: var(--accent); color: #fff; }
+.ac-desc { padding: 4px 8px; border-top: 1px solid var(--border); font: 11px/1.35 var(--font); color: var(--muted); white-space: normal; max-width: 420px; }
 #acThumb { display: none; position: absolute; right: 2px; width: 6px; border-radius: 3px; background: var(--muted); opacity: .6; cursor: pointer; }
 #acThumb:hover, #acHThumb:hover { opacity: 1; }
 #acHThumb { display: none; position: absolute; bottom: 2px; height: 5px; border-radius: 3px; background: var(--muted); opacity: .6; cursor: pointer; }

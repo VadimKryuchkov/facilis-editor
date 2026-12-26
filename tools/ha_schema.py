@@ -12,6 +12,7 @@ Only keys and enum values are kept — no descriptions, no validation rules:
 the file is autocompletion data, not a validator.
 """
 import json
+import re
 import sys
 import urllib.request
 
@@ -28,6 +29,29 @@ def load():
 
 def keys(schema):
     return sorted((schema or {}).get("properties", {}).keys())
+
+
+def describe(node):
+    """First line of a schema description, without URLs, cut to a readable length."""
+    text = None
+    if isinstance(node, dict):
+        if node.get("description"):
+            text = node["description"]
+        else:
+            for key in ("anyOf", "oneOf", "allOf"):
+                for sub in node.get(key) or []:
+                    if isinstance(sub, dict) and sub.get("description"):
+                        text = sub["description"]
+                        break
+                if text:
+                    break
+    if not text:
+        return None
+    line = " ".join(text.split("\n")[0].split())
+    line = re.sub(r"https?://\S+", "", line).strip()
+    if len(line) > 140:
+        line = line[:137].rstrip() + "..."
+    return line or None
 
 
 def main():
@@ -56,6 +80,19 @@ def main():
         if enum:
             enums[k] = enum
 
+    # short one-line description per key, taken from the schema (no URLs, first line only)
+    descs = {}
+    nodes = ["ConfigurationRoot", "AutomationItem", "ScriptItem"] + action_nodes + [
+        n for n, node in defs.items()
+        if (node.get("properties", {}).get("trigger") or {}).get("const")
+        or (node.get("properties", {}).get("condition") or {}).get("const")
+    ]
+    for n in nodes:
+        for k, v in defs.get(n, {}).get("properties", {}).items():
+            text = describe(v)
+            if text:
+                descs.setdefault(k, text)
+
     data = {
         "root": keys(defs["ConfigurationRoot"]),
         "automation": keys(defs["AutomationItem"]),
@@ -68,6 +105,7 @@ def main():
         "triggerTypes": sorted(triggers),
         "conditionTypes": sorted(conditions),
         "enums": enums,
+        "descs": descs,
     }
 
     js = (

@@ -101,5 +101,9 @@
   }
 
   window.AC_MODULES = window.AC_MODULES || {};
-  window.AC_MODULES.yaml = { suggest };
+  window.AC_MODULES.yaml = {
+    suggest,
+    // one-line description for an item (schema descriptions, keys only)
+    desc: (item) => (H.descs && H.descs[item]) || "",
+  };
 })();

@@ -620,6 +620,10 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   // entity_id still gets entities
   items = at("triggers:\n  - trigger: state\n    entity_id: sensor.");
   assert(items.length === 1 && items[0] === "sensor.temp_living", "entities inside entity_id: " + JSON.stringify(items));
+  // schema descriptions: a key has a one-line description, entities do not
+  const mod = global.window.AC_MODULES.yaml;
+  assert(mod.desc("entity_id").length > 5 && mod.desc("mode").length > 5, "key descriptions present: " + mod.desc("mode"));
+  assert(mod.desc("sensor.temp_living") === "", "no description for an entity");
   S.ac.on = false;
   global.document.querySelector = _q;
 }
