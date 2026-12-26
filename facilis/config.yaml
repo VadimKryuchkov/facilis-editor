@@ -1,5 +1,5 @@
 name: "Facilis Editor"
-version: "0.8.1"
+version: "0.8.3"
 slug: "facilis"
 description: "Lightweight file editor for Home Assistant with tabs, YAML/JSON syntax checking and git history"
 url: "https://github.com/VadimKryuchkov/facilis-editor"

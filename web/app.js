@@ -978,7 +978,10 @@ async function newFile(dir) {
   const path = name.replace(/^\/+/, "");
   try {
     await api("file", { method: "POST", body: JSON.stringify({ path, text: "" }) });
-    if (dir && !S.expanded.has(dir)) { S.expanded.add(dir); await loadDir(dir); }
+    if (dir && !S.expanded.has(dir)) S.expanded.add(dir);
+    const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+    S.dirCache.delete(parent);
+    await loadDir(parent);
     renderTree();
     await openFile(path);
   } catch (e) { uiAlert(e.message); }
@@ -1224,7 +1227,9 @@ function setTreeHidden(hidden) {
 // Иконка-кнопка: SVG внутри, текст — в title/aria-label (тултип свой, не браузерный).
 const UI_ICONS = {
   gear: '<svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M8 5.2A2.8 2.8 0 1 0 8 10.8 2.8 2.8 0 0 0 8 5.2zm6.4 3.3-.9-.3a5.6 5.6 0 0 0-.4-1l.5-.8a.4.4 0 0 0-.1-.5l-.9-.9a.4.4 0 0 0-.5-.1l-.8.5c-.3-.2-.7-.3-1-.4l-.3-.9a.4.4 0 0 0-.4-.3H8.8a.4.4 0 0 0-.4.3l-.3.9c-.3.1-.7.2-1 .4l-.8-.5a.4.4 0 0 0-.5.1l-.9.9a.4.4 0 0 0-.1.5l.5.8c-.2.3-.3.7-.4 1l-.9.3a.4.4 0 0 0-.3.4v1.2c0 .2.1.3.3.4l.9.3c.1.3.2.7.4 1l-.5.8a.4.4 0 0 0 .1.5l.9.9c.1.1.3.2.5.1l.8-.5c.3.2.7.3 1 .4l.3.9c.1.2.2.3.4.3h1.2c.2 0 .3-.1.4-.3l.3-.9c.3-.1.7-.2 1-.4l.8.5c.2.1.4 0 .5-.1l.9-.9a.4.4 0 0 0 .1-.5l-.5-.8c.2-.3.3-.7.4-1l.9-.3c.2-.1.3-.2.3-.4V8.9c0-.2-.1-.3-.3-.4z"/></svg>',
-  refresh: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M13 8a5 5 0 1 1-1.5-3.6"/><path fill="currentColor" d="M13.2 2.2v3.4h-3.4z"/></svg>'
+  refresh: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M13 8a5 5 0 1 1-1.5-3.6"/><path fill="currentColor" d="M13.2 2.2v3.4h-3.4z"/></svg>',
+  newFile: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" d="M3.5 1.5h6l3 3v10h-9z"/><path fill="none" stroke="currentColor" stroke-width="1.4" d="M8 7v4M6 9h4"/></svg>',
+  newDir: '<svg viewBox="0 0 16 16" width="14" height="14"><path fill="none" stroke="currentColor" d="M1.5 3.5h4.2l1.5 1.8h7.3v7.2H1.5z"/><path fill="none" stroke="currentColor" stroke-width="1.4" d="M8 7v4M6 9h4"/></svg>'
 };
 function iconButton(kind, label, onclick, id) {
   const b = el("button", { class: "icon-btn", title: label, "aria-label": label, onclick });
@@ -1266,6 +1271,8 @@ function build() {
   const aside = el("aside", {}, el("div", { id: "treeHead" },
     el("span", { class: "tree-title" }, t("files")),
     el("span", { class: "tree-head-actions" },
+      iconButton("newFile", t("new_file"), () => newFile(""), "treeNewFile"),
+      iconButton("newDir", t("new_dir"), () => newDir(""), "treeNewDir"),
       iconButton("refresh", t("refresh"), refreshTree, "treeRefresh"),
       treeToggle)), el("div", { id: "tree" }));
   const treeShow = el("button", { id: "treeShow", title: t("show_tree"), onclick: () => setTreeHidden(false) }, "»");

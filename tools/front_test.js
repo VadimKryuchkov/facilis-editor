@@ -274,6 +274,15 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(appSrc.includes('title: t("new_file"), onclick: e => { e.stopPropagation(); newFile(rel); }'), "new file still in tree dir actions");
 }
 
+
+// --- 17. Создание в корень — иконки в шапке дерева ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(/iconButton\("newFile", t\("new_file"\), \(\) => newFile\(""\), "treeNewFile"\)/.test(appSrc), "new file root icon in tree head");
+  assert(/iconButton\("newDir", t\("new_dir"\), \(\) => newDir\(""\), "treeNewDir"\)/.test(appSrc), "new folder root icon in tree head");
+  assert(appSrc.includes("newFile: '<svg") && appSrc.includes("newDir: '<svg"), "icons defined");
+}
+
 console.log(`ok=${ok} fail=${fail}`);
   process.exit(fail ? 1 : 0);
 });
