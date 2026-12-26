@@ -23,7 +23,7 @@ global.location = { hash: "", pathname: "/" };
 global.history = { replaceState(){} };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt } = M;
 let ok = 0, fail = 0;
@@ -394,6 +394,47 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   }
 }
 
+
+// --- 26b. подсветка блочного скаляра YAML: все строки блока, а не только первая ---
+{
+  // выше один блок оставил свой querySelector — для #editor он подменяет curTa
+  const _q0 = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#highlight", "#gutter"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q0(sel));
+  const hl = (path, text) => {
+    curTa = mkTa(text, 0);
+    const tab = newTab(path, text);
+    S.tabs = [tab]; S.active = 0;
+    rebuildShow(tab);
+    M.paintHighlight();
+    return document.querySelector("#highlight").innerHTML.split("\n");
+  };
+  const lit = (line) => line.includes('tok-s');
+
+  // literal | — все три строки содержимого в tok-s
+  let L = hl("x.yaml", "a: |\n  one\n  two\n  three\nb: 1\n");
+  assert(lit(L[1]) && lit(L[2]) && lit(L[3]), "yaml block literal: all content lines highlighted: " + JSON.stringify(L));
+  // блок закрывается на строке с меньшим отступом
+  assert(!lit(L[4]) && L[4].includes('tok-k'), "yaml block ends at key: " + JSON.stringify(L[4]));
+  // folded >- и отступ содержимого на 4
+  L = hl("x.yaml", "a: >-\n    one\n    two\nb: 1\n");
+  assert(lit(L[1]) && lit(L[2]) && !lit(L[3]), "yaml folded block: " + JSON.stringify(L));
+  // блок скаляр в элементе списка
+  L = hl("x.yaml", "- |\n  one\n  two\n- x\n");
+  assert(lit(L[1]) && lit(L[2]) && !lit(L[3]), "yaml block in list item: " + JSON.stringify(L));
+  // пустая строка внутри блока не обрывает подсветку
+  L = hl("x.yaml", "a: |\n  one\n\n  two\nb: 1\n");
+  assert(lit(L[1]) && lit(L[3]) && !lit(L[4]), "yaml block with blank line: " + JSON.stringify(L));
+  // «|» внутри значения не открывает блок
+  L = hl("x.yaml", "cmd: echo a | b\nc: 2\n");
+  assert(!lit(L[1]) && L[1].includes('tok-k'), "pipe inside value is not a block: " + JSON.stringify(L));
+  // и «key: |x» тоже не блок
+  L = hl("x.yaml", "k: |x\nnext: 1\n");
+  assert(!lit(L[1]) && L[1].includes('tok-k'), "key: |x is not a block: " + JSON.stringify(L));
+  // python-тройные кавычки по-прежнему работают (регрессия)
+  L = hl("x.py", 'x = """\none\ntwo\n"""\ny = 1\n');
+  assert(lit(L[1]) && lit(L[2]) && lit(L[3]) && !lit(L[4]), "py triple quotes intact: " + JSON.stringify(L));
+  global.document.querySelector = _q0;
+}
 
 // --- 27. removeTabAt: закрытие вкладки левее активной не переключает на чужой файл ---
 {

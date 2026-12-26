@@ -259,6 +259,7 @@ function paintHighlight() {
   const errLine = tab.errors && tab.errors.length ? tab.errors[0].line : 0;
   const lines = ta.value.split("\n");
   let inTriple = null;  // python: внутри строки, открытой тройной кавычкой
+  let yamlBlock = -1;   // yaml: отступ строки-ключа с блочным скаляром (| или >)
   pre.innerHTML = lines.map((l, i) => {
     const mi = tab.show && tab.show[i] ? tab.show[i].mi : i;
     const g = guideHtml(l, lang === "py" ? 4 : 2);
@@ -266,10 +267,22 @@ function paintHighlight() {
     if (lang === "py" && inTriple) {
       html = g.pre + '<span class="tok-s">' + esc(g.rest) + "</span>";
       if (g.rest.includes(inTriple)) inTriple = null;
+    } else if (lang === "yaml" && yamlBlock >= 0) {
+      // содержимое блочного скаляра: всё, что правее ключа (пустые строки — тоже внутри)
+      if (l.trim() && l.match(/^ */)[0].length <= yamlBlock) {
+        yamlBlock = -1;
+        html = g.pre + hlLine(g.rest, lang);
+      } else {
+        html = g.rest ? g.pre + '<span class="tok-s">' + esc(g.rest) + "</span>" : g.pre;
+      }
     } else {
       if (lang === "py") {
         const t3 = g.rest.match(/"""|\'\'\'/g) || [];
         if (t3.length % 2 === 1) inTriple = t3[t3.length - 1];
+      }
+      // «key: |», «- >-», «key: |+2» — блочный скаляр; «echo a | b» и «key: |x» — нет
+      if (lang === "yaml" && /(?:^\s*(?:-\s+)?[^\s:][^:]*:\s+|^\s*-\s+)[|>][+-]?\d*\s*(?:#.*)?$/.test(l)) {
+        yamlBlock = l.match(/^ */)[0].length;
       }
       html = g.pre + hlLine(g.rest, lang);
     }
