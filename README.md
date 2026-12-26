@@ -37,6 +37,8 @@ ha apps install local_facilis && ha apps start local_facilis
 | `src/` | Rust-крейт: main (axum, API, статика), fs, syntax, git, ha |
 | `web/` | фронт: index.html, app.js, i18n.js, style.css — вшиваются в бинарник |
 | `tools/build.sh` | сборка бинарника и укладка в `facilis/rootfs/usr/bin/facilis` |
+| `.specify/design/brandbook.md` | Брендбук: знак F-перо, логотип, палитра и контрасты, минимальные размеры, правила, история ревизий |
+| `.specify/design/` | Дизайн-наработки: финальный логотип и референсы (`assets/`), генераторы и страницы всех 24 ревизий (`history/`) |
 
 ## Ключевые факты (проверено 26.12.2026)
 
