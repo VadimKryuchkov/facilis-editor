@@ -387,9 +387,18 @@ async function refreshTree() {
   loadEntities();
   // Открытые вкладки: перечитываем файлы с диска. Чистые вкладки заменяем новым текстом,
   // вкладки с несохранёнными правками не трогаем (спрашиваем — перечитать, потеряв правки).
-  const refreshed = [], keptDirty = [], closedMissing = [];
+  const refreshed = [], keptDirty = [], closedMissing = [], dirtyChanged = [];
   for (const tab of S.tabs) {
-    if (tab.text !== tab.saved) { keptDirty.push(tab.path); continue; }
+    if (tab.text !== tab.saved) {
+      // грязную вкладку не перезаписываем молча, но если файл на диске успел измениться —
+      // скажем и спросим (перечитать = потерять несохранённые правки)
+      try {
+        const data = await api("file?path=" + encodeURIComponent(tab.path));
+        if (data.text !== tab.saved) dirtyChanged.push({ tab, disk: data.text });
+        else keptDirty.push(tab.path);
+      } catch (e) { keptDirty.push(tab.path); }
+      continue;
+    }
     try {
       const data = await api("file?path=" + encodeURIComponent(tab.path));
       if (data.text !== tab.saved) {
@@ -399,6 +408,16 @@ async function refreshTree() {
       }
     } catch (e) {
       if (e.code === "not_found") { closedMissing.push(tab.path); }
+    }
+  }
+  if (dirtyChanged.length) {
+    const names = dirtyChanged.map(x => x.tab.path).join(", ");
+    const ok = await uiConfirm(t("confirm_reload_changed", { files: names }));
+    for (const x of dirtyChanged) {
+      if (!ok) { keptDirty.push(x.tab.path); continue; }
+      x.tab.text = x.disk; x.tab.saved = x.disk; x.tab.folded = new Set();
+      x.tab.hist = [{ text: x.disk, a: 0, b: 0 }]; x.tab.redo = [];
+      refreshed.push(x.tab.path);
     }
   }
   if (closedMissing.length) {

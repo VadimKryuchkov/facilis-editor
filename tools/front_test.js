@@ -309,10 +309,18 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 // --- 20. «Обновить» перечитывает открытые чистые вкладки, грязные не трогает ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
-  assert(/async function refreshTree[\s\S]{0,1800}tab\.text !== tab\.saved\) \{ keptDirty\.push/.test(appSrc), "refresh skips dirty tabs");
+  assert(/async function refreshTree[\s\S]{0,600}if \(tab\.text !== tab\.saved\) \{/.test(appSrc) && appSrc.includes("keptDirty.push(tab.path)"), "refresh skips dirty tabs");
   assert(appSrc.includes("tab.text = data.text; tab.saved = data.text;"), "refresh replaces clean tab text");
   assert(appSrc.includes('e.code === "not_found"') && appSrc.includes("closedMissing"), "deleted file tab closed with alert");
   assert(appSrc.includes('t("refreshed_files"') && appSrc.includes('t("refreshed_dirty"'), "status messages");
+}
+
+
+// --- 21. «Обновить»: грязная вкладка + файл изменился на диске -> спросить, не потерять правки молча ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(appSrc.includes("dirtyChanged.push({ tab, disk: data.text })"), "dirty changed detection");
+  assert(appSrc.includes('t("confirm_reload_changed"') && appSrc.includes("await uiConfirm(t(\"confirm_reload_changed\""), "dirty tab asks to reload");
 }
 
 console.log(`ok=${ok} fail=${fail}`);
