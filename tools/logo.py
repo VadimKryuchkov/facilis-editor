@@ -64,7 +64,28 @@ def mark(color="#e6e6f2", pad=0.0):
             f'scale({s:.4f})">{inner}</g>')
 
 
+BG = "#131338"      # --bg из web/style.css
+FG = "#e6e6f2"      # --fg из web/style.css
+
+
+def icon_svg():
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="128" height="128">'
+            f'<rect width="100" height="100" fill="{BG}"/>{mark(FG, pad=13)}</svg>')
+
+
+def logoSvg():
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 100" width="250" height="100">'
+            f'<rect width="250" height="100" fill="{BG}"/>'
+            f'<g transform="translate(4 10) scale(0.86)">{mark(FG, pad=4)}</g>'
+            f'<text x="98" y="50" font-family="Inter, \'Segoe UI\', system-ui, sans-serif" '
+            f'font-size="22" font-weight="600" fill="{FG}">Facilis</text>'
+            f'<text x="99" y="72" font-family="Inter, \'Segoe UI\', system-ui, sans-serif" '
+            f'font-size="16" font-weight="400" fill="{FG}" opacity="0.82">Editor</text></svg>')
+
+
 if __name__ == '__main__':
-    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
-           + mark() + '</svg>')
-    print(svg)
+    # Сборка PNG: открыть печатаемый SVG в браузере и снять canvas'ом
+    # в 128x128 (icon.png) и 250x100 (logo.png).
+    import sys
+    which = sys.argv[1] if len(sys.argv) > 1 else 'icon'
+    print(icon_svg() if which == 'icon' else logoSvg())
