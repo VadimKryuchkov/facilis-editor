@@ -355,7 +355,10 @@ async fn static_asset(uri: axum::http::Uri) -> Response {
             let mut body = file.data.into_owned();
             if path == "index.html" {
                 let lang = std::env::var("FACILIS_LANG").unwrap_or_default();
-                let lang = if lang == "ru" || lang == "en" { lang } else { String::new() };
+                // код локали уходит в атрибут data-lang — только буквы и дефис (zh-Hans, pt-BR)
+                let ok = (2..=10).contains(&lang.len())
+                    && lang.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+                let lang = if ok { lang } else { String::new() };
                 let html = String::from_utf8_lossy(&body).replace("__LANG__", &lang);
                 body = html.into_bytes();
             }

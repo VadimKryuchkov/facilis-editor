@@ -1396,7 +1396,7 @@ function showSettings() {
   const fontSel = el("select", {}, ...["12", "14", "16", "18", "20"].map(v => el("option", { value: v }, v + " px")));
   fontSel.value = localStorage.getItem("facilis.font") || "14";
   fontSel.addEventListener("change", () => { document.documentElement.style.setProperty("--font-size", fontSel.value + "px"); localStorage.setItem("facilis.font", fontSel.value); paintHighlight(); syncGutter(); });
-  const langSel = el("select", {}, el("option", { value: "ru" }, t("lang_ru")), el("option", { value: "en" }, t("lang_en")));
+  const langSel = el("select", {}, ...LANGS.map(l => el("option", { value: l }, LANG_NAMES[l])));
   langSel.value = lang;
   langSel.addEventListener("change", () => { setLang(langSel.value); location.reload(); });
   const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } },

@@ -4,4 +4,4 @@ configuration:
     description: "How much detail Facilis writes to the log."
   language:
     name: "Interface language"
-    description: "auto follows the browser language; ru or en forces the interface language."
+    description: "auto follows the browser language; any locale code (de, fr, es, pt-BR, zh-Hans…) forces the interface language."

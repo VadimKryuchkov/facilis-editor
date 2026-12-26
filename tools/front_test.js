@@ -23,9 +23,9 @@ global.location = { hash: "", pathname: "/" };
 global.history = { replaceState(){} };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
-const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt } = M;
+const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
 const assert = (c, m) => { if (c) ok++; else { fail++; console.log("FAIL", m); } };
 function mkTa(val, a, b) { return { value: val, selectionStart: a, selectionEnd: b == null ? a : b, dataset: {}, style: {}, focus(){}, setSelectionRange(x, y){ this.selectionStart = x; this.selectionEnd = y; } }; }
@@ -376,15 +376,17 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
 }
 
 
-// --- 26. Перевод: все ключи есть в ru+en, сообщения коммитов переводятся, «diff» через t() ---
+// --- 26. Перевод: все ключи есть во всех локалях, сообщения коммитов переводятся, «diff» через t() ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   const i18nSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
+  const langs = JSON.parse(i18nSrc.match(/const LANGS = (\[.*?\]);/)[1]);
+  assert(langs.length >= 22, "locales count: " + langs.length);
   const used = [...appSrc.matchAll(/\bt\("([a-z0-9_]+)"/g)].map(m => m[1]);
   for (const k of new Set(used)) {
     if (k === "err_") continue; // t("err_" + code) — собирается динамически
     const n = i18nSrc.split("\n").filter(l => l.trim().startsWith(k + ":")).length;
-    assert(n === 2, "key in ru+en: " + k + " (" + n + ")");
+    assert(n === langs.length, "key in all locales: " + k + " (" + n + "/" + langs.length + ")");
   }
   assert(appSrc.includes("function histMsg") && appSrc.includes('t("hist_edit"') && appSrc.includes('t("hist_baseline"'), "commit messages localized");
   assert(/histMsg\(c\.message\)/.test(appSrc), "history uses histMsg");
@@ -512,20 +514,39 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(synSrc.includes("duplicate_keys_and_multidoc_allowed_like_ha"), "syntax duplicate/multidoc test present");
 }
 
+// --- 35b. matchLang: тег браузера → код локали (регион, регистр, китайский, португальский) ---
+{
+  assert(matchLang("ru") === "ru" && matchLang("en") === "en", "matchLang exact");
+  assert(matchLang("de-AT") === "de" && matchLang("fr-CA") === "fr", "matchLang region → base");
+  assert(matchLang("pt-BR") === "pt-BR" && matchLang("pt-br") === "pt-BR" && matchLang("pt-PT") === "pt", "matchLang pt variants");
+  assert(matchLang("zh-CN") === "zh-Hans" && matchLang("zh-Hans") === "zh-Hans", "matchLang zh-Hans");
+  assert(matchLang("zh-TW") === "zh-Hant" && matchLang("zh-HK") === "zh-Hant" && matchLang("zh-Hant") === "zh-Hant", "matchLang zh-Hant");
+  assert(matchLang("xx") === "" && matchLang("") === "" && matchLang(null) === "", "matchLang unknown → empty");
+}
+
 // --- 36. Никаких браузерных alert/confirm/prompt (FR-028) и полная парность ключей ru/en (FR-013) ---
 {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   const code = appSrc.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map(l => l.replace(/(^|[^:"'])\/\/.*$/, "$1")).join("\n");
   assert(!/(^|[^.\w])(alert|confirm|prompt)\(/.test(code), "no native alert/confirm/prompt in app.js");
   const i18nSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
-  const keys = (name) => {
-    const start = i18nSrc.indexOf(name + ": {");
-    const end = i18nSrc.indexOf("\n  }", start);
-    return [...i18nSrc.slice(start, end).matchAll(/^\s{4}([a-z0-9_]+):/gm)].map(m => m[1]);
-  };
-  const ru = keys("ru"), en = keys("en");
+  const obj = i18nSrc.match(/const STR = (\{[\s\S]*?\n\});/)[1];
+  const STR = new Function("return (" + obj + ");")();
+  const names = Object.keys(STR);
+  assert(names.length >= 22, "locales parsed: " + names.length);
+  const ru = Object.keys(STR.ru), en = Object.keys(STR.en);
   assert(ru.length > 50 && ru.length === en.length, "ru/en key counts: " + ru.length + "/" + en.length);
-  assert(ru.every(k => en.includes(k)) && en.every(k => ru.includes(k)), "ru/en keys identical");
+  for (const l of names) {
+    const ks = Object.keys(STR[l]);
+    assert(ks.length === en.length && en.every(k => ks.includes(k)), "keys parity " + l + ": " + ks.length);
+    assert(en.every(k => typeof STR[l][k] === "string" && STR[l][k].trim()), "non-empty " + l);
+    // плейсхолдеры и переводы строк — как в en
+    for (const k of en) {
+      const ph = (s) => (s.match(/\{[a-z]+\}/g) || []).sort().join(",");
+      assert(ph(STR[l][k]) === ph(STR.en[k]), "placeholders " + l + " " + k);
+      assert((STR[l][k].match(/\n/g) || []).length === (STR.en[k].match(/\n/g) || []).length, "newlines " + l + " " + k);
+    }
+  }
   assert(!/[А-Яа-яЁё]/.test(code), "no hardcoded Russian strings in app.js outside comments");
 }
 

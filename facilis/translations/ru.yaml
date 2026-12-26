@@ -4,4 +4,4 @@ configuration:
     description: "Насколько подробно Facilis пишет в лог."
   language:
     name: "Язык интерфейса"
-    description: "auto — по языку браузера; ru или en — принудительно."
+    description: "auto — по языку браузера; любой код локали (de, fr, es, pt-BR, zh-Hans…) — принудительно."
