@@ -33,9 +33,10 @@ impl IntoResponse for ApiError {
             "denied" => StatusCode::FORBIDDEN,
             "not_found" => StatusCode::NOT_FOUND,
             "not_text" => StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            "exists" => StatusCode::CONFLICT,
+            "exists" | "conflict" => StatusCode::CONFLICT,
             "io" | "git_unavailable" | "git_failed" => StatusCode::INTERNAL_SERVER_ERROR,
             "check_unavailable" | "check_failed" => StatusCode::BAD_GATEWAY,
+            "too_large" => StatusCode::PAYLOAD_TOO_LARGE,
             _ => StatusCode::BAD_REQUEST,
         };
         (status, Json(self)).into_response()
@@ -107,11 +108,28 @@ pub fn resolve(root: &Path, rel: &str) -> Result<(String, PathBuf), ApiError> {
     let canon_root = root.canonicalize().map_err(|_| ApiError::new("io"))?;
     let full = canon_root.join(&rel);
     if full.exists() {
+        // симлинк — отказ: иначе он даёт доступ к .storage и прочим исключённым путям
+        let md = fs::symlink_metadata(&full).map_err(|_| ApiError::new("denied"))?;
+        if md.file_type().is_symlink() {
+            return Err(ApiError::new("denied"));
+        }
         let c = full.canonicalize().map_err(|_| ApiError::new("denied"))?;
         if !c.starts_with(&canon_root) {
             return Err(ApiError::new("denied"));
         }
+        // симлинк в родительских папках тоже мог увести в исключённое
+        if let Ok(crel) = c.strip_prefix(&canon_root) {
+            if is_excluded_rel(&crel.to_string_lossy().replace('\\', "/")) {
+                return Err(ApiError::new("denied"));
+            }
+        }
         return Ok((rel, c));
+    }
+    // висячий симлинк (цель не существует) тоже отказ — иначе запись заменит ссылку файлом
+    if let Ok(md) = fs::symlink_metadata(&full) {
+        if md.file_type().is_symlink() {
+            return Err(ApiError::new("denied"));
+        }
     }
     let name = full.file_name().ok_or_else(|| ApiError::new("bad_request"))?;
     let parent = full.parent().unwrap_or(&canon_root);
@@ -175,6 +193,10 @@ pub fn write(root: &Path, rel: &str, text: &str) -> Result<(), ApiError> {
     let dir = p.parent().ok_or_else(|| ApiError::new("bad_request"))?;
     let tmp = dir.join(format!(".facilis-tmp-{}", std::process::id()));
     fs::write(&tmp, text).map_err(|_| ApiError::new("io"))?;
+    // rename создаёт файл с umask — возвращаем права исходного (secrets.yaml 600 и т.п.)
+    if let Ok(md) = fs::metadata(&p) {
+        let _ = fs::set_permissions(&tmp, md.permissions());
+    }
     fs::rename(&tmp, &p).map_err(|_| ApiError::new("io"))?;
     Ok(())
 }
@@ -263,6 +285,31 @@ mod tests {
         fs::write(out.path().join("x.yaml"), "a: 1\n").unwrap();
         std::os::unix::fs::symlink(out.path().join("x.yaml"), d.path().join("link.yaml")).unwrap();
         assert_eq!(read(d.path(), "link.yaml").unwrap_err().code, "denied");
+    }
+
+    #[test]
+    fn symlink_to_excluded_is_denied() {
+        let d = setup();
+        std::os::unix::fs::symlink(d.path().join(".storage/core"), d.path().join("peek.yaml")).unwrap();
+        assert_eq!(read(d.path(), "peek.yaml").unwrap_err().code, "denied");
+        assert_eq!(write(d.path(), "peek.yaml", "x: 1\n").unwrap_err().code, "denied");
+        std::os::unix::fs::symlink(d.path().join(".storage"), d.path().join("pkg2")).unwrap();
+        assert_eq!(list(d.path(), "pkg2").unwrap_err().code, "denied");
+        // висячий симлинк: цель не существует, но и читать/писать «по ссылке» нельзя
+        std::os::unix::fs::symlink(d.path().join(".storage/nope"), d.path().join("dangling.yaml")).unwrap();
+        assert_eq!(read(d.path(), "dangling.yaml").unwrap_err().code, "denied");
+        assert_eq!(write(d.path(), "dangling.yaml", "x: 1\n").unwrap_err().code, "denied");
+    }
+
+    #[test]
+    fn write_keeps_file_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = setup();
+        let f = d.path().join("secrets.yaml");
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o600)).unwrap();
+        write(d.path(), "secrets.yaml", "k: v3\n").unwrap();
+        let mode = fs::metadata(&f).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "mode {:o}", mode);
     }
 
     #[test]

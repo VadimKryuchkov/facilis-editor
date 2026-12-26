@@ -10,7 +10,6 @@ const S = {
   syntaxSeq: 0,
   syntaxTimer: null,
   undoTimer: null,
-  find: { on: false, q: "", idx: 0 },
   entities: [],    // entity_id из HA для автодополнения
   ac: { on: false, items: [], idx: 0, start: 0, end: 0, justAccepted: false },
   haCheck: null,   // {result, errors, warnings} последней проверки конфига HA
@@ -422,10 +421,7 @@ async function refreshTree() {
   }
   if (closedMissing.length) {
     const msg = t("refreshed_missing", { files: closedMissing.join(", ") });
-    S.tabs = S.tabs.filter(t2 => !closedMissing.includes(t2.path));
-    if (S.active >= S.tabs.length) S.active = S.tabs.length - 1;
-    if (S.active === -1 && S.tabs.length) S.active = 0;
-    if (S.active < 0) history.replaceState(null, "", location.pathname);
+    for (const p of closedMissing) removeTabAt(S.tabs.findIndex(t2 => t2.path === p));
     persistOpen();
     uiAlert(msg);
   }
@@ -583,16 +579,26 @@ function closeTabMenuOnOutside(e) {
   else if (m) setTimeout(() => document.addEventListener("mousedown", closeTabMenuOnOutside, { once: true }), 0);
 }
 
+// Единственное место, где вкладка удаляется из S.tabs: индекс активной сдвигается,
+// если убрали левее неё (иначе Ctrl+S сохранит чужой файл). Раньше это было скопировано
+// в closeTab и delPath, и в обоих местах индекс не сдвигался.
+function removeTabAt(i) {
+  if (i < 0 || i >= S.tabs.length) return;
+  S.tabs.splice(i, 1);
+  if (i < S.active) S.active--;
+  if (S.active >= S.tabs.length) S.active = S.tabs.length - 1;
+  if (S.active < 0 && S.tabs.length) S.active = 0;
+  if (S.active < 0) history.replaceState(null, "", location.pathname);
+}
+
 async function closeTab(i) {
   const tab = S.tabs[i];
+  if (!tab) return;
   if (tab.text !== tab.saved && !(await uiConfirm(t("confirm_close")))) return;
-  S.tabs.splice(i, 1);
-  if (S.active >= S.tabs.length) S.active = S.tabs.length - 1;
-  if (S.active === i && i < S.tabs.length) S.active = i;
+  removeTabAt(i);
   renderTabs();
   showEditor();
   renderTree();
-  if (S.active < 0) history.replaceState(null, "", location.pathname);
   persistOpen();
 }
 
@@ -801,9 +807,18 @@ async function saveActive() {
     flash(t("save_blocked"), true);
     return;
   }
+  const sent = tab.text; // пока POST в полёте, пользователь мог допечатать — сохраняем именно отправленное
+  const send = async expect => api("file", { method: "POST", body: JSON.stringify({ path: tab.path, text: sent, expect }) });
   try {
-    await api("file", { method: "POST", body: JSON.stringify({ path: tab.path, text: tab.text }) });
-    tab.saved = tab.text;
+    try {
+      await send(tab.saved);
+    } catch (e) {
+      if (e.code !== "conflict") throw e;
+      // файл на диске изменился, пока вкладка была открыта (правил HA или другая сессия)
+      if (!(await uiConfirm(t("confirm_overwrite", { path: tab.path })))) return;
+      await send(null);
+    }
+    tab.saved = sent;
     renderTabs(); renderStatus();
     flash(t("saved"));
     haTouched(tab.path); // проверка конфига HA после сохранения (одна на серию правок)
@@ -1234,7 +1249,7 @@ async function delPath(path) {
     await api("delete", { method: "POST", body: JSON.stringify({ path }) });
     haTouched(path);
     const i = S.tabs.findIndex(t2 => t2.path === path);
-    if (i >= 0) { S.tabs.splice(i, 1); if (S.active >= S.tabs.length) S.active = S.tabs.length - 1; renderTabs(); showEditor(); persistOpen(); }
+    if (i >= 0) { removeTabAt(i); renderTabs(); showEditor(); persistOpen(); }
     S.dirCache.clear(); await loadDir("");
     renderTree();
   } catch (e) { uiAlert(e.message); }
@@ -1378,7 +1393,7 @@ function toggleFind(force) {
   const on = force != null ? force : !bar.classList.contains("on");
   bar.classList.toggle("on", on);
   if (on) { $("#findInput").focus(); $("#findInput").select(); }
-  else { $("#findInput").value = ""; S.find.q = ""; }
+  else { $("#findInput").value = ""; }
 }
 
 function findJump(dir) {

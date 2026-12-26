@@ -1,10 +1,11 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 use serde::Serialize;
 
 use crate::fs::ApiError;
 
+#[derive(Clone)]
 pub struct Git {
     pub dir: PathBuf,
     pub root: PathBuf,
@@ -37,6 +38,32 @@ impl Git {
         Ok(String::from_utf8_lossy(&out.stdout).to_string())
     }
 
+    /// info/exclude пишем и в уже существующий репозиторий: старые репо (до 0.11.0)
+    /// не знали про dot-файлы, и .HA_VERSION/.cloud оставались в индексе.
+    fn sync_exclude(&self) -> Result<(), ApiError> {
+        let exclude = self.dir.join("info/exclude");
+        if std::fs::read_to_string(&exclude).map(|s| s == EXCLUDE).unwrap_or(false) {
+            return Ok(());
+        }
+        if let Some(p) = exclude.parent() {
+            std::fs::create_dir_all(p).map_err(|_| ApiError::new("io"))?;
+        }
+        std::fs::write(&exclude, EXCLUDE).map_err(|_| ApiError::new("io"))?;
+        // уже отслеживаемые dot-файлы убираем из индекса (на диске остаются)
+        let tracked = self.cmd(&["ls-files"])?;
+        let dots: Vec<&str> = tracked
+            .lines()
+            .filter(|l| l.split('/').any(|seg| seg.starts_with('.') && seg != ".gitignore"))
+            .collect();
+        if !dots.is_empty() {
+            let mut args: Vec<&str> = vec!["rm", "--cached", "-q", "--"];
+            args.extend_from_slice(&dots);
+            let _ = self.cmd(&args);
+            let _ = self.cmd(&["commit", "-m", "exclude service dot-files"]);
+        }
+        Ok(())
+    }
+
     pub fn ensure_repo(&self) -> Result<(), ApiError> {
         if !self.dir.exists() {
             std::fs::create_dir_all(self.dir.parent().unwrap_or(&self.dir)).map_err(|_| ApiError::new("io"))?;
@@ -57,12 +84,35 @@ impl Git {
                 self.cmd(&["commit", "-m", "baseline"])?;
             }
         }
+        self.sync_exclude()?;
         Ok(())
     }
 
     pub fn has_changes(&self) -> Result<bool, ApiError> {
         let out = self.cmd(&["status", "--porcelain"])?;
         Ok(!out.trim().is_empty())
+    }
+
+    /// Коммит только указанных путей (relative, как в дереве). Раньше был `add -A` по всему
+    /// /config: правки HA в других файлах попадали в наш коммит и коммит врал про авторство.
+    pub fn commit_paths(&self, msg: &str, paths: &[&str]) -> Result<bool, ApiError> {
+        if paths.is_empty() {
+            return Ok(false);
+        }
+        let mut args: Vec<&str> = vec!["add", "-A", "--"];
+        args.extend_from_slice(paths);
+        self.cmd(&args)?;
+        // остались ли изменения именно в этих путях
+        let mut sargs: Vec<&str> = vec!["status", "--porcelain", "--"];
+        sargs.extend_from_slice(paths);
+        let st = self.cmd(&sargs)?;
+        if st.trim().is_empty() {
+            return Ok(false);
+        }
+        let mut cargs: Vec<&str> = vec!["commit", "-m", msg, "--"];
+        cargs.extend_from_slice(paths);
+        self.cmd(&cargs)?;
+        Ok(true)
     }
 
     pub fn commit_all(&self, msg: &str) -> Result<bool, ApiError> {
@@ -102,20 +152,9 @@ impl Git {
         let out = self.cmd(&["show", &format!("{hash}:{rel}")])?;
         Ok(out)
     }
-
-    /// Байты файла в последнем коммите (для проверки restore).
-    pub fn head_blob(&self, rel: &str) -> Result<String, ApiError> {
-        self.cmd(&["show", &format!("HEAD:{rel}")])
-    }
 }
 
-pub const EXCLUDE: &str = "/.storage/\n/.git/\n/.cache/\n*.db\n*.db-*\n*.log*\n__pycache__/\ndeps/\ntts/\nimage/\n*.tar\n/www/community/\n";
-
-impl Git {
-    pub fn root_path(&self) -> &Path {
-        &self.root
-    }
-}
+pub const EXCLUDE: &str = "/.storage/\n/.git/\n/.cache/\n.*\n!.gitignore\n*.db\n*.db-*\n*.log*\n__pycache__/\ndeps/\ntts/\nimage/\n*.tar\n/www/community/\n";
 
 #[cfg(test)]
 mod tests {
@@ -166,7 +205,9 @@ mod tests {
         std::fs::write(root.path().join("configuration.yaml"), &old).unwrap();
         assert!(g.commit_all("restore configuration.yaml").unwrap());
         assert_eq!(std::fs::read_to_string(root.path().join("configuration.yaml")).unwrap(), orig);
-        assert_eq!(g.head_blob("configuration.yaml").unwrap(), orig);
+        let h2 = g.history("configuration.yaml", 10).unwrap();
+        assert_eq!(h2.len(), 3);
+        assert_eq!(g.show("configuration.yaml", &h2[0].hash).unwrap(), orig);
     }
 
     #[test]
@@ -186,6 +227,51 @@ mod tests {
         let (_r, _d, g) = setup();
         assert_eq!(g.show("configuration.yaml", "zzz").unwrap_err().code, "bad_request");
         assert_eq!(g.diff("configuration.yaml", "abc; rm -rf /").unwrap_err().code, "bad_request");
+    }
+
+    #[test]
+    fn dot_files_excluded_from_repo() {
+        let (root, _d, g) = setup();
+        std::fs::write(root.path().join(".cloud"), "token: abc\n").unwrap();
+        std::fs::write(root.path().join(".HA_VERSION"), "2026.12.4\n").unwrap();
+        std::fs::write(root.path().join(".gitignore"), "x\n").unwrap();
+        std::fs::write(root.path().join("x.yaml"), "a: 1\n").unwrap();
+        assert!(g.commit_paths("edit x.yaml", &["x.yaml"]).unwrap());
+        let out = g.cmd(&["ls-files"]).unwrap();
+        assert!(!out.contains(".cloud"), "{out}");
+        assert!(!out.contains(".HA_VERSION"), "{out}");
+        assert!(out.contains("x.yaml"), "{out}");
+        // .gitignore не исключён из репо (шаблон /.* его не трогает)
+        assert!(!g.cmd(&["check-ignore", ".gitignore"]).unwrap_or_default().contains(".gitignore"));
+    }
+
+    #[test]
+    fn commit_paths_does_not_capture_foreign_edits() {
+        let (root, _d, g) = setup();
+        std::fs::write(root.path().join("automations.yaml"), "a: 1\n").unwrap();
+        std::fs::write(root.path().join("zz.yaml"), "z: 1\n").unwrap();
+        assert!(g.commit_paths("edit zz.yaml", &["zz.yaml"]).unwrap());
+        let shown = g.cmd(&["show", "--stat", "--format=", "HEAD"]).unwrap();
+        assert!(shown.contains("zz.yaml"), "{shown}");
+        assert!(!shown.contains("automations.yaml"), "{shown}");
+        // изменённый, но не закоммиченный automations.yaml не должен уехать в коммит
+        let st = g.cmd(&["status", "--porcelain"]).unwrap();
+        assert!(st.contains("automations.yaml"), "{st}");
+    }
+
+    #[test]
+    fn sync_exclude_drops_dot_files_from_old_repo() {
+        let (root, _d, g) = setup();
+        // эмулируем старый репо: dot-файл попал в индекс
+        std::fs::write(root.path().join(".cloud"), "token: abc\n").unwrap();
+        let old_exclude = "/.storage/\n/.git/\n/.cache/\n";
+        std::fs::write(g.dir.join("info/exclude"), old_exclude).unwrap();
+        let _ = g.cmd(&["add", "-A"]).unwrap();
+        let _ = g.cmd(&["commit", "-m", "old add"]).unwrap();
+        assert!(g.cmd(&["ls-files"]).unwrap().contains(".cloud"));
+        g.ensure_repo().unwrap();
+        assert!(!g.cmd(&["ls-files"]).unwrap().contains(".cloud"));
+        assert!(root.path().join(".cloud").exists(), "файл на диске не тронут");
     }
 
     #[test]

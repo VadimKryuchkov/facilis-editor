@@ -19,12 +19,13 @@ global.document = {
 };
 global.navigator = { language: "ru" };
 global.getComputedStyle = () => ({ lineHeight: "21px", fontSize: "14px", fontFamily: "monospace" });
-global.location = { hash: "" };
+global.location = { hash: "", pathname: "/" };
+global.history = { replaceState(){} };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, fileKind, saveActive, haRelevant };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, fileKind, saveActive, haRelevant, removeTabAt };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
-const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo } = M;
+const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt } = M;
 let ok = 0, fail = 0;
 const assert = (c, m) => { if (c) ok++; else { fail++; console.log("FAIL", m); } };
 function mkTa(val, a, b) { return { value: val, selectionStart: a, selectionEnd: b == null ? a : b, setSelectionRange(x, y){ this.selectionStart = x; this.selectionEnd = y; } }; }
@@ -381,7 +382,74 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   }
 }
 
-console.log(`ok=${ok} fail=${fail}`);
-  process.exit(fail ? 1 : 0);
+
+// --- 27. removeTabAt: закрытие вкладки левее активной не переключает на чужой файл ---
+{
+  S.tabs = [newTab("a.yaml", "a: 1\n"), newTab("b.yaml", "b: 1\n"), newTab("c.yaml", "c: 1\n")];
+  S.active = 1; // активна b
+  removeTabAt(0); // закрываем a (левее)
+  assert(S.active === 0 && S.tabs[S.active].path === "b.yaml", "close left of active keeps same file: " + S.active + " " + (S.tabs[S.active]||{}).path);
+  // закрытие активной — становится следующая
+  S.tabs = [newTab("a.yaml", ""), newTab("b.yaml", ""), newTab("c.yaml", "")]; S.active = 1;
+  removeTabAt(1);
+  assert(S.tabs[S.active].path === "c.yaml", "close active picks next: " + S.tabs[S.active].path);
+  // закрытие последней — активна предыдущая
+  S.tabs = [newTab("a.yaml", ""), newTab("b.yaml", "")]; S.active = 1;
+  removeTabAt(1);
+  assert(S.tabs[S.active].path === "a.yaml", "close last picks prev: " + S.tabs[S.active].path);
+  // закрыли единственную
+  S.tabs = [newTab("a.yaml", "")]; S.active = 0;
+  removeTabAt(0);
+  assert(S.active === -1 && S.tabs.length === 0, "close only: active=" + S.active);
+}
+
+// --- 28. saveActive: текст, набранный во время POST, не помечается сохранённым ---
+{
+  S.tabs = [newTab("race.yaml", "a: 1\n")]; S.active = 0;
+  const tab = S.tabs[0];
+  tab.text = "a: 1\nb: 2\n"; // «набрано» до сохранения
+  rebuildShow(tab);
+  curTa = mkTa(tab.text, 0);
+  let release;
+  global.fetch = (url, opts) => {
+    if (String(url).includes("api/file") && (opts && opts.method) === "POST") {
+      // пока запрос в полёте — допечатали ещё строку
+      tab.text = "a: 1\nb: 2\nc: 3\n";
+      return new Promise(res => { release = () => res({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, committed: true }) }); });
+    }
+    if (String(url).includes("api/syntax")) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ errors: [] }) });
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ path: "race.yaml", text: "x" }) });
+  };
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#status", "#tabs", "#errbox", "#highlight", "#gutter"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _origQ(sel));
+  const p = M.saveActive();
+  setTimeout(() => { if (release) release(); }, 30);
+  // ждём завершения промиса
+  const wait = () => new Promise(r => setTimeout(r, 5));
+  M.saveActive; // no-op
+  // синхронно проверим после ожидания в конце блока (см. async-хвост ниже)
+  global.__racePromise = p.then(() => {
+    assert(tab.saved === "a: 1\nb: 2\n", "saved equals sent text, not later edits: " + JSON.stringify(tab.saved));
+    assert(tab.text === "a: 1\nb: 2\nc: 3\n", "later edits kept in text");
+    assert(tab.text !== tab.saved, "tab stays dirty");
+  });
+}
+
+// --- 29. бэкенд-тесты не зависят от живого git: sanity на наличие новых тестов ---
+{
+  const gitSrc = fs.readFileSync(__dirname + "/../src/git.rs", "utf8");
+  assert(gitSrc.includes("commit_paths") && gitSrc.includes("dot_files_excluded_from_repo"), "git commit_paths tests present");
+  const fsSrc = fs.readFileSync(__dirname + "/../src/fs.rs", "utf8");
+  assert(fsSrc.includes("symlink_to_excluded_is_denied") && fsSrc.includes("write_keeps_file_mode"), "fs symlink/permissions tests present");
+  const mainSrc = fs.readFileSync(__dirname + "/../src/main.rs", "utf8");
+  assert(mainSrc.includes("DefaultBodyLimit") && mainSrc.includes("spawn_blocking"), "main: body limit + spawn_blocking");
+  const synSrc = fs.readFileSync(__dirname + "/../src/syntax.rs", "utf8");
+  assert(synSrc.includes("duplicate_keys_and_multidoc_allowed_like_ha"), "syntax duplicate/multidoc test present");
+}
+
+  global.__racePromise.then(() => {
+    console.log(`ok=${ok} fail=${fail}`);
+    process.exit(fail ? 1 : 0);
+  });
 });
+
 

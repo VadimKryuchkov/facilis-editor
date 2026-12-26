@@ -1,11 +1,11 @@
 name: "Facilis Editor"
-version: "0.10.7"
+version: "0.11.0"
 slug: "facilis"
 description: "Lightweight file editor for Home Assistant with tabs, YAML/JSON syntax checking and git history"
 url: "https://github.com/VadimKryuchkov/facilis-editor"
 arch:
   - amd64
-  - aarch64
+# aarch64 вернём, когда появится кросс-сборка (в образе сейчас только x86-64 бинарник)
 homeassistant: 2026.12.0
 init: false
 ingress: true

@@ -52,8 +52,17 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/api/check", post(check_ha))
         .route("/api/states", get(ha_states))
         .route("/api/apply", post(ha_apply))
+        // Дефолтный лимит axum — 2 МБ: большой YAML/JSON не сохранялся с непонятной ошибкой.
+        .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))
         .fallback(static_asset)
         .with_state(state)
+}
+
+
+/// Блокирующая работа (git, fs, ureq) уводится с tokio-воркера: иначе одно сохранение
+/// или проверка конфига (секунды–минута) замораживают весь API, включая /health.
+async fn block<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    tokio::task::spawn_blocking(f).await.expect("blocking task")
 }
 
 /// Ingress: пускаем только прокси Supervisor (172.30.32.2) и локальные проверки (health,
@@ -91,7 +100,8 @@ struct PathQ {
 
 async fn tree(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<PathQ>) -> Response {
     guard!(info);
-    match fs::list(&st.root, &q.path) {
+    let root = st.root.clone();
+    match block(move || fs::list(&root, &q.path)).await {
         Ok(v) => Json(v).into_response(),
         Err(e) => e.into_response(),
     }
@@ -99,7 +109,9 @@ async fn tree(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<PathQ
 
 async fn read_file(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<PathQ>) -> Response {
     guard!(info);
-    match fs::read(&st.root, &q.path) {
+    let root = st.root.clone();
+    let path = q.path.clone();
+    match block(move || fs::read(&root, &path)).await {
         Ok(text) => Json(serde_json::json!({ "path": q.path, "text": text })).into_response(),
         Err(e) => e.into_response(),
     }
@@ -109,33 +121,56 @@ async fn read_file(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<
 struct SaveBody {
     path: String,
     text: String,
+    /// Текст файла, который был на диске при открытии вкладки. Если диск уже другой —
+    /// 409: иначе вкладка, открытая полчаса назад, молча затрёт правки HA.
+    #[serde(default)]
+    expect: Option<String>,
 }
 
-async fn save_file(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<SaveBody>) -> Response {
+async fn save_file(State(st): State<Arc<AppState>>, info: Peer, body: Result<Json<SaveBody>, axum::extract::rejection::JsonRejection>) -> Response {
     guard!(info);
+    // Тело больше лимита (16 МБ) — свой код, чтобы фронт показал переведённую ошибку.
+    let b = match body {
+        Ok(Json(b)) => b,
+        Err(e) if e.status() == StatusCode::PAYLOAD_TOO_LARGE => return ApiError::new("too_large").into_response(),
+        Err(_) => return ApiError::new("bad_request").into_response(),
+    };
     let _g = st.lock.lock().await;
-    // Невалидный YAML/JSON не сохраняем; пустой новый файл создать можно.
-    let exists = fs::resolve(&st.root, &b.path).map(|(_, p)| p.exists()).unwrap_or(false);
-    if !(b.text.is_empty() && !exists) {
-        match syntax::check(&b.path, &b.text) {
-            Ok(errors) if !errors.is_empty() => {
-                return (StatusCode::UNPROCESSABLE_ENTITY, Json(serde_json::json!({ "code": "syntax_error", "errors": errors }))).into_response();
+    let (root, git) = (st.root.clone(), st.git.clone());
+    block(move || {
+        // Невалидный YAML/JSON не сохраняем; пустой новый файл создать можно.
+        let exists = fs::resolve(&root, &b.path).map(|(_, p)| p.exists()).unwrap_or(false);
+        if !(b.text.is_empty() && !exists) {
+            match syntax::check(&b.path, &b.text) {
+                Ok(errors) if !errors.is_empty() => {
+                    return (StatusCode::UNPROCESSABLE_ENTITY, Json(serde_json::json!({ "code": "syntax_error", "errors": errors }))).into_response();
+                }
+                Err(e) => return e.into_response(),
+                _ => {}
             }
-            Err(e) => return e.into_response(),
-            _ => {}
         }
-    }
-    if let Err(e) = fs::write(&st.root, &b.path, &b.text) {
-        return e.into_response();
-    }
-    let rel = fs::rel_norm(&b.path).unwrap_or_default();
-    let committed = st.git.commit_all(&format!("edit {rel}")).unwrap_or(false);
-    Json(serde_json::json!({ "ok": true, "committed": committed })).into_response()
+        if let Some(expect) = &b.expect {
+            match fs::read(&root, &b.path) {
+                Ok(disk) if disk != *expect => {
+                    return (StatusCode::CONFLICT, Json(serde_json::json!({ "code": "conflict" }))).into_response();
+                }
+                Ok(_) => {}
+                Err(e) if e.code == "not_found" => {} // файла ещё нет — создаём
+                Err(_) => {}
+            }
+        }
+        if let Err(e) = fs::write(&root, &b.path, &b.text) {
+            return e.into_response();
+        }
+        let rel = fs::rel_norm(&b.path).unwrap_or_default();
+        let committed = git.commit_paths(&format!("edit {rel}"), &[rel.as_str()]).unwrap_or(false);
+        Json(serde_json::json!({ "ok": true, "committed": committed })).into_response()
+    }).await
 }
 
 async fn check_syntax(State(_st): State<Arc<AppState>>, info: Peer, Json(b): Json<SaveBody>) -> Response {
     guard!(info);
-    match syntax::check(&b.path, &b.text) {
+    match block(move || syntax::check(&b.path, &b.text)).await {
         Ok(errors) => Json(serde_json::json!({ "errors": errors })).into_response(),
         Err(e) => e.into_response(),
     }
@@ -149,12 +184,15 @@ struct DirBody {
 async fn mkdir(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<DirBody>) -> Response {
     guard!(info);
     let _g = st.lock.lock().await;
-    if let Err(e) = fs::mkdir(&st.root, &b.path) {
-        return e.into_response();
-    }
-    let rel = fs::rel_norm(&b.path).unwrap_or_default();
-    let _ = st.git.commit_all(&format!("mkdir {rel}")).ok();
-    Json(serde_json::json!({ "ok": true })).into_response()
+    let (root, git) = (st.root.clone(), st.git.clone());
+    block(move || {
+        if let Err(e) = fs::mkdir(&root, &b.path) {
+            return e.into_response();
+        }
+        let rel = fs::rel_norm(&b.path).unwrap_or_default();
+        let _ = git.commit_paths(&format!("mkdir {rel}"), &[rel.as_str()]).ok();
+        Json(serde_json::json!({ "ok": true })).into_response()
+    }).await
 }
 
 #[derive(Deserialize)]
@@ -166,43 +204,52 @@ struct RenameBody {
 async fn rename(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<RenameBody>) -> Response {
     guard!(info);
     let _g = st.lock.lock().await;
-    if let Err(e) = fs::rename(&st.root, &b.from, &b.to) {
-        return e.into_response();
-    }
-    let from = fs::rel_norm(&b.from).unwrap_or_default();
-    let to = fs::rel_norm(&b.to).unwrap_or_default();
-    let _ = st.git.commit_all(&format!("rename {from} -> {to}")).ok();
-    Json(serde_json::json!({ "ok": true })).into_response()
+    let (root, git) = (st.root.clone(), st.git.clone());
+    block(move || {
+        if let Err(e) = fs::rename(&root, &b.from, &b.to) {
+            return e.into_response();
+        }
+        let from = fs::rel_norm(&b.from).unwrap_or_default();
+        let to = fs::rel_norm(&b.to).unwrap_or_default();
+        let _ = git.commit_paths(&format!("rename {from} -> {to}"), &[from.as_str(), to.as_str()]).ok();
+        Json(serde_json::json!({ "ok": true })).into_response()
+    }).await
 }
 
 async fn delete(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<DirBody>) -> Response {
     guard!(info);
     let _g = st.lock.lock().await;
-    if let Err(e) = fs::delete(&st.root, &b.path) {
-        return e.into_response();
-    }
-    let rel = fs::rel_norm(&b.path).unwrap_or_default();
-    let _ = st.git.commit_all(&format!("delete {rel}")).ok();
-    Json(serde_json::json!({ "ok": true })).into_response()
+    let (root, git) = (st.root.clone(), st.git.clone());
+    block(move || {
+        if let Err(e) = fs::delete(&root, &b.path) {
+            return e.into_response();
+        }
+        let rel = fs::rel_norm(&b.path).unwrap_or_default();
+        let _ = git.commit_paths(&format!("delete {rel}"), &[rel.as_str()]).ok();
+        Json(serde_json::json!({ "ok": true })).into_response()
+    }).await
 }
 
 #[derive(Deserialize)]
 struct HistoryQ {
     path: String,
-    #[serde(default)]
-    hash: String,
 }
 
 async fn history(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<HistoryQ>) -> Response {
     guard!(info);
-    let rel = match fs::resolve(&st.root, &q.path) {
-        Ok((rel, _)) => rel,
-        Err(e) => return e.into_response(),
-    };
-    match st.git.history(&rel, 20) {
-        Ok(v) => Json(v).into_response(),
-        Err(e) => e.into_response(),
-    }
+    let root = st.root.clone();
+    let path = q.path.clone();
+    let git = st.git.clone();
+    block(move || {
+        let rel = match fs::resolve(&root, &path) {
+            Ok((rel, _)) => rel,
+            Err(e) => return e.into_response(),
+        };
+        match git.history(&rel, 20) {
+            Ok(v) => Json(v).into_response(),
+            Err(e) => e.into_response(),
+        }
+    }).await
 }
 
 #[derive(Deserialize)]
@@ -213,14 +260,18 @@ struct DiffQ {
 
 async fn diff(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<DiffQ>) -> Response {
     guard!(info);
-    let rel = match fs::resolve(&st.root, &q.path) {
-        Ok((rel, _)) => rel,
-        Err(e) => return e.into_response(),
-    };
-    match st.git.diff(&rel, &q.hash) {
-        Ok(d) => Json(serde_json::json!({ "diff": d })).into_response(),
-        Err(e) => e.into_response(),
-    }
+    let (root, git) = (st.root.clone(), st.git.clone());
+    let (path, hash) = (q.path.clone(), q.hash.clone());
+    block(move || {
+        let rel = match fs::resolve(&root, &path) {
+            Ok((rel, _)) => rel,
+            Err(e) => return e.into_response(),
+        };
+        match git.diff(&rel, &hash) {
+            Ok(d) => Json(serde_json::json!({ "diff": d })).into_response(),
+            Err(e) => e.into_response(),
+        }
+    }).await
 }
 
 #[derive(Deserialize)]
@@ -232,24 +283,28 @@ struct RestoreBody {
 async fn restore(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<RestoreBody>) -> Response {
     guard!(info);
     let _g = st.lock.lock().await;
-    let rel = match fs::resolve(&st.root, &b.path) {
-        Ok((rel, _)) => rel,
-        Err(e) => return e.into_response(),
-    };
-    let text = match st.git.show(&rel, &b.hash) {
-        Ok(t) => t,
-        Err(e) => return e.into_response(),
-    };
-    if let Err(e) = fs::write(&st.root, &rel, &text) {
-        return e.into_response();
-    }
-    let _ = st.git.commit_all(&format!("restore {rel} to {}", &b.hash[..b.hash.len().min(7)])).ok();
-    Json(serde_json::json!({ "ok": true, "text": text })).into_response()
+    let (root, git) = (st.root.clone(), st.git.clone());
+    block(move || {
+        let rel = match fs::resolve(&root, &b.path) {
+            Ok((rel, _)) => rel,
+            Err(e) => return e.into_response(),
+        };
+        let text = match git.show(&rel, &b.hash) {
+            Ok(t) => t,
+            Err(e) => return e.into_response(),
+        };
+        if let Err(e) = fs::write(&root, &rel, &text) {
+            return e.into_response();
+        }
+        let _ = git.commit_paths(&format!("restore {rel} to {}", &b.hash[..b.hash.len().min(7)]), &[rel.as_str()]).ok();
+        Json(serde_json::json!({ "ok": true, "text": text })).into_response()
+    }).await
 }
 
 async fn check_ha(State(st): State<Arc<AppState>>, info: Peer) -> Response {
     guard!(info);
-    match ha::check_config(&st.ha_base, &st.ha_token) {
+    let (base, token) = (st.ha_base.clone(), st.ha_token.clone());
+    match block(move || ha::check_config(&base, &token)).await {
         Ok(r) => Json(r).into_response(),
         Err(e) => e.into_response(),
     }
@@ -262,7 +317,8 @@ async fn ha_apply(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<App
     if b.mode != "reload" && b.mode != "restart" {
         return ApiError::new("bad_request").into_response();
     }
-    match ha::apply(&st.ha_base, &st.ha_token, &b.mode) {
+    let (base, token, mode) = (st.ha_base.clone(), st.ha_token.clone(), b.mode.clone());
+    match block(move || ha::apply(&base, &token, &mode)).await {
         Ok(()) => Json(serde_json::json!({ "ok": true, "mode": b.mode })).into_response(),
         Err(e) => e.into_response(),
     }
@@ -276,7 +332,8 @@ struct ApplyBody {
 /// Список entity_id из HA (GET /api/states) для автодополнения во фронте.
 async fn ha_states(State(st): State<Arc<AppState>>, info: Peer) -> Response {
     guard!(info);
-    match ha::states(&st.ha_base, &st.ha_token) {
+    let (base, token) = (st.ha_base.clone(), st.ha_token.clone());
+    match block(move || ha::states(&base, &token)).await {
         Ok(ids) => Json(serde_json::json!({ "entities": ids })).into_response(),
         Err(e) => e.into_response(),
     }
@@ -424,6 +481,23 @@ mod tests {
         assert_eq!(v["text"], "a: 1\n");
         let (_, v) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
         assert_eq!(v.as_array().unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn save_conflict_when_disk_changed() {
+        let (_r, _d, st) = state();
+        // на диске уже не то, что видел клиент
+        let (s, v) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a: 2\n","expect":"old: 1\n"}))).await;
+        assert_eq!(s, 409);
+        assert_eq!(v["code"], "conflict");
+        let (_, v) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
+        assert_eq!(v["text"], "a: 1\n");
+        // совпало — сохраняется
+        let (s, _) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a: 2\n","expect":"a: 1\n"}))).await;
+        assert_eq!(s, 200);
+        // без expect — как раньше
+        let (s, _) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a: 3\n"}))).await;
+        assert_eq!(s, 200);
     }
 
     #[tokio::test]

@@ -1,3 +1,4 @@
+use serde::de::Deserialize;
 use serde::Serialize;
 
 use crate::fs::ApiError;
@@ -71,19 +72,28 @@ pub fn check(path: &str, text: &str) -> Result<Vec<SyntaxError>, ApiError> {
             }],
         });
     }
-    Ok(match serde_yaml_ng::from_str::<serde_yaml_ng::Value>(text) {
-        Ok(_) => Vec::new(),
-        Err(e) => {
-            let loc = e.location();
-            let msg = e.to_string();
-            vec![SyntaxError {
-                line: loc.as_ref().map(|l| l.line()).unwrap_or(1),
-                column: loc.as_ref().map(|l| l.column()).unwrap_or(1),
-                code: classify("yaml", &msg),
-                message: msg,
-            }]
+    // Дубли ключей serde считает ошибкой, а PyYAML (которым парсит HA) — нет: последний
+    // побеждает. Поэтому идём по документам сами: структурные ошибки ловим, дубли пропускаем.
+    let mut first_err: Option<serde_yaml_ng::Error> = None;
+    for doc in serde_yaml_ng::Deserializer::from_str(text) {
+        if let Err(e) = serde_yaml_ng::Value::deserialize(doc) {
+            if !e.to_string().starts_with("duplicate entry") {
+                first_err = Some(e);
+                break;
+            }
         }
-    })
+    }
+    if let Some(e) = first_err {
+        let loc = e.location();
+        let msg = e.to_string();
+        return Ok(vec![SyntaxError {
+            line: loc.as_ref().map(|l| l.line()).unwrap_or(1),
+            column: loc.as_ref().map(|l| l.column()).unwrap_or(1),
+            code: classify("yaml", &msg),
+            message: msg,
+        }]);
+    }
+    Ok(Vec::new())
 }
 
 #[cfg(test)]
@@ -133,6 +143,14 @@ mod tests {
     fn json_eof_classified() {
         let errs = check("a.json", "{\"a\": 1").unwrap();
         assert_eq!(errs[0].code, "eof");
+    }
+
+    #[test]
+    fn duplicate_keys_and_multidoc_allowed_like_ha() {
+        assert!(check("x.yaml", "a: 1\na: 2\n").unwrap().is_empty(), "duplicates ok as in PyYAML");
+        assert!(check("x.yaml", "a: 1\n---\nb: 2\n").unwrap().is_empty(), "multidoc parses");
+        // структурная ошибка в дубле всё равно ловится
+        assert_eq!(check("x.yaml", "a: 1\na: [1, 2\n").unwrap()[0].code, "bad_flow");
     }
 
     #[test]
