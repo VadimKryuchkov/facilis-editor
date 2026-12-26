@@ -28,3 +28,19 @@ so an edit in `web/` needs a rebuild to show up.
 
 Bump `version` in `facilis/config.yaml` and add an entry to `facilis/CHANGELOG.md`
 when a change should reach users.
+
+## Releasing
+
+A release is a tag `vX.Y.Z` plus a published GitHub release — the **Build image**
+workflow runs only on `release: published`, so commits without a release never
+publish an image.
+
+1. Bump `version` in `facilis/config.yaml` (same number as the tag).
+2. Commit, then tag the commit and push the tag:
+   ```bash
+   git tag -a v0.12.7 -m "Facilis Editor 0.12.7"
+   git push origin v0.12.7
+   ```
+3. Create a GitHub release for that tag with the changelog entry as the text.
+
+Tag only when an image should go out — everyday work stays untagged.
