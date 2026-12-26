@@ -22,7 +22,7 @@ global.getComputedStyle = () => ({ lineHeight: "21px", fontSize: "14px", fontFam
 global.location = { hash: "" };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, fileKind };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, fileKind, saveActive };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo } = M;
 let ok = 0, fail = 0;
@@ -162,10 +162,14 @@ global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#a
 acUpdate();
 assert(S.ac.on === true && S.ac.items.length === 2, "ac open: " + JSON.stringify(S.ac.items));
 assert(S.ac.items.every(x => x.includes("sensor.temp")), "substring filter");
-// слишком короткое слово — не открываем
-curTa = mkTa("entity_id: se", 13);
+// с первого символа: "s" уже открывает список
+curTa = mkTa("entity_id: s", 12);
 acUpdate();
-assert(S.ac.on === false, "short word closes ac");
+assert(S.ac.on === true && S.ac.items.length === 2, "1 char opens ac: " + JSON.stringify(S.ac.items));
+// пустое слово (после пробела/двоеточия) — не открываем
+curTa = mkTa("entity_id: ", 11);
+acUpdate();
+assert(S.ac.on === false, "empty word closes ac");
 global.document.querySelector = _origQ;
 
 // --- 9. Тема: авто по prefers-color-scheme ---
@@ -197,5 +201,24 @@ assert(M.fileKind("x.py") === "py" && M.fileKind("x.yaml") === "yaml" && M.fileK
 // иконка папки без шеврона: в дереве нет .chev
 assert(!fs.readFileSync(__dirname + "/../web/app.js", "utf8").includes('class: "chev"'), "no chevron in tree");
 
-console.log(`ok=${ok} fail=${fail}`);
-process.exit(fail ? 1 : 0);
+
+// --- 11. Сохранение без изменений: fetch не вызывается ---
+let fetchLog = [];
+const _origFetch = global.fetch;
+global.fetch = (url, opts) => { fetchLog.push((opts && opts.method || "GET") + " " + url); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ path: "x.yaml", text: "a: 1\n" }) }); };
+S.tabs = [newTab("x.yaml", "a: 1\n")]; S.active = 0;
+rebuildShow(S.tabs[0]);
+global.document.querySelector = (sel) => sel === "#editor" ? (curTa = mkTa("a: 1\n", 0)) : (sel === "#status" || sel === "#tabs") ? (byId[sel] = byId[sel] || node()) : _origQ(sel);
+// диск совпадает с текстом — POST не делаем, только GET
+M.saveActive().then(() => {
+  assert(!fetchLog.some(x => x.startsWith("POST api/file")), "no POST when disk equals editor: " + JSON.stringify(fetchLog));
+  // диск отличается — POST должен быть
+  fetchLog = [];
+  global.fetch = (url, opts) => { fetchLog.push((opts && opts.method || "GET") + " " + url); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(opts && opts.method === "POST" ? { ok: true, committed: true } : { path: "x.yaml", text: "changed elsewhere\n" }) }); };
+  return M.saveActive();
+}).then(() => {
+  assert(fetchLog.some(x => x.startsWith("POST api/file")), "POST when disk differs: " + JSON.stringify(fetchLog));
+  console.log(`ok=${ok} fail=${fail}`);
+  process.exit(fail ? 1 : 0);
+});
+

@@ -407,7 +407,7 @@ async function openFile(path) {
       const data = await api("file?path=" + encodeURIComponent(path));
       S.tabs.push(newTab(path, data.text));
       i = S.tabs.length - 1;
-    } catch (e) { alert(e.message); return; }
+    } catch (e) { uiAlert(e.message); return; }
   }
   S.active = i;
   renderTabs();
@@ -430,9 +430,9 @@ function renderTabs() {
   });
 }
 
-function closeTab(i) {
+async function closeTab(i) {
   const tab = S.tabs[i];
-  if (tab.text !== tab.saved && !confirm(t("confirm_close"))) return;
+  if (tab.text !== tab.saved && !(await uiConfirm(t("confirm_close")))) return;
   S.tabs.splice(i, 1);
   if (S.active >= S.tabs.length) S.active = S.tabs.length - 1;
   if (S.active === i && i < S.tabs.length) S.active = i;
@@ -545,6 +545,13 @@ function scheduleSyntax() {
 async function saveActive() {
   const tab = S.tabs[S.active];
   if (!tab) return;
+  // Все правки отменены (текст как при открытии): писать имеет смысл, только если
+  // файл на диске успел измениться помимо нас — иначе ни записи, ни коммита.
+  if (tab.text === tab.saved) {
+    let disk = null;
+    try { disk = (await api("file?path=" + encodeURIComponent(tab.path))).text; } catch (_) {}
+    if (disk === tab.text) { flash(t("nothing_to_save")); return; }
+  }
   const errs = await checkSyntaxNow(tab);
   if (errs.length) {
     renderStatus();
@@ -571,6 +578,58 @@ function flash(msg, isErr) {
   s.append(n);
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => n.remove(), 3000);
+}
+
+// --- Свои диалоги (вместо браузерных alert/confirm/prompt) ---
+function modal(panel, opts) {
+  const o = opts || {};
+  return new Promise(resolve => {
+    const prev = document.activeElement;
+    let done = false;
+    const finish = v => { if (done) return; done = true; overlay.remove(); document.removeEventListener("keydown", onKey); resolve(v); };
+    const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay && o.dismiss !== false) finish(o.dismissValue === undefined ? null : o.dismissValue); } }, panel);
+    const onKey = e => {
+      if (e.key === "Escape") { e.preventDefault(); finish(o.dismissValue === undefined ? null : o.dismissValue); }
+      else if (e.key === "Enter" && o.enter !== false) { e.preventDefault(); const b = panel.querySelector("[data-primary]"); if (b) b.click(); }
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.append(overlay);
+    const f = panel.querySelector("input, select, button");
+    if (f) setTimeout(() => f.focus(), 0);
+    panel._finish = finish;
+    panel._prevFocus = prev;
+  });
+}
+
+function uiAlert(msg, title) {
+  const btn = el("button", { class: "primary", "data-primary": "1", onclick: () => panel._finish(null) }, t("ok"));
+  const panel = el("div", { class: "panel dialog" },
+    el("h3", {}, title || t("title")),
+    el("div", { class: "dialog-body" }, msg),
+    el("div", { class: "dialog-actions" }, btn));
+  return modal(panel, { dismissValue: null });
+}
+
+function uiConfirm(msg, title) {
+  const panel = el("div", { class: "panel dialog" },
+    el("h3", {}, title || t("confirm")),
+    el("div", { class: "dialog-body" }, msg),
+    el("div", { class: "dialog-actions" },
+      el("button", { onclick: () => panel._finish(false) }, t("cancel")),
+      el("button", { class: "primary", "data-primary": "1", onclick: () => panel._finish(true) }, t("ok"))));
+  return modal(panel, { dismissValue: false }).then(v => v === true);
+}
+
+function uiPrompt(msg, value, title) {
+  const input = el("input", { type: "text", class: "dialog-input", value: value || "" });
+  const panel = el("div", { class: "panel dialog" },
+    el("h3", {}, title || t("title")),
+    el("div", { class: "dialog-body" }, msg),
+    input,
+    el("div", { class: "dialog-actions" },
+      el("button", { onclick: () => panel._finish(null) }, t("cancel")),
+      el("button", { class: "primary", "data-primary": "1", onclick: () => panel._finish(input.value) }, t("ok"))));
+  return modal(panel, { dismissValue: null }).then(v => v === null ? null : v);
 }
 
 // --- Отмена (Ctrl+Z) и повтор (Ctrl+Y / Ctrl+Shift+Z) ---
@@ -683,7 +742,7 @@ function acUpdate() {
   const lang = langOf(tab.path);
   if (lang !== "yaml" && lang !== "json") { acClose(); return; }
   const { word, start, end } = entityWord(ta);
-  if (word.length < 3) { acClose(); return; }
+  if (!word) { acClose(); return; }
   const needle = word.toLowerCase();
   const items = S.entities.filter(e => e.includes(needle)).slice(0, 12);
   if (!items.length) { acClose(); return; }
@@ -707,7 +766,7 @@ function acAccept() {
 
 // --- Файловые операции ---
 async function newFile(dir) {
-  const name = prompt(t("prompt_new_file"), dir ? dir + "/" : "");
+  const name = await uiPrompt(t("prompt_new_file"), dir ? dir + "/" : "");
   if (!name) return;
   const path = name.replace(/^\/+/, "");
   try {
@@ -715,18 +774,18 @@ async function newFile(dir) {
     if (dir && !S.expanded.has(dir)) { S.expanded.add(dir); await loadDir(dir); }
     renderTree();
     await openFile(path);
-  } catch (e) { alert(e.message); }
+  } catch (e) { uiAlert(e.message); }
 }
 
 async function newDir(path) {
-  const name = prompt(t("prompt_new_dir"), path ? path + "/" : "");
+  const name = await uiPrompt(t("prompt_new_dir"), path ? path + "/" : "");
   if (!name) return;
   try { await api("mkdir", { method: "POST", body: JSON.stringify({ path: name.replace(/^\/+/, "") }) }); S.dirCache.clear(); await loadDir(""); renderTree(); }
-  catch (e) { alert(e.message); }
+  catch (e) { uiAlert(e.message); }
 }
 
 async function renamePath(path) {
-  const to = prompt(t("prompt_rename"), path);
+  const to = await uiPrompt(t("prompt_rename"), path);
   if (!to || to === path) return;
   try {
     await api("rename", { method: "POST", body: JSON.stringify({ from: path, to: to.replace(/^\/+/, "") }) });
@@ -734,18 +793,18 @@ async function renamePath(path) {
     if (tab) tab.path = to.replace(/^\/+/, "");
     S.dirCache.clear(); await loadDir("");
     renderTree(); renderTabs(); persistOpen();
-  } catch (e) { alert(e.message); }
+  } catch (e) { uiAlert(e.message); }
 }
 
 async function delPath(path) {
-  if (!confirm(t("confirm_delete", { path }))) return;
+  if (!(await uiConfirm(t("confirm_delete", { path })))) return;
   try {
     await api("delete", { method: "POST", body: JSON.stringify({ path }) });
     const i = S.tabs.findIndex(t2 => t2.path === path);
     if (i >= 0) { S.tabs.splice(i, 1); if (S.active >= S.tabs.length) S.active = S.tabs.length - 1; renderTabs(); showEditor(); persistOpen(); }
     S.dirCache.clear(); await loadDir("");
     renderTree();
-  } catch (e) { alert(e.message); }
+  } catch (e) { uiAlert(e.message); }
 }
 
 // --- Проверка конфига HA (вручную и после сохранения) ---
@@ -764,20 +823,20 @@ async function showHistory() {
   const tab = S.tabs[S.active];
   if (!tab) return;
   let hist = [];
-  try { hist = await api("history?path=" + encodeURIComponent(tab.path)); } catch (e) { alert(e.message); return; }
+  try { hist = await api("history?path=" + encodeURIComponent(tab.path)); } catch (e) { uiAlert(e.message); return; }
   const body = el("div", {});
   if (!hist.length) body.append(el("p", {}, t("no_history")));
   for (const c of hist) {
     const diffBox = el("pre", { class: "diff" });
     const restoreBtn = el("button", { class: "primary", onclick: async () => {
-      if (!confirm(t("restore_confirm", { path: tab.path, hash: c.hash.slice(0, 7) }))) return;
+      if (!(await uiConfirm(t("restore_confirm", { path: tab.path, hash: c.hash.slice(0, 7) })))) return;
       try {
         const r = await api("restore", { method: "POST", body: JSON.stringify({ path: tab.path, hash: c.hash }) });
         tab.text = r.text; tab.saved = r.text; tab.errors = []; tab.folded = new Set();
         tab.hist = [{ text: r.text, a: 0, b: 0 }]; tab.redo = [];
         renderTabs(); showEditor(); flash(t("restore_done"));
         overlay.remove();
-      } catch (e) { alert(e.message); }
+      } catch (e) { uiAlert(e.message); }
     } }, t("restore"));
     const item = el("div", { class: "hist-item" }, el("span", { class: "msg" }, c.message), el("span", { class: "time" }, c.time.slice(0, 16).replace("T", " ")));
     const viewBtn = el("button", { onclick: async () => {
@@ -789,7 +848,7 @@ async function showHistory() {
           diffBox.append(el("span", { class: cls }, line + "\n"));
         }
         diffBox.scrollIntoView({ block: "nearest" });
-      } catch (e) { alert(e.message); }
+      } catch (e) { uiAlert(e.message); }
     } }, "diff");
     item.append(viewBtn, restoreBtn);
     body.append(item, diffBox);
@@ -1024,7 +1083,7 @@ async function boot() {
   build();
   try {
     await loadDir("");
-  } catch (e) { alert(e.message); }
+  } catch (e) { uiAlert(e.message); }
   renderTree();
   showEditor();
   loadEntities();
