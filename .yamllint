@@ -1,0 +1,11 @@
+---
+extends: default
+
+rules:
+  # Long single-line descriptions in config.yaml / translations (locale lists).
+  line-length: disable
+  # Home Assistant app files (config.yaml, translations) start without ---.
+  document-start: disable
+
+ignore: |
+  /facilis/rootfs/usr/share/facilis/

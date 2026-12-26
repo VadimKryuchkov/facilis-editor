@@ -1,0 +1,19 @@
+---
+# Same ignore list as home-assistant/apps (Base image is pinned by digest by Renovate and
+# BUILD_FROM is a build arg, so DL3006/DL3007 are not applicable here).
+ignored:
+  - DL3003
+  - DL3006
+  - DL3007
+  - DL3008
+  - DL3013
+  - DL3018
+  - DL3025
+  - DL3029
+  - DL3042
+  - DL3059
+  - DL3066
+  - DL4006
+  - SC2046
+  - SC2086
+  - SC3010

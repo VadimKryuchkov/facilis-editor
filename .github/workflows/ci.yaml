@@ -1,0 +1,76 @@
+---
+# yamllint disable rule:comments rule:line-length rule:truthy
+name: CI
+
+on:
+  push:
+    branches: ["master"]
+  pull_request:
+    branches: ["master"]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    name: Lint
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: hadolint
+        uses: hadolint/hadolint-action@v3.5.0
+        with:
+          recursive: true
+          config: .hadolint.yaml
+
+      - name: yamllint
+        uses: frenck/action-yamllint@v1.5
+
+      - name: ShellCheck
+        uses: ludeeus/action-shellcheck@2.0.0
+        env:
+          SHELLCHECK_OPTS: -e SC1008 -s bash
+        with:
+          additional_files: >-
+            finish
+            run
+            build.sh
+
+  test:
+    runs-on: ubuntu-latest
+    name: Tests
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Front-end tests
+        run: node tools/front_test.js
+
+      - name: Rust tests
+        run: cargo test --locked
+
+  build:
+    name: Build ${{ matrix.arch }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            os: ubuntu-24.04
+          - arch: aarch64
+            os: ubuntu-24.04-arm
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the binary
+        run: cargo build --release --locked
