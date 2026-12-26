@@ -1,5 +1,5 @@
 name: "Facilis Editor"
-version: "0.12.0"
+version: "0.12.1"
 slug: "facilis"
 description: "Lightweight file editor for Home Assistant with tabs, YAML/JSON syntax checking and git history"
 url: "https://github.com/VadimKryuchkov/facilis-editor"
@@ -22,4 +22,4 @@ options:
   language: auto
 schema:
   log_level: list(debug|info|warning|error)
-  language: list(auto|ru|en|de|nl|fr|es|it|pl|pt|pt-BR|sv|cs|da|nb|ro|uk|hu|fi|zh-Hans|zh-Hant|ja|ko)
+  language: list(auto|ru|en|de|nl|fr|es|it|pl|pt|pt-BR|sv|cs|da|nb|ro|uk|hu|fi|zh-Hans|zh-Hant|ja|ko|tlh)

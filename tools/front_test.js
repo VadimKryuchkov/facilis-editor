@@ -381,7 +381,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   const i18nSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
   const langs = JSON.parse(i18nSrc.match(/const LANGS = (\[.*?\]);/)[1]);
-  assert(langs.length >= 22, "locales count: " + langs.length);
+  assert(langs.length >= 23, "locales count: " + langs.length);
   const used = [...appSrc.matchAll(/\bt\("([a-z0-9_]+)"/g)].map(m => m[1]);
   for (const k of new Set(used)) {
     if (k === "err_") continue; // t("err_" + code) — собирается динамически
@@ -533,7 +533,7 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   const obj = i18nSrc.match(/const STR = (\{[\s\S]*?\n\});/)[1];
   const STR = new Function("return (" + obj + ");")();
   const names = Object.keys(STR);
-  assert(names.length >= 22, "locales parsed: " + names.length);
+  assert(names.length >= 23, "locales parsed: " + names.length);
   const ru = Object.keys(STR.ru), en = Object.keys(STR.en);
   assert(ru.length > 50 && ru.length === en.length, "ru/en key counts: " + ru.length + "/" + en.length);
   for (const l of names) {

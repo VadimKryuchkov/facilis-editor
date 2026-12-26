@@ -15,7 +15,7 @@
 - Кнопка «Проверить конфиг HA» (`/api/config/core/check_config`).
 - История версий: git-репозиторий в `/data/config.git`, каждое сохранение — коммит; diff и восстановление.
 - Python-файлы (`.py`): своя иконка, подсветка, сворачивание блоков, отступ 4 пробела, редактирование и сохранение.
-- Язык интерфейса: 22 локали (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko) — переключатель в настройках или опция `language`.
+- Язык интерфейса: 23 локали (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh — клингонский, пасхалка) — переключатель в настройках или опция `language`.
 
 ## Опции
 
