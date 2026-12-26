@@ -1,51 +1,86 @@
-# Facilis Editor — редактор файлов HA на Rust
+<p align="center">
+  <img src="facilis/logo.svg" alt="Facilis Editor" width="320">
+</p>
 
-Аддон Home Assistant с панелью в сайдбаре: дерево `/config`, вкладки, подсветка YAML/JSON с ошибками синтаксиса на лету, проверка конфига HA, история версий через git.
+<h1 align="center">Facilis Editor</h1>
 
-**Статус:** v0.12.2 работает — аддон установлен в HA (`local_facilis`, VM 100), панель «Facilis Editor» в сайдбаре, рейтинг безопасности 8/8. Спека утверждена 26.12.2026. Репозиторий: https://github.com/VadimKryuchkov/facilis-editor (ветка `master`, default). CI — `.github/workflows/ci.yaml`: hadolint, yamllint, ShellCheck, `node tools/front_test.js`, `cargo test --locked`, сборка на amd64 и aarch64; публикации образа в ghcr пока нет.
+<p align="center">A lightweight file editor for Home Assistant — in the sidebar, with syntax checking and version history.</p>
 
-## Что уже есть
+<p align="center">
+  <a href="https://github.com/VadimKryuchkov/facilis-editor/actions/workflows/ci.yaml"><img src="https://github.com/VadimKryuchkov/facilis-editor/actions/workflows/ci.yaml/badge.svg" alt="CI"></a>
+  <a href="facilis/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
+  <img src="https://img.shields.io/badge/Home%20Assistant%20app-amd64%20%7C%20aarch64-41BDF5.svg" alt="Home Assistant app, amd64 and aarch64">
+</p>
 
-- Rust-бэкенд (axum + tokio) и фронт на HTML/CSS/JS вшиты в один статический бинарник (musl, 3.3 МБ).
-- Дерево `/config` (`/homeassistant`), вкладки, подсветка YAML/JSON, ошибки синтаксиса на лету (`{line, column, code, message}`), Ctrl+S/Ctrl+F/Ctrl+W.
-- Проверка конфига HA после сохранения (клик по бейджу — перепроверить), блок «Перезапуск» (reload_all / restart), история версий в git (`/data/config.git`) по клику на «сохранено/изменено», diff, восстановление, настройки (тема, размер шрифта, язык — 23 локали).
-- Своя прокрутка документа и окна истории, вкладки с overflow-меню, «Обновить» перечитывает открытые вкладки, переводы 23 локалей, автодополнение сущностей, направляющие отступов, сворачивание блоков, Python-файлы.
-- Аддон: `ghcr.io/home-assistant/base:3.24` + git, S6-сервис, `apparmor.txt` (8/8), `translations/` en/ru/de/nl/fr/zh-Hans.
+Facilis Editor is a Home Assistant app (add-on) that opens a panel in the sidebar. You edit the files of your configuration folder there, get YAML and JSON syntax errors while typing, check the configuration, reload or restart Home Assistant, and roll back any change from a built-in git history — all inside your Home Assistant login, with no Samba or SSH app needed.
 
-## Сборка и установка
+![Facilis Editor in the dark theme](docs/screenshots/editor-dark.png)
 
-```bash
-# в CT 116 (rustup + cc + git) или где есть cargo:
-cd /opt/facilis && /path/to/repo/tools/build.sh     # → facilis/rootfs/usr/bin/facilis-{amd64,aarch64}
-# папка facilis/ копируется в /mnt/data/supervisor/apps/local/facilis внутри HAOS
-ha apps install local_facilis && ha apps start local_facilis
-# панель в сайдбаре: ingress_panel=true через supervisor/api /addons/local_facilis/options
+## Features
+
+- **File tree and tabs** of the configuration folder; hidden files, databases and logs stay hidden.
+- **YAML and JSON syntax** highlighting, errors with line and column while typing, line numbers, code folding, indent guides.
+- **Invalid files are never saved** — the error clears as soon as it is fixed.
+- **Config check** after every save; **Reload** (`homeassistant.reload_all`) and **Restart** only when the check passed and there are no unsaved changes.
+- **Version history in git** — every save is a commit; diff and restore any file from the status bar.
+- **Entity autocompletion** from your Home Assistant, undo/redo, Python files, 23 interface languages.
+- **Own AppArmor profile** (security rating 8/8), no host network, no privileged mode.
+
+## Installation
+
+1. In Home Assistant open **Settings → Apps → App store**, click the three dots in the top right and choose **Repositories**.
+2. Add `https://github.com/VadimKryuchkov/facilis-editor` and install **Facilis Editor**.
+3. Start the app. **Show in sidebar** is on by default.
+
+To make the sidebar entry use the Facilis mark, add one line to `configuration.yaml` and restart Home Assistant:
+
+```yaml
+frontend:
+  extra_module_url:
+    - /local/facilis-icons.js
 ```
 
+The app copies the icon module to `/config/www/facilis-icons.js` on every start. Without it the sidebar entry has no icon; set `panel_icon: mdi:file-document-edit` if you prefer to skip this step.
 
-## Карта проекта
+## Configuration
 
-| Путь | Что это |
+Two options on the **Configuration** tab: `log_level` (`debug`, `info`, `warning`, `error`) and `language` (`auto` or any locale code). Full documentation: [English](facilis/DOCS.md) · [Русский](docs/DOCS.ru.md) · [Deutsch](docs/DOCS.de.md) · [Nederlands](docs/DOCS.nl.md) · [Français](docs/DOCS.fr.md) · [中文](docs/DOCS.zh-Hans.md)
+
+## Build from source
+
+The server is Rust (axum + tokio); the front end is plain HTML, CSS and JavaScript compiled into the same static binary.
+
+```bash
+cargo test --locked          # Rust tests
+node tools/front_test.js     # front-end tests
+tools/build.sh               # facilis-amd64 and facilis-aarch64 into facilis/rootfs/usr/bin/
+```
+
+The Dockerfile in `facilis/` picks the binary for the architecture being built (`BUILD_ARCH`). To try a local build, copy the `facilis/` folder into the local apps directory of Home Assistant OS (`/mnt/data/supervisor/apps/local/facilis`) and run `ha store reload && ha apps install local_facilis && ha apps start local_facilis`.
+
+## Project layout
+
+| Path | What it is |
 |---|---|
-| `.specify/memory/constitution.md` | Принципы проекта (5 правил + границы) |
-| `.specify/specs/001-facilis-editor/spec.md` | Спецификация: сценарии, FR, критерии успеха |
-| `.specify/specs/001-facilis-editor/design.md` | Дизайн: подходы, API, структура, риски |
-| `.specify/specs/001-facilis-editor/research.md` | Живые проверки HA/sandbox (пути, порты, объёмы) |
-| `.specify/specs/001-facilis-editor/plan.md` | План реализации по фазам Ф0–Ф7 |
-| `.specify/specs/001-facilis-editor/review-2026-12-26.md` | Ревью кода и архитектуры: находки, живые проверки, вердикт |
-| `docs/` | переводы документации аддона: DOCS.ru/de/nl/fr/zh-Hans.md (английский — `facilis/DOCS.md`) |
-| `facilis/` | папка аддона: config.yaml, Dockerfile, rootfs/ (s6, бинарник), apparmor.txt, переводы, DOCS/CHANGELOG/LICENSE, иконки |
-| `src/` | Rust-крейт: main (axum, API, статика), fs, syntax, git, ha |
-| `web/` | фронт: index.html, app.js, i18n.js, style.css — вшиваются в бинарник |
-| `.github/workflows/ci.yaml` | CI: hadolint, yamllint, ShellCheck, тесты фронта и Rust, сборка на amd64 и aarch64 |
-| `tools/build.sh` | сборка бинарников (`facilis-amd64`, `facilis-aarch64`) и укладка в `facilis/rootfs/usr/bin/` |
-| `.specify/design/brandbook.md` | Брендбук: знак F-перо, логотип, палитра и контрасты, минимальные размеры, правила, история ревизий |
-| `.specify/design/` | Дизайн-наработки: финальный логотип и референсы (`assets/`), генераторы и страницы всех 24 ревизий (`history/`) |
+| `src/` | Rust crate: HTTP API and static files (`main.rs`), file access (`fs.rs`), YAML/JSON syntax (`syntax.rs`), git history (`git.rs`), Home Assistant API (`ha.rs`) |
+| `web/` | Front end: `index.html`, `app.js`, `i18n.js`, `style.css` — embedded into the binary |
+| `facilis/` | The Home Assistant app: `config.yaml`, `Dockerfile`, `rootfs/` (s6 services, binaries, icon module), `apparmor.txt`, translations, `DOCS.md`, `CHANGELOG.md`, icons and logo |
+| `docs/` | Translated documentation (`DOCS.*.md`) and screenshots |
+| `tools/` | `build.sh` (both architectures), `front_test.js`, icon and logo generators |
+| `.github/workflows/ci.yaml` | CI: hadolint, yamllint, ShellCheck, tests, builds for amd64 and aarch64 |
 
-## Ключевые факты (проверено 26.12.2026)
+## Limitations
 
-- В контейнере аддона конфиг HA лежит в **`/homeassistant`**, не в `/config`.
-- HA Core 2026.12.4, Supervisor 2026.12.4, amd64; `/config` = 758 МБ, из них 723 МБ — база (исключается из git).
-- Проверка конфига: `POST http://supervisor/core/api/config/core/check_config` → `{"result":"valid",...}`.
-- Сборка: `cargo` в CT 116 (`sandbox`), Docker-образ собирает Supervisor; в `local_apps` кладётся собранный бинарник (только x86-64 musl).
-- Локальные аддоны HA: `/mnt/data/supervisor/apps/local` в госте HAOS (Samba-шара `local_apps`).
+- Only files inside the configuration folder are editable; `.storage`, databases and logs are refused.
+- Version history lives in the app's data folder (`/data/config.git`). Uninstalling the app deletes it.
+- The configuration check covers what `check_config` reports; a valid check does not guarantee the configuration does what you meant.
+
+## Help
+
+- Issues and feature requests: [GitHub Issues](https://github.com/VadimKryuchkov/facilis-editor/issues)
+- Mail: [vadim@levia.team](mailto:vadim@levia.team)
+- When reporting a problem, attach the app log (Settings → Apps → Facilis Editor → Log) with `log_level: debug`.
+
+## License
+
+[MIT](facilis/LICENSE). Not affiliated with or maintained by the Home Assistant project.

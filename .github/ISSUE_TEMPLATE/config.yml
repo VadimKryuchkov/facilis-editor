@@ -1,0 +1,6 @@
+---
+blank_issues_enabled: false
+contact_links:
+  - name: Mail
+    url: mailto:vadim@levia.team
+    about: Send a private report, for example a security problem.
