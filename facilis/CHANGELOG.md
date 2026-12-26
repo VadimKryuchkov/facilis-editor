@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.3
+
+- Контактный адрес для связи по Facilis — `vadim@levia.team` (пересылка на гмейл через
+  Cloudflare Email Routing): добавлен в раздел «Help and support» `DOCS.md` и всех переводов,
+  в `repository.yaml` как `maintainer`.
+
 ## 0.12.2
 
 - **Документация аддона по требованиям магазина HA — на английском.** `DOCS.md` переписан по

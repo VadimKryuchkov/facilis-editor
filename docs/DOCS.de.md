@@ -85,6 +85,7 @@ frontend:
 ## Hilfe und Support
 
 - Probleme und Wünsche: https://github.com/VadimKryuchkov/facilis-editor/issues
+- E-Mail: vadim@levia.team
 - Bei einer Fehlermeldung hänge das Supervisor-Log der App an (Einstellungen → Apps → Facilis Editor → Protokoll) mit `log_level: debug`.
 - Die App wird nicht vom Home-Assistant-Projekt betreut.
 

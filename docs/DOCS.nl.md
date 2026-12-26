@@ -85,6 +85,7 @@ frontend:
 ## Hulp en ondersteuning
 
 - Problemen en wensen: https://github.com/VadimKryuchkov/facilis-editor/issues
+- E-mail: vadim@levia.team
 - Meld je een probleem, voeg dan het Supervisor-log van de app toe (Instellingen → Apps → Facilis Editor → Logboek) met `log_level: debug`.
 - De app wordt niet onderhouden door het Home Assistant-project.
 

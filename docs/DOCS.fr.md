@@ -85,6 +85,7 @@ frontend:
 ## Aide et support
 
 - Problèmes et demandes : https://github.com/VadimKryuchkov/facilis-editor/issues
+- E-mail : vadim@levia.team
 - Pour signaler un problème, joignez le journal Supervisor de l’application (Paramètres → Applications → Facilis Editor → Journal) avec `log_level: debug`.
 - L’application n’est pas maintenue par le projet Home Assistant.
 

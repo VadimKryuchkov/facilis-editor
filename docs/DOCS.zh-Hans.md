@@ -85,6 +85,7 @@ frontend:
 ## 帮助与支持
 
 - 问题和建议：https://github.com/VadimKryuchkov/facilis-editor/issues
+- 邮箱：vadim@levia.team
 - 报告问题时，请附上应用的 Supervisor 日志（设置 → 应用 → Facilis Editor → 日志），并将 `log_level` 设为 `debug`。
 - 本应用不由 Home Assistant 项目维护。
 
