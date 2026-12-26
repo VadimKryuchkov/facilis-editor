@@ -36,6 +36,34 @@ pub fn check_config(base_url: &str, token: &str) -> Result<CheckResult, ApiError
     })
 }
 
+/// GET <base>/states с SUPERVISOR_TOKEN → список entity_id (для автодополнения).
+pub fn states(base_url: &str, token: &str) -> Result<Vec<String>, ApiError> {
+    if token.is_empty() {
+        return Err(ApiError::new("check_unavailable"));
+    }
+    let url = format!("{}/states", base_url.trim_end_matches('/'));
+    let resp = ureq::get(&url)
+        .set("Authorization", &format!("Bearer {token}"))
+        .timeout(std::time::Duration::from_secs(20))
+        .call()
+        .map_err(|e| {
+            eprintln!("states: {e}");
+            match e {
+                ureq::Error::Status(_, _) => ApiError::new("check_failed"),
+                _ => ApiError::new("check_unavailable"),
+            }
+        })?;
+    let body: serde_json::Value = resp.into_json().map_err(|_| ApiError::new("check_failed"))?;
+    let mut out: Vec<String> = body
+        .as_array()
+        .ok_or_else(|| ApiError::new("check_failed"))?
+        .iter()
+        .filter_map(|v| v.get("entity_id").and_then(|x| x.as_str()).map(|x| x.to_string()))
+        .collect();
+    out.sort();
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,5 +111,17 @@ mod tests {
     #[test]
     fn unreachable_is_unavailable() {
         assert_eq!(check_config("http://127.0.0.1:1/api", "tok").unwrap_err().code, "check_unavailable");
+    }
+
+    #[test]
+    fn states_parses_entity_ids() {
+        let base = serve_once("200 OK", r#"[{"entity_id":"sensor.b"},{"entity_id":"light.a"},{"foo":1}]"#);
+        let ids = states(&base, "tok").unwrap();
+        assert_eq!(ids, vec!["light.a".to_string(), "sensor.b".to_string()]);
+    }
+
+    #[test]
+    fn states_without_token_is_unavailable() {
+        assert_eq!(states("http://127.0.0.1:1", "").unwrap_err().code, "check_unavailable");
     }
 }

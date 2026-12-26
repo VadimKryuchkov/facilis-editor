@@ -3,13 +3,18 @@
 "use strict";
 
 const S = {
-  tabs: [],        // {path, text, saved, errors:[], scroll, folded:Set, show:[{mi,text}], ranges:Map}
+  tabs: [],        // {path, text, saved, errors:[], scroll, folded:Set, show:[{mi,text}], ranges:Map, hist:[], redo:[]}
   active: -1,
   expanded: new Set(),
   dirCache: new Map(),
   syntaxSeq: 0,
   syntaxTimer: null,
-  find: { on: false, q: "", idx: 0 }
+  undoTimer: null,
+  find: { on: false, q: "", idx: 0 },
+  entities: [],    // entity_id из HA для автодополнения
+  ac: { on: false, items: [], idx: 0, start: 0, end: 0, justAccepted: false },
+  haCheck: null,   // {result, errors, warnings} последней проверки конфига HA
+  indent: "lines"  // lines | rainbow | off
 };
 
 const $ = (sel, el) => (el || document).querySelector(sel);
@@ -71,6 +76,25 @@ function langOf(path) {
   if (ext === "yaml" || ext === "yml") return "yaml";
   if (ext === "json") return "json";
   return "plain";
+}
+
+// --- Направляющие отступов (линии или радужные блоки) ---
+function guideHtml(line) {
+  const m = line.match(/^ */);
+  const n = m ? m[0].length : 0;
+  if (!n) return { pre: "", rest: line };
+  let out = "";
+  if (S.indent === "off") out = " ".repeat(n);
+  else {
+    let i = 0, lvl = 0;
+    for (; i + 2 <= n; i += 2, lvl++) {
+      out += S.indent === "rainbow"
+        ? '<span class="igr r' + (lvl % 6) + '">  </span>'
+        : '<span class="igl">  </span>';
+    }
+    if (i < n) out += " ".repeat(n - i);
+  }
+  return { pre: out, rest: line.slice(n) };
 }
 
 // --- Сворачивание блоков и отображение строк ---
@@ -180,8 +204,9 @@ function paintHighlight() {
   const lines = ta.value.split("\n");
   pre.innerHTML = lines.map((l, i) => {
     const mi = tab.show && tab.show[i] ? tab.show[i].mi : i;
-    const cls = errLine && mi === errLine - 1 ? "errline" : "";
-    return cls ? '<span class="' + cls + '">' + hlLine(l, lang) + "</span>" : hlLine(l, lang);
+    const g = guideHtml(l);
+    const html = g.pre + hlLine(g.rest, lang);
+    return errLine && mi === errLine - 1 ? '<span class="errline">' + html + "</span>" : html;
   }).join("\n") + "\n";
   pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft;
 }
@@ -196,7 +221,6 @@ function renderGutter() {
   tab.show.forEach((ln, i) => {
     const has = tab.ranges.has(ln.mi);
     const folded = tab.folded.has(ln.mi);
-    const hidden = has && !folded ? tab.ranges.get(ln.mi) - ln.mi : 0;
     const row = el("div", { class: "ln" },
       el("span", {
         class: "fold" + (has ? "" : " none") + (folded ? " folded" : ""),
@@ -232,6 +256,24 @@ function toggleFold(mi) {
 }
 
 // --- Дерево ---
+const ICONS = {
+  dir: '<svg viewBox="0 0 16 16"><path d="M1.5 3.5h4.2l1.5 1.8h7.3v7.2H1.5z" fill="currentColor"/></svg>',
+  yaml: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M5.5 6.5h5M5.5 9h5M5.5 11.5h3" stroke="currentColor"/></svg>',
+  json: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M7 5.5c-1 0-1 .8-1 1.3 0 .5-.4.8-1 .8.6 0 1 .3 1 .8 0 .5 0 1.3 1 1.3M9 5.5c1 0 1 .8 1 1.3 0 .5.4.8 1 .8-.6 0-1 .3-1 .8 0 .5 0 1.3-1 1.3" fill="none" stroke="currentColor"/></svg>',
+  file: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/></svg>'
+};
+function fileKind(name) {
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  if (ext === "yaml" || ext === "yml") return "yaml";
+  if (ext === "json") return "json";
+  return "file";
+}
+function ico(kind) {
+  const s = el("span", { class: "ico ico-" + kind });
+  s.innerHTML = ICONS[kind];
+  return s;
+}
+
 async function loadDir(dir) {
   const data = await api("tree?path=" + encodeURIComponent(dir));
   S.dirCache.set(dir, data);
@@ -253,7 +295,10 @@ function dirChildren(dir) {
     const rel = dir ? dir + "/" + it.name : it.name;
     if (it.is_dir) {
       const open = S.expanded.has(rel);
-      const n = el("div", { class: "node dir" + (open ? " open" : "") }, el("span", { class: "name" }, it.name),
+      const n = el("div", { class: "node dir" + (open ? " open" : "") },
+        el("span", { class: "chev" }, open ? "▾" : "▸"),
+        ico("dir"),
+        el("span", { class: "name" }, it.name),
         el("span", { class: "acts" }, el("button", { title: t("new_file"), onclick: e => { e.stopPropagation(); newFile(rel); } }, "+"),
           el("button", { title: t("rename"), onclick: e => { e.stopPropagation(); renamePath(rel); } }, "✎"),
           el("button", { title: t("delete"), onclick: e => { e.stopPropagation(); delPath(rel); } }, "✕")));
@@ -269,7 +314,8 @@ function dirChildren(dir) {
       }
     } else {
       const act = S.tabs[S.active] && S.tabs[S.active].path === rel;
-      const n = el("div", { class: "node file" + (act ? " active" : "") }, el("span", { class: "name" }, it.name),
+      const n = el("div", { class: "node file" + (act ? " active" : "") }, ico(fileKind(it.name)),
+        el("span", { class: "name" }, it.name),
         el("span", { class: "acts" }, el("button", { title: t("rename"), onclick: e => { e.stopPropagation(); renamePath(rel); } }, "✎"),
           el("button", { title: t("delete"), onclick: e => { e.stopPropagation(); delPath(rel); } }, "✕")));
       n.addEventListener("click", () => openFile(rel));
@@ -280,12 +326,17 @@ function dirChildren(dir) {
 }
 
 // --- Вкладки и редактор ---
+function newTab(path, text) {
+  return { path, text, saved: text, errors: [], scroll: 0, folded: new Set(), show: [], ranges: new Map(),
+    hist: [{ text, a: 0, b: 0 }], redo: [] };
+}
+
 async function openFile(path) {
   let i = S.tabs.findIndex(t2 => t2.path === path);
   if (i < 0) {
     try {
       const data = await api("file?path=" + encodeURIComponent(path));
-      S.tabs.push({ path, text: data.text, saved: data.text, errors: [], scroll: 0, folded: new Set(), show: [], ranges: new Map() });
+      S.tabs.push(newTab(path, data.text));
       i = S.tabs.length - 1;
     } catch (e) { alert(e.message); return; }
   }
@@ -294,6 +345,7 @@ async function openFile(path) {
   showEditor();
   location.hash = "#/" + path;
   renderTree();
+  persistOpen();
 }
 
 function renderTabs() {
@@ -304,7 +356,7 @@ function renderTabs() {
     const n = el("div", { class: "tab" + (i === S.active ? " active" : "") + (dirty ? " dirty" : "") },
       el("span", { class: "name" }, tab.path.split("/").pop()),
       el("span", { class: "x", title: t("close"), onclick: e => { e.stopPropagation(); closeTab(i); } }, "×"));
-    n.addEventListener("click", () => { S.active = i; renderTabs(); showEditor(); renderTree(); });
+    n.addEventListener("click", () => { S.active = i; renderTabs(); showEditor(); renderTree(); persistOpen(); });
     bar.append(n);
   });
 }
@@ -317,6 +369,17 @@ function closeTab(i) {
   if (S.active === i && i < S.tabs.length) S.active = i;
   renderTabs();
   showEditor();
+  persistOpen();
+}
+
+// Последние открытые вкладки — в localStorage, чтобы панель открывалась там же.
+function persistOpen() {
+  try {
+    localStorage.setItem("facilis.open", JSON.stringify({
+      tabs: S.tabs.map(t2 => t2.path),
+      active: S.tabs[S.active] ? S.tabs[S.active].path : ""
+    }));
+  } catch (_) {}
 }
 
 function showEditor() {
@@ -324,6 +387,7 @@ function showEditor() {
   const ta = $("#editor"), pre = $("#highlight"), status = $("#status");
   const errBox = $("#errbox");
   errBox.innerHTML = ""; errBox.style.display = "none";
+  acClose();
   if (!tab) {
     ta.value = ""; ta.disabled = true;
     status.innerHTML = "<span>" + esc(t("no_open_files")) + "</span>";
@@ -361,7 +425,28 @@ function renderStatus() {
       status.append(el("span", { class: "ok" }, t("syntax_ok")));
     }
   }
+  if (S.haCheck) {
+    const hc = S.haCheck;
+    if (hc.result === "valid") {
+      status.append(el("span", { class: "ok" }, t("check_valid")));
+    } else if (hc.result === "invalid") {
+      status.append(el("span", { class: "err link", title: t("click_details"), onclick: showCheckPopup }, t("check_invalid") + " ⓘ"));
+    } else {
+      status.append(el("span", {}, hc.errors || t("err_check_unavailable")));
+    }
+  }
   status.append(el("span", { class: "spacer", style: "flex:1" }));
+}
+
+function showCheckPopup() {
+  const hc = S.haCheck || {};
+  const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } },
+    el("div", { class: "panel" },
+      el("h3", {}, t("check_invalid")),
+      el("pre", { class: "diff" }, hc.errors || ""),
+      hc.warnings ? el("pre", { class: "diff" }, t("warnings") + ": " + hc.warnings) : null,
+      el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close")))));
+  document.body.append(overlay);
 }
 
 async function checkSyntaxNow(tab) {
@@ -380,7 +465,7 @@ function scheduleSyntax() {
   S.syntaxTimer = setTimeout(async () => {
     const tab = S.tabs[S.active];
     if (!tab) return;
-    const errs = await checkSyntaxNow(tab);
+    await checkSyntaxNow(tab);
     if (seq !== S.syntaxSeq) return;
     if (tab !== S.tabs[S.active]) { renderTabs(); return; }
     renderStatus();
@@ -399,10 +484,11 @@ async function saveActive() {
     return;
   }
   try {
-    const r = await api("file", { method: "POST", body: JSON.stringify({ path: tab.path, text: tab.text }) });
+    await api("file", { method: "POST", body: JSON.stringify({ path: tab.path, text: tab.text }) });
     tab.saved = tab.text;
     renderTabs(); renderStatus();
     flash(t("saved"));
+    checkHA(); // проверка конфига HA после сохранения
   } catch (e) {
     if (e.code === "syntax_error" && e.errors) { tab.errors = e.errors; renderStatus(); paintHighlight(); }
     flash(e.message, true);
@@ -416,6 +502,138 @@ function flash(msg, isErr) {
   s.append(n);
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => n.remove(), 3000);
+}
+
+// --- Отмена (Ctrl+Z) и повтор (Ctrl+Y / Ctrl+Shift+Z) ---
+function pushUndo(tab) {
+  const ta = $("#editor");
+  const snap = { text: tab.text, a: ta.selectionStart, b: ta.selectionEnd };
+  const top = tab.hist[tab.hist.length - 1];
+  if (top && top.text === snap.text) { top.a = snap.a; top.b = snap.b; return; }
+  tab.hist.push(snap);
+  if (tab.hist.length > 200) tab.hist.shift();
+  tab.redo = [];
+}
+
+function applySnap(tab, snap) {
+  const ta = $("#editor");
+  tab.text = snap.text;
+  tab.errors = [];
+  tab.syntaxChecked = false;
+  tab.folded = new Set();
+  ta.value = rebuildShow(tab);
+  const a = Math.min(snap.a, ta.value.length), b = Math.min(snap.b, ta.value.length);
+  ta.setSelectionRange(a, b);
+  renderTabs();
+  paintHighlight();
+  renderGutter();
+  renderStatus();
+  scheduleSyntax();
+}
+
+function undo() {
+  const tab = S.tabs[S.active];
+  if (!tab) return;
+  clearTimeout(S.undoTimer);
+  pushUndo(tab);
+  if (tab.hist.length < 2) return;
+  const cur = tab.hist.pop();
+  tab.redo.push(cur);
+  applySnap(tab, tab.hist[tab.hist.length - 1]);
+}
+
+function redo() {
+  const tab = S.tabs[S.active];
+  if (!tab || !tab.redo.length) return;
+  const next = tab.redo.pop();
+  tab.hist.push(next);
+  applySnap(tab, next);
+}
+
+// --- Автодополнение сущностей (подстрока по entity_id из HA) ---
+async function loadEntities() {
+  if (S.entities.length) return;
+  try {
+    const r = await api("states");
+    S.entities = (r.entities || []).map(x => x.toLowerCase());
+  } catch (_) { /* HA недоступен — автодополнение просто не появится */ }
+}
+
+function entityWord(ta) {
+  const v = ta.value, pos = ta.selectionStart;
+  let s = pos;
+  while (s > 0 && /[A-Za-z0-9_.]/.test(v[s - 1])) s--;
+  return { word: v.slice(s, pos), start: s, end: pos };
+}
+
+function charWidth() {
+  const ta = $("#editor");
+  if (!ta) return 8;
+  const cs = getComputedStyle(ta);
+  const c = document.createElement("canvas").getContext("2d");
+  c.font = cs.fontSize + " " + cs.fontFamily;
+  return c.measureText("0").width || 8;
+}
+
+function acRender() {
+  const box = $("#ac");
+  if (!box) return;
+  const ac = S.ac;
+  box.innerHTML = "";
+  if (!ac.on || !ac.items.length) { box.style.display = "none"; return; }
+  box.style.display = "block";
+  ac.items.forEach((it, i) => {
+    const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, it);
+    box.append(row);
+  });
+  const ta = $("#editor");
+  const before = ta.value.slice(0, ac.end);
+  const line = before.split("\n").length - 1;
+  const col = before.length - (before.lastIndexOf("\n") + 1);
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 21;
+  const cw = charWidth();
+  const area = $("#codeArea").getBoundingClientRect();
+  let x = 10 + col * cw - ta.scrollLeft;
+  let y = 10 + (line + 1) * lh - ta.scrollTop;
+  if (y > ta.clientHeight - 30) y = 10 + line * lh - ta.scrollTop - 6 - Math.min(ac.items.length, 8) * lh;
+  box.style.left = Math.max(0, Math.min(x, area.width - 240)) + "px";
+  box.style.top = Math.max(0, y) + "px";
+}
+
+function acClose() {
+  if (!S.ac.on) return;
+  S.ac.on = false;
+  const box = $("#ac");
+  if (box) box.style.display = "none";
+}
+
+function acUpdate() {
+  const ta = $("#editor");
+  const tab = S.tabs[S.active];
+  if (!ta || !tab || S.ac.justAccepted) { S.ac.justAccepted = false; acClose(); return; }
+  const lang = langOf(tab.path);
+  if (lang !== "yaml" && lang !== "json") { acClose(); return; }
+  const { word, start, end } = entityWord(ta);
+  if (word.length < 3) { acClose(); return; }
+  const needle = word.toLowerCase();
+  const items = S.entities.filter(e => e.includes(needle)).slice(0, 12);
+  if (!items.length) { acClose(); return; }
+  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false };
+  acRender();
+}
+
+function acAccept() {
+  const { items, idx, start, end } = S.ac;
+  const ta = $("#editor");
+  if (!items[idx]) return;
+  const ins = items[idx];
+  ta.value = ta.value.slice(0, start) + ins + ta.value.slice(end);
+  ta.setSelectionRange(start + ins.length, start + ins.length);
+  S.ac.on = false;
+  S.ac.justAccepted = true;
+  const box = $("#ac");
+  if (box) box.style.display = "none";
+  onEdit();
 }
 
 // --- Файловые операции ---
@@ -446,7 +664,7 @@ async function renamePath(path) {
     const tab = S.tabs.find(t2 => t2.path === path);
     if (tab) tab.path = to.replace(/^\/+/, "");
     S.dirCache.clear(); await loadDir("");
-    renderTree(); renderTabs();
+    renderTree(); renderTabs(); persistOpen();
   } catch (e) { alert(e.message); }
 }
 
@@ -455,21 +673,21 @@ async function delPath(path) {
   try {
     await api("delete", { method: "POST", body: JSON.stringify({ path }) });
     const i = S.tabs.findIndex(t2 => t2.path === path);
-    if (i >= 0) { S.tabs.splice(i, 1); if (S.active >= S.tabs.length) S.active = S.tabs.length - 1; renderTabs(); showEditor(); }
+    if (i >= 0) { S.tabs.splice(i, 1); if (S.active >= S.tabs.length) S.active = S.tabs.length - 1; renderTabs(); showEditor(); persistOpen(); }
     S.dirCache.clear(); await loadDir("");
     renderTree();
   } catch (e) { alert(e.message); }
 }
 
-// --- Проверка конфига HA ---
+// --- Проверка конфига HA (вручную и после сохранения) ---
 async function checkHA() {
-  const status = $("#status");
   try {
     const r = await api("check", { method: "POST" });
-    const ok = r.result === "valid";
-    status.append(el("span", { class: ok ? "ok" : "err" }, ok ? t("check_valid") : t("check_invalid") + (r.errors ? ": " + r.errors : "")));
-    if (r.warnings) status.append(el("span", {}, t("warnings") + ": " + r.warnings));
-  } catch (e) { status.append(el("span", { class: "err" }, e.message)); }
+    S.haCheck = r;
+  } catch (e) {
+    S.haCheck = { result: "unavailable", errors: e.message, warnings: null };
+  }
+  renderStatus();
 }
 
 // --- История ---
@@ -487,6 +705,7 @@ async function showHistory() {
       try {
         const r = await api("restore", { method: "POST", body: JSON.stringify({ path: tab.path, hash: c.hash }) });
         tab.text = r.text; tab.saved = r.text; tab.errors = []; tab.folded = new Set();
+        tab.hist = [{ text: r.text, a: 0, b: 0 }]; tab.redo = [];
         renderTabs(); showEditor(); flash(t("restore_done"));
         overlay.remove();
       } catch (e) { alert(e.message); }
@@ -512,11 +731,31 @@ async function showHistory() {
   document.body.append(overlay);
 }
 
+// --- Тема (тёмная / светлая / как в приложении) ---
+function applyTheme() {
+  const pref = localStorage.getItem("facilis.theme") || "auto";
+  let dark = pref === "dark";
+  if (pref === "auto") {
+    const mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+    dark = mq ? mq.matches : true;
+  }
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+
 // --- Настройки ---
 function showSettings() {
-  const themeSel = el("select", {}, el("option", { value: "dark" }, t("theme_dark")), el("option", { value: "light" }, t("theme_light")));
-  themeSel.value = document.documentElement.dataset.theme || "dark";
-  themeSel.addEventListener("change", () => { document.documentElement.dataset.theme = themeSel.value; localStorage.setItem("facilis.theme", themeSel.value); });
+  const themeSel = el("select", {},
+    el("option", { value: "auto" }, t("theme_auto")),
+    el("option", { value: "dark" }, t("theme_dark")),
+    el("option", { value: "light" }, t("theme_light")));
+  themeSel.value = localStorage.getItem("facilis.theme") || "auto";
+  themeSel.addEventListener("change", () => { localStorage.setItem("facilis.theme", themeSel.value); applyTheme(); });
+  const indentSel = el("select", {},
+    el("option", { value: "lines" }, t("indent_lines")),
+    el("option", { value: "rainbow" }, t("indent_rainbow")),
+    el("option", { value: "off" }, t("indent_off")));
+  indentSel.value = S.indent;
+  indentSel.addEventListener("change", () => { S.indent = indentSel.value; localStorage.setItem("facilis.indent", S.indent); paintHighlight(); });
   const fontSel = el("select", {}, ...["12", "14", "16", "18", "20"].map(v => el("option", { value: v }, v + " px")));
   fontSel.value = localStorage.getItem("facilis.font") || "14";
   fontSel.addEventListener("change", () => { document.documentElement.style.setProperty("--font-size", fontSel.value + "px"); localStorage.setItem("facilis.font", fontSel.value); paintHighlight(); syncGutter(); });
@@ -527,6 +766,7 @@ function showSettings() {
     el("div", { class: "panel" },
       el("h3", {}, t("settings")),
       el("label", {}, t("theme")), themeSel,
+      el("label", {}, t("indent_guides")), indentSel,
       el("label", {}, t("font_size")), fontSel,
       el("label", {}, t("language")), langSel,
       el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close")))));
@@ -571,6 +811,12 @@ function replaceRange(ta, start, end, text, selA, selB) {
 function handleKey(ta, e) {
   const tab = S.tabs[S.active];
   if (!tab) return false;
+  if (S.ac.on) {
+    if (e.key === "ArrowDown") { e.preventDefault(); S.ac.idx = (S.ac.idx + 1) % S.ac.items.length; acRender(); return true; }
+    if (e.key === "ArrowUp") { e.preventDefault(); S.ac.idx = (S.ac.idx - 1 + S.ac.items.length) % S.ac.items.length; acRender(); return true; }
+    if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); acAccept(); return true; }
+    if (e.key === "Escape") { e.preventDefault(); acClose(); return true; }
+  }
   const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
   const lang = langOf(tab.path);
   if (e.key === "Tab") {
@@ -579,11 +825,10 @@ function handleKey(ta, e) {
       const ls = v.lastIndexOf("\n", a - 1) + 1;
       const le = v.indexOf("\n", b === a ? b : b - 1) === -1 ? v.length : v.indexOf("\n", b);
       const block = v.slice(ls, le).split("\n");
-      let firstCut = 0, lastCut = 0, total = 0;
+      let firstCut = 0, total = 0;
       const out = block.map((l, i) => {
         const cut = Math.min(2, (l.match(/^ */)[0] || "").length);
         if (i === 0) firstCut = cut;
-        lastCut = cut;
         total += cut;
         return l.slice(cut);
       });
@@ -620,8 +865,13 @@ function syncGutter() {
 
 // --- Сборка UI ---
 function build() {
-  const savedTheme = localStorage.getItem("facilis.theme") || "dark";
-  document.documentElement.dataset.theme = savedTheme;
+  applyTheme();
+  if (window.matchMedia) {
+    try {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+    } catch (_) {}
+  }
+  S.indent = localStorage.getItem("facilis.indent") || "lines";
   document.documentElement.style.setProperty("--font-size", (localStorage.getItem("facilis.font") || "14") + "px");
   document.title = t("title");
 
@@ -651,18 +901,24 @@ function build() {
       el("textarea", { id: "editor", spellcheck: "false", wrap: "off",
         oninput: onEdit,
         onkeydown: e => handleKey($("#editor"), e),
-        onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); } })));
+        onblur: () => setTimeout(acClose, 150),
+        onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); } }),
+      el("div", { id: "ac" })));
 
   const main = el("main", {}, aside, el("div", { id: "workspace" }, el("div", { id: "tabs" }), findBar, editorWrap, el("div", { id: "errbox", class: "errbox", style: "display:none" }), el("div", { id: "status", class: "statusbar" })));
 
   app.append(header, main);
 
+  // Ctrl+Z в русской раскладке даёт e.key = "я", поэтому смотрим на e.code (физическая клавиша).
   document.addEventListener("keydown", e => {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); saveActive(); }
-    else if (mod && e.key.toLowerCase() === "f") { e.preventDefault(); toggleFind(true); }
-    else if (mod && e.key.toLowerCase() === "w") { e.preventDefault(); if (S.active >= 0) closeTab(S.active); }
-    else if (e.key === "Escape" && document.activeElement !== $("#findInput")) toggleFind(false);
+    if (!mod) { if (e.key === "Escape" && document.activeElement !== $("#findInput")) toggleFind(false); return; }
+    const code = e.code || "";
+    if (code === "KeyS" || e.key.toLowerCase() === "s") { e.preventDefault(); saveActive(); }
+    else if (code === "KeyF" || e.key.toLowerCase() === "f") { e.preventDefault(); toggleFind(true); }
+    else if (code === "KeyW" || e.key.toLowerCase() === "w") { e.preventDefault(); if (S.active >= 0) closeTab(S.active); }
+    else if (code === "KeyZ" || e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+    else if (code === "KeyY" || e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
   });
 }
 
@@ -687,6 +943,10 @@ function onEdit() {
   renderGutter();
   renderStatus();
   scheduleSyntax();
+  const t0 = tab;
+  clearTimeout(S.undoTimer);
+  S.undoTimer = setTimeout(() => { if (t0.text !== undefined) pushUndo(t0); }, 400);
+  acUpdate();
 }
 
 async function boot() {
@@ -696,8 +956,18 @@ async function boot() {
   } catch (e) { alert(e.message); }
   renderTree();
   showEditor();
+  loadEntities();
   const hash = location.hash.replace(/^#\//, "");
-  if (hash) openFile(decodeURIComponent(hash));
+  if (hash) { openFile(decodeURIComponent(hash)); return; }
+  // последние открытые вкладки
+  try {
+    const saved = JSON.parse(localStorage.getItem("facilis.open") || "null");
+    if (saved && Array.isArray(saved.tabs)) {
+      for (const p of saved.tabs) await openFile(p);
+      const ai = S.tabs.findIndex(t2 => t2.path === saved.active);
+      if (ai >= 0) { S.active = ai; renderTabs(); showEditor(); renderTree(); }
+    }
+  } catch (_) {}
 }
 
 boot();

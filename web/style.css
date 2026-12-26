@@ -79,3 +79,33 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .hist-item .time { color: var(--muted); font-size: 11px; }
 .errbox { padding: 6px 8px; border-top: 1px solid var(--border); background: var(--panel); color: var(--err); font-size: 12px; white-space: pre-wrap; }
 .errbox small { color: var(--muted); display: block; }
+
+/* --- Дерево: иконки и шеврон --- */
+.node .chev { width: 10px; color: var(--muted); flex: none; font-size: 10px; }
+.node .ico { width: 15px; height: 15px; flex: none; display: inline-flex; align-items: center; }
+.node .ico svg { width: 15px; height: 15px; }
+.node .ico-dir { color: var(--accent); }
+.node .ico-yaml { color: #e0a95a; }
+.node .ico-json { color: #6fc3a0; }
+.node .ico-file { color: var(--muted); }
+.node.dir::before { content: none; }
+
+/* --- Направляющие отступов --- */
+.igl { background: linear-gradient(to right, transparent calc(50% - 0.5px), var(--border) calc(50% - 0.5px), var(--border) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
+.igr { display: inline-block; }
+.igr.r0 { background: rgba(145,167,220,.22); }
+.igr.r1 { background: rgba(126,224,161,.20); }
+.igr.r2 { background: rgba(255,203,128,.20); }
+.igr.r3 { background: rgba(211,179,255,.20); }
+.igr.r4 { background: rgba(255,140,140,.18); }
+.igr.r5 { background: rgba(120,220,230,.20); }
+
+/* --- Автодополнение сущностей --- */
+#ac { display: none; position: absolute; z-index: 5; min-width: 200px; max-height: 180px; overflow: auto;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.ac-item { padding: 3px 8px; font: 12px/1.4 var(--mono); cursor: pointer; white-space: nowrap; }
+.ac-item:hover { background: var(--panel-2); }
+.ac-item.sel { background: var(--accent); color: #fff; }
+
+/* --- Ошибка проверки конфига как ссылка --- */
+.statusbar .link { cursor: pointer; text-decoration: underline dotted; }

@@ -50,6 +50,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/api/diff", get(diff))
         .route("/api/restore", post(restore))
         .route("/api/check", post(check_ha))
+        .route("/api/states", get(ha_states))
         .fallback(static_asset)
         .with_state(state)
 }
@@ -253,6 +254,15 @@ async fn check_ha(State(st): State<Arc<AppState>>, info: Peer) -> Response {
     }
 }
 
+/// Список entity_id из HA (GET /api/states) для автодополнения во фронте.
+async fn ha_states(State(st): State<Arc<AppState>>, info: Peer) -> Response {
+    guard!(info);
+    match ha::states(&st.ha_base, &st.ha_token) {
+        Ok(ids) => Json(serde_json::json!({ "entities": ids })).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
 async fn static_asset(uri: axum::http::Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
     let path = if path.is_empty() { "index.html" } else { path };
@@ -447,6 +457,14 @@ mod tests {
         let (s, v) = call(&st, "GET", "/api/file?path=packages/sub/y.yaml", None).await;
         assert_eq!(s, 404);
         assert_eq!(v["code"], "not_found");
+    }
+
+    #[tokio::test]
+    async fn states_without_token_reports_unavailable() {
+        let (_r, _d, st) = state();
+        let (s, v) = call(&st, "GET", "/api/states", None).await;
+        assert_eq!(s, 502);
+        assert_eq!(v["code"], "check_unavailable");
     }
 
     #[tokio::test]
