@@ -1273,7 +1273,7 @@ async function loadLists() {
 function entityWord(ta) {
   const v = ta.value, pos = ta.selectionStart;
   let s = pos;
-  while (s > 0 && /[A-Za-z0-9_.]/.test(v[s - 1])) s--;
+  while (s > 0 && /[A-Za-z0-9_.!]/.test(v[s - 1])) s--;
   return { word: v.slice(s, pos), start: s, end: pos };
 }
 
@@ -1538,7 +1538,8 @@ function acAccept() {
   const mod = tab && acModule(langOf(tab.path));
   const isKey = !!(mod && mod.isKey && mod.isKey(items[idx]));
   // a key is inserted as "key: " and its value list opens at once (if the key has one)
-  const ins = isKey ? items[idx] + ": " : items[idx];
+  // a YAML tag is followed by its argument: "!include " with a space
+  const ins = isKey ? items[idx] + ": " : items[idx].startsWith("!") ? items[idx] + " " : items[idx];
   ta.value = ta.value.slice(0, start) + ins + ta.value.slice(end);
   ta.setSelectionRange(start + ins.length, start + ins.length);
   S.ac.on = false;

@@ -993,6 +993,36 @@ global.__checkGotoTest = async () => {
   global.document.querySelector = _q;
 }
 
+// --- 42a. YAML tags as value hints, only where the schema allows them ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
+  S.entities = ["sensor.temp_living"];
+  const at = (text) => { S.tabs = [newTab("a.yaml", text)]; S.active = 0; rebuildShow(S.tabs[0]); curTa = mkTa(text, text.length); acUpdate(true); return S.ac.items || []; };
+  // a block key gets !include and the !include_dir_* forms the schema names
+  let items = at("sensor: !");
+  assert(items.includes("!include") && items.includes("!include_dir_list") && items.includes("!include_dir_merge_list") && !items.includes("!secret"),
+    "sensor tags: " + JSON.stringify(items));
+  items = at("sensor: !inc");
+  assert(items.includes("!include") && items.includes("!include_dir_named") === false, "typed tag filters: " + JSON.stringify(items));
+  // a scalar key gets !secret, never !include_dir_*
+  items = at("  mode: !");
+  assert(items.includes("!secret") && !items.some(x => x.startsWith("!include")), "mode is !secret only: " + JSON.stringify(items));
+  // a key the dictionary does not tag gets nothing
+  items = at("  something_unknown: !");
+  assert(items.length === 0, "unknown key has no tags: " + JSON.stringify(items));
+  // after a complete tag the tag list is gone and the key's own values come back
+  items = at("sensor: !include ");
+  assert(!items.some(x => x.startsWith("!")), "no tag list after the argument: " + JSON.stringify(items));
+  // the word must not cut the "!": entityWord keeps it so the filter sees the whole tag
+  S.tabs = [newTab("a.yaml", "sensor: !inc")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("sensor: !inc", 13);
+  const w = entityWord(curTa);
+  assert(w.word === "!inc", "entityWord keeps the tag: " + JSON.stringify(w));
+  S.ac.on = false;
+  global.document.querySelector = _q;
+}
+
 // --- 42b. An editing command must not pop the hints window open (Alt+Shift+F) ---
 {
   const _q = global.document.querySelector;

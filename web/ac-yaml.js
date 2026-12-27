@@ -182,7 +182,7 @@
     // inside an unclosed quoted string there is nothing to suggest
     if ((line.match(/"/g) || []).length % 2 || (line.match(/'/g) || []).length % 2) return [];
     // the word being typed right before the caret
-    const wm = line.match(/[A-Za-z0-9_.-]*$/);
+    const wm = line.match(/[A-Za-z0-9_.!-]*$/);
     const word = wm ? wm[0].toLowerCase() : "";
     // open = the caret is on a fresh line after Enter or the list is already showing
     if (!word && !open) return [];
@@ -192,6 +192,14 @@
       const hit = arr.filter(x => x.toLowerCase().startsWith(word));
       return (hit.length ? hit : arr).slice(0, 12);
     };
+
+    // a YAML tag in a value position, only where the schema allows one, and only while the
+    // tag itself is being typed: "mode: !sec" -> !secret, "sensor: !inc" -> !include / dir_*
+    const mTag = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(!\S*)?$/);
+    if (mTag && mTag[2] !== undefined) {
+      const tags = H.tags && H.tags[mTag[1]];
+      return tags ? pick(tags) : [];
+    }
 
     // a value of a known key on this line: "mode: s" -> single, "enabled: t" -> true
     const mVal = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(.*)$/);

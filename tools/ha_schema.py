@@ -159,6 +159,39 @@ def main():
             if k not in enums and isinstance(v, dict) and v.get("enum"):
                 enums[k] = v["enum"]
 
+    # YAML tags allowed in a key's value: the !include_dir_* forms come from the schema
+    # patterns; plain !include and !secret never appear there, so they are added for the
+    # slots Home Assistant accepts them in (any value of a key the schema describes)
+    def tag_patterns(node):
+        out = set()
+        if isinstance(node, dict):
+            pat = node.get("pattern")
+            if isinstance(pat, str):
+                m = re.match(r"\^!([\w-]+)", pat)
+                if m:
+                    out.add("!" + m.group(1))
+            for val in node.values():
+                out |= tag_patterns(val)
+        elif isinstance(node, list):
+            for val in node:
+                out |= tag_patterns(val)
+        return out
+
+    tags = {}
+    for n, node in defs.items():
+        for k, v in (node.get("properties") or {}).items():
+            found = tag_patterns(v)
+            if found:
+                # a block key that accepts !include_dir_* also accepts a single !include
+                tags.setdefault(k, set()).update(found | {"!include"})
+                continue
+            kk = kinds.get(k)
+            if kk == "string":
+                tags.setdefault(k, set()).update({"!include", "!secret"})
+            elif kk in ("number", "bool", "enum", "const", "entity"):
+                tags.setdefault(k, set()).add("!secret")
+    tags = {k: sorted(v) for k, v in tags.items()}
+
     # short one-line description per key, taken from the schema (no URLs, first line only)
     descs = {}
     nodes = ["ConfigurationRoot", "AutomationItem", "ScriptItem"] + action_nodes + [
@@ -246,6 +279,7 @@ def main():
         "conditionTypes": sorted(conditions),
         "enums": enums,
         "kinds": kinds,
+        "tags": tags,
         "descs": descs,
         "tree": tree,
     }
