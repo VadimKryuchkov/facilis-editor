@@ -119,7 +119,8 @@ Added beyond the original plan, in this branch:
    or the `?` toolbar button. `Ctrl+N` is not offered: the browser keeps it (new window) and
    `preventDefault` does not work on it.
    **6b (next step)**: editing commands that have no keys yet — delete line, duplicate line,
-   toggle comment, format, find in files — implement the commands first, then bind them.
+   toggle comment, format — implement the commands first, then bind them. **Find in files is
+   not a 6b command**: it is phase 9, and its key binding waits there too.
    **6c — object info in the tooltip** (added 27.12.2026). The editor already has a tooltip
    element (`#tip`, 0.18.9) that follows the pointer while Ctrl is held over a Ctrl+click
    reference. Widen it into the place that answers "what is this thing?" for the object under
@@ -220,8 +221,8 @@ Added beyond the original plan, in this branch:
      writing, with one git commit per operation (the history already versions `/config`).
      `
 `-free plain replace only; no regex at first.
-   - **Not a new shortcut by default**: find-in-files gets its own key only when 6b/6d
-     command work lands; until then it is a toolbar button, and the keymap list stays as is.
+   - **Its own key belongs to this phase**: the command is built here, so its shortcut is
+     added here as well (to all three sets, like the other actions) — 6b does not carry it.
    - **Out of scope for the first version**: regex, whole-word, glob filters, replace preview
      with diff, searching inside history/git commits.
 
