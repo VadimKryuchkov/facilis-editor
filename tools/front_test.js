@@ -731,6 +731,17 @@ global.__checkGotoTest = async () => {
   const fn = "  filename: /config/www/pic.png";
   assert(M.refToken(fn, at(fn, "/config")).kind === "file" && M.refToken(fn, at(fn, "/config")).value === "/config/www/pic.png", "filename token");
   assert(M.refToken("name: hello", at("name: hello", "hello")) === null, "plain line has no reference");
+  // Zigbee2MQTT writes '!secret.yaml key' in quotes: the tag names the file, quotes are skipped
+  const z2m = "  password: '!secret.yaml mqtt_password'";
+  const zr = M.refToken(z2m, at(z2m, "mqtt_password"));
+  assert(zr && zr.kind === "secret" && zr.value === "mqtt_password" && zr.file === "secret.yaml", "secret with a file: " + JSON.stringify(zr));
+  assert(zr.start === at(z2m, "mqtt_password") - 1 && zr.end === at(z2m, "mqtt_password") - 1 + 13, "secret file bounds: " + JSON.stringify(zr));
+  assert(M.refToken("  password: '!secret.yaml mqtt_password'", at(z2m, "secret.yaml")) === null, "the tag itself is not the reference");
+  const zk = "  network_key: '!secret.yaml network_key'";
+  assert(M.refToken(zk, zk.lastIndexOf("network_key") + 2).file === "secret.yaml", "second form, same file");
+  const zabs = "  password: '!/config/secrets.yaml mqtt_password'";
+  const za = M.refToken(zabs, at(zabs, "mqtt_password"));
+  assert(za && za.value === "mqtt_password" && za.file === "/config/secrets.yaml", "absolute secret file: " + JSON.stringify(za));
   assert(M.jumpToKeyLine("a: 1\nmqtt_pass: x\nb: 2\n", "mqtt_pass") === 2, "key line found");
   assert(M.jumpToKeyLine("a: 1\n", "nope") === 0, "missing key");
   assert(M.jumpToKeyLine("mqtt: 1\nmqtt_pass: x\n", "mqtt") === 1, "exact key, not a prefix");

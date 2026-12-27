@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.7
+
+- **Ctrl+click understands the Zigbee2MQTT secret form** `password: '!secret.yaml mqtt_password'`
+  and its absolute variant `'!/config/secrets.yaml key'`: the tag names the secrets file, which is
+  looked up next to the current file first (`zigbee2mqtt/secret.yaml`), then from `/config`.
+  `secrets.yaml` is no longer the only place a secret is looked for.
+
 ## 0.18.6
 
 - **Hovering a reference with Ctrl held** underlines it and switches the cursor to a hand,

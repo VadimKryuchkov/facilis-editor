@@ -1836,8 +1836,14 @@ function refToken(line, col) {
     kind, value: lead.replace(/^['"]|['"]$/g, ""),
     start: m.index + m[0].length - lead.length, end: m.index + m[0].length,
   });
-  let m = /!secret[ \t]+([\w.-]+)/.exec(line);
-  if (m && hit(m, m[1])) return mk("secret", m, m[1]);
+  // !secret key, and the forms that name their own file: '!secret.yaml key',
+  // '!/config/secrets.yaml key' (Zigbee2MQTT writes the tag as a path)
+  let m = /!(\S*secret\S*)[ \t]+([\w.-]+)/.exec(line);
+  if (m && hit(m, m[2])) {
+    const ref = mk("secret", m, m[2]);
+    if (m[1] !== "secret") ref.file = m[1];   // the tag is a path to its own secrets file
+    return ref;
+  }
   m = /!(include(?:_dir_(?:list|named|merge_list|merge_named))?)[ \t]+(\S+)/.exec(line);
   if (m && hit(m, m[2])) return mk(m[1] === "include" ? "include" : "dir", m, m[2]);
   m = /\bfilename:[ \t]+(\S+)/.exec(line);
@@ -1892,14 +1898,35 @@ function refCandidates(ref) {
   return out;
 }
 
+// The file holding the secret: the one the tag names (next to the current file, then from
+// /config), else secrets.yaml next to the current file, then /config/secrets.yaml.
+function secretCandidates(ref) {
+  const tab = S.tabs[S.active];
+  const dir = tab && tab.path.includes("/") ? tab.path.slice(0, tab.path.lastIndexOf("/")) : "";
+  const out = [];
+  if (ref.file) {
+    // the tag may carry a /config path: '!/config/secrets.yaml key'
+    const abs = ref.file.replace(/^\/+/, "").replace(/^config\//, "");
+    if (dir && !ref.file.startsWith("/")) out.push(dir + "/" + abs);
+    if (!out.includes(abs)) out.push(abs);
+  } else {
+    if (dir) out.push(dir + "/secrets.yaml");
+    out.push("secrets.yaml");
+  }
+  return out;
+}
+
 async function openRef(ref) {
   if (ref.kind === "secret") {
+    let path = null, text = null;
+    for (const p of secretCandidates(ref)) {
+      if (S.tabs.some(t2 => t2.path === p)) { path = p; break; }
+      try { text = (await api("file?path=" + encodeURIComponent(p))).text; path = p; break; } catch (_) {}
+    }
+    if (!path) return;
     try {
-      if (!S.tabs.some(t2 => t2.path === "secrets.yaml")) {
-        const data = await api("file?path=secrets.yaml");
-        S.tabs.push(newTab("secrets.yaml", data.text));
-      }
-      S.active = S.tabs.findIndex(t2 => t2.path === "secrets.yaml");
+      if (!S.tabs.some(t2 => t2.path === path)) S.tabs.push(newTab(path, text));
+      S.active = S.tabs.findIndex(t2 => t2.path === path);
       renderTabs();
       showEditor();
       renderTree();
