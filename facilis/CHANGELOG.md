@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.0
+
+- **Other apps' config files get their own dictionary**: `zigbee2mqtt/configuration.yaml` (and any
+  other file matched by path) now completes with the keys of that project's own JSON Schema —
+  `mqtt:` → `base_topic`, `server`, `keepalive`, `version`…, `serial:` → `port`, `adapter`,
+  `baudrate`, `advanced:` → `channel`, `pan_id`, `log_level`…, with descriptions under the list.
+- `tools/app_schemas.py` builds `web/app-schemas.js` from `zigbee2mqtt/lib/util/settings.schema.json`
+  (14 root keys, 13 paths, 84 value kinds, 5 enums, 87 descriptions); `syncSchema(path)` in the
+  editor switches the dictionary per open file and falls back to the Home Assistant schema.
+
 ## 0.14.9
 
 - **Named-entry blocks** (`input_boolean:`, `input_number:`, `input_text:`, `counter:`, `timer:`,

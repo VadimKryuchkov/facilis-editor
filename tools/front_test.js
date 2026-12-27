@@ -23,9 +23,10 @@ global.location = { hash: "", pathname: "/" };
 global.history = { replaceState(){} };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
 const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
+const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -638,6 +639,20 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(items.includes("sensor") && items.includes("select"), "mqtt platforms: " + JSON.stringify(items));
   items = at("template:\n  sensor:\n    ");
   assert(items.includes("state") && !items.includes("state_topic"), "template sensor keys: " + JSON.stringify(items));
+  // another app's config file gets its own dictionary by path (zigbee2mqtt/configuration.yaml)
+  M.syncSchema("zigbee2mqtt/configuration.yaml");
+  items = at("mqtt:\n  ");
+  assert(items.includes("base_topic") && items.includes("server"), "z2m mqtt keys: " + JSON.stringify(items));
+  items = at("mqtt:\n  base");
+  assert(items.length === 1 && items[0] === "base_topic", "z2m filter: " + JSON.stringify(items));
+  items = at("serial:\n  ");
+  assert(items.includes("adapter") && items.includes("baudrate"), "z2m serial keys: " + JSON.stringify(items));
+  const z2mMod = global.window.AC_MODULES.yaml;
+  assert(z2mMod.desc("base_topic").includes("base topic"), "z2m description: " + z2mMod.desc("base_topic"));
+  // back to Home Assistant for a normal file
+  M.syncSchema("configuration.yaml");
+  items = at("mqtt:\n  sensor:\n    st");
+  assert(items.includes("state_topic"), "HA schema back: " + JSON.stringify(items));
   // named entries ("input_boolean: my_flag:") use the "*" path in the tree
   items = at("input_boolean:\n  my_flag:\n    ");
   assert(items.includes("icon") && items.includes("initial") && items.includes("name"), "input_boolean entry keys: " + JSON.stringify(items));

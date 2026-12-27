@@ -119,6 +119,18 @@ function hlLine(line, lang) {
   return e;
 }
 
+// Another app's config file (window.APP_SCHEMAS) gets its own dictionary: the hints module
+// switches to it by path; anything else falls back to the Home Assistant schema.
+function syncSchema(path) {
+  if (!window.AC_USE_TABLE) return;
+  let table = null;
+  for (const t of window.APP_SCHEMAS || []) {
+    if (!t.match) continue;
+    try { if (new RegExp(t.match).test(path || "")) { table = t; break; } } catch (_) {}
+  }
+  window.AC_USE_TABLE(table);
+}
+
 function langOf(path) {
   const ext = (path.split(".").pop() || "").toLowerCase();
   if (ext === "yaml" || ext === "yml") return "yaml";
@@ -642,6 +654,7 @@ function persistOpen() {
 
 function showEditor() {
   const tab = S.tabs[S.active];
+  syncSchema(tab ? tab.path : "");
   const ta = $("#editor"), pre = $("#highlight"), status = $("#status");
   const errBox = $("#errbox");
   errBox.innerHTML = ""; errBox.style.display = "none";

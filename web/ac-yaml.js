@@ -3,10 +3,14 @@
 // Home Assistant JSON Schema), and entity_id values from the live Home Assistant API.
 
 (function () {
-  const H = window.HA_SCHEMA || {
+  const HA = window.HA_SCHEMA || {
     root: [], automation: [], script: [], actions: [], triggers: {}, conditions: {},
     triggerCommon: [], conditionCommon: [], triggerTypes: [], conditionTypes: [], enums: {},
   };
+  // The dictionary in effect: the Home Assistant one, or the schema of another app whose file
+  // is open (window.APP_SCHEMAS, matched by path). Switched by app.js on tab change.
+  let H = HA;
+  window.AC_USE_TABLE = (table) => { H = table || HA; };
 
   const BLOCK = {
     triggers: "trigger", trigger: "trigger",
@@ -74,7 +78,7 @@
       if (!l.trim() || l.trim().startsWith("#")) continue;
       if (indentOf(l) < indent) { parent = l; break; }
     }
-    if (!parent) return indent === 0 ? H.root : [];
+    if (!parent) return indent === 0 ? (H.root || []) : [];
     // generic path lookup first: an integration block ("mqtt:" -> "sensor:" -> item keys) has its
     // own key set in the generated tree, independent of automation/script shapes
     const chain = ancestors(pre);
@@ -98,6 +102,8 @@
       if (outerBlock === "condition") return uniq(H.conditionCommon);
       if (outerBlock === "action") return H.actions;
     }
+    // a non-HA schema has no automation blocks; its keys all come from the tree
+    if (!H.automation) return [];
     const key = keyOf(parent);
     const block = key && BLOCK[key];
     if (block === "trigger") {
@@ -125,9 +131,11 @@
   // values for a known key on this line, chosen by the schema's value kind:
   // enum -> its values, bool -> true/false, entity -> live entities, anything else -> nothing
   function valueCandidates(key) {
-    if (key === "condition") return H.conditionTypes;
-    if (key === "trigger" || key === "platform") return H.triggerTypes;
-    if (H.enums[key]) return H.enums[key];
+    if (H === HA) {
+      if (key === "condition") return H.conditionTypes;
+      if (key === "trigger" || key === "platform") return H.triggerTypes;
+    }
+    if (H.enums && H.enums[key]) return H.enums[key];
     const kind = H.kinds && H.kinds[key];
     if (kind === "bool") return ["true", "false"];
     if (kind === "entity") return (S.entities || []).slice(0, 200);
@@ -194,17 +202,29 @@
 
   // is this item a schema key (then the editor adds ": " and opens its value list)?
   const KEY_SET = new Set([
-    ...H.root, ...H.automation, ...H.script, ...H.actions, ...H.triggerCommon, ...H.conditionCommon,
-    ...H.triggerTypes, ...H.conditionTypes,
-    ...Object.values(H.triggers).flat(), ...Object.values(H.conditions).flat(),
+    ...(HA.root || []), ...(HA.automation || []), ...(HA.script || []), ...(HA.actions || []),
+    ...(HA.triggerCommon || []), ...(HA.conditionCommon || []),
+    ...(HA.triggerTypes || []), ...(HA.conditionTypes || []),
+    ...Object.values(HA.triggers || {}).flat(), ...Object.values(HA.conditions || {}).flat(),
   ]);
+
+  // keys of the active non-HA schema: its root plus every key of its tree
+  let appSet = null, appSetFor = null;
+  function appKeySet() {
+    if (appSetFor !== H) {
+      appSet = new Set([...(H.root || [])]);
+      for (const list of Object.values(H.tree || {})) for (const k of list) appSet.add(k);
+      appSetFor = H;
+    }
+    return appSet;
+  }
 
   window.AC_MODULES = window.AC_MODULES || {};
   window.AC_MODULES.yaml = {
     suggest,
     valuePosition,
     inValue,
-    isKey: (item) => KEY_SET.has(item),
+    isKey: (item) => (H === HA ? KEY_SET.has(item) : appKeySet().has(item)),
     // one-line description for an item (schema descriptions, keys only)
     desc: (item) => (H.descs && H.descs[item]) || "",
   };
