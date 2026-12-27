@@ -35,6 +35,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
 | 5 Extras (template preview, folder picker, icon picker) | not started | — |
 | 6 Hotkeys (`?` list, go-to-line, new file, tab switch, jump to error) | not started | — |
+| 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | not started | — |
 | 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `PUT /api/workspace/tabs`) | not started | — |
 
 Added beyond the original plan, in this branch:
@@ -143,6 +144,23 @@ Added beyond the original plan, in this branch:
      which is not a loss — it is the same file and the newer caret.
    Both parts are still pure view state: no config file is touched, and a corrupt
    `workspace.json` must fall back to the defaults rather than block the editor.
+
+8. **Dictionary coverage — discuss and write down.** Two halves:
+   - **Discuss**: how to get *all* the values Home Assistant actually accepts, not only what
+     the vscode mirror publishes. Candidates: the installed HA core's own config schemas
+     (read from the running instance or its Python), `voluptuous` schemas of every built-in
+     integration (`homeassistant/components/*/config.py`, `const.py`, `schema.py`), the
+     `hassfest` `config_schema.json` each integration ships, `services.yaml` /
+     `translations/en.json` selectors, the `probatio`-style validation tables Core exposes
+     via the API. Decide what becomes part of the dictionary and what is fetched live from
+     the running instance (the same way `src/schema.rs` already reads custom integrations).
+   - **Write down**: a `docs/SCHEMA.md` (or a section of `PLAN-smart-hints.md`) that describes
+     the whole pipeline in one place — where every table in `web/ha-schema.js` /
+     `web/app-schemas.js` comes from, which script generates it, how to regenerate it, how
+     depth 4 is applied, what `kinds`/`enums`/`descs`/`closed`/`extra` mean, what is fetched
+     at runtime (`/api/custom-schemas`, `/api/lists`, `/api/states`), and what is known to be
+     missing. Today this knowledge only lives in code comments and a short "How data is
+     produced" paragraph.
 
 ## Not possible (verified)
 
