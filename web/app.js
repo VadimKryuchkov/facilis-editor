@@ -540,7 +540,7 @@ function dirChildren(dir) {
 
 // --- Tabs and editor ---
 function newTab(path, text) {
-  return { path, text, saved: text, errors: [], scroll: 0, folded: new Set(), show: [], ranges: new Map(),
+  return { path, text, saved: text, errors: [], warn: [], scroll: 0, folded: new Set(), show: [], ranges: new Map(),
     hist: [{ text, a: 0, b: 0 }], redo: [] };
 }
 
@@ -694,6 +694,9 @@ function showEditor() {
   renderGutter();
   drawDocScroll();
   renderStatus();
+  // a freshly opened file has no check yet: run it, so errors and dictionary warnings show up
+  // before the first keystroke
+  if (!tab.syntaxChecked) scheduleSyntax();
 }
 
 // Config check badge in the status bar: a click forces a re-check
@@ -802,8 +805,14 @@ function renderStatus() {
   syncSaveBtn(dirty);
   errBox.innerHTML = "";
   const errs = tab.errors || [];
+  const warns = tab.warn || [];
   if (errs.length) {
     status.append(el("span", { class: "err link", title: t("errors_hint"), onclick: toggleErrBox }, t("errors") + " " + errs.length));
+  }
+  if (warns.length) {
+    status.append(el("span", { class: "warn link", title: t("warnings_hint"), onclick: toggleErrBox }, t("warnings") + " " + warns.length));
+  }
+  if (errs.length || warns.length) {
     errBox.style.display = S.errOpen ? "block" : "none";
     errs.forEach(e => {
       const code = "syn_" + e.code;
@@ -812,6 +821,14 @@ function renderStatus() {
         el("div", {}, t(code) !== code ? t(code) : t("syn_other"), el("span", { class: "err-pos" }, pos)),
         e.code !== "other" && e.message ? el("small", {}, e.message) : null);
       item._line = e.line;
+      errBox.append(item);
+    });
+    warns.forEach(w => {
+      const pos = t("line_col", { line: w.line, col: w.column });
+      const item = el("div", { class: "err-item warn", title: pos, onclick: () => gotoErrLine(w.line) },
+        el("div", {}, t("warn_unknown_key"), el("span", { class: "err-pos" }, pos)),
+        el("small", {}, w.key));
+      item._line = w.line;
       errBox.append(item);
     });
     markActiveError();
@@ -934,12 +951,22 @@ function showCheckPopup() {
   document.body.append(overlay);
 }
 
+// Keys the active dictionary does not know (warnings, not errors): only dictionaries whose
+// schema is closed warn — zigbee2mqtt, custom integrations; Home Assistant never does.
+function dictWarnings(tab) {
+  const mod = acModule("yaml");
+  if (!mod || !mod.issues) return [];
+  syncSchema(tab.path);
+  return mod.issues(tab.text).map(w => ({ ...w, code: "unknown_key", message: w.key }));
+}
+
 async function checkSyntaxNow(tab) {
-  if (langOf(tab.path) === "plain") { tab.errors = []; tab.syntaxChecked = false; return []; }
+  if (langOf(tab.path) === "plain") { tab.errors = []; tab.warn = []; tab.syntaxChecked = false; return []; }
   try {
     const r = await api("syntax", { method: "POST", body: JSON.stringify({ path: tab.path, text: tab.text }) });
     tab.errors = r.errors || [];
     tab.syntaxChecked = true;
+    tab.warn = dictWarnings(tab);
   } catch (_) { /* the network is down: keep the previous errors, the server checks on save anyway */ }
   return tab.errors;
 }

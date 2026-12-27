@@ -247,9 +247,74 @@
     return appSet;
   }
 
+  // Keys the active dictionary does not know, as warnings. Only for tables whose schema lists
+  // every allowed key (`closed`, a list of paths): there an unknown key is a typo. Home
+  // Assistant's own dictionary has dynamic keys everywhere, so it never warns.
+  function issues(text) {
+    if (!H.closed) return [];
+    const closed = new Set(H.closed);
+    const extra = H.extra || {};
+    const lines = text.split("\n");
+    const out = [];
+    const stack = []; // [{indent, key}]
+    let block = -1;   // indent of a block scalar header (| or >): its body is text
+    const hdr = /(?:^|\s)[|>][+-]?\d*\s*(?:#.*)?$/;
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      const ind = indentOf(l);
+      if (block >= 0) {
+        if (!l.trim() || ind > block) continue;
+        block = -1;
+      }
+      const t = l.trim();
+      if (!t || t.startsWith("#")) continue;
+      if (hdr.test(l) && keyOf(l)) { block = ind; continue; }
+      if (t.startsWith("-")) continue; // list items keep the keys of their block
+      // a quoted key is always a user's name ("'0xabc':"), never a schema key
+      const key = keyOf(l) || ((l.match(/^\s*["']([^"']+)["']\s*:/) || [])[1] ? "*" : null);
+      if (!key) continue;
+      while (stack.length && stack[stack.length - 1].indent >= ind) stack.pop();
+      const ok = allowedHere(stack, key);
+      if (ok === false) out.push({ line: i + 1, column: ind + 1, key });
+      stack.push({ indent: ind, key });
+    }
+    return out;
+
+    // false = the dictionary knows this block and does not list this key
+    function allowedHere(ancestors, key) {
+      let path = "";
+      let chain = ancestors;
+      if (H.rootKey) {
+        if (!ancestors.length) return key === H.rootKey;
+        if (ancestors[0].key !== H.rootKey) return null;
+        chain = ancestors.slice(1);
+      }
+      for (let i = 0; i < chain.length; i++) {
+        const next = path ? path + "." + chain[i].key : chain[i].key;
+        if (H.tree[next]) { path = next; continue; }
+        if (H.tree[next + ".*"]) {
+          // this block holds user-named entries: the last ancestor IS the name (that is the key
+          // we are judging), otherwise the next ancestor is the name
+          if (i === chain.length - 1) return true;
+          path = next + ".*"; i++; continue;
+        }
+        return null; // an unknown block above: nothing to judge against
+      }
+      const next = path ? path + "." + key : key;
+      // "*" is a quoted user name ("devices: '0xabc':"): it is the open block's entry itself
+      if (key === "*" && H.tree[next.replace(/\.\*$/, ".*")]) return true;
+      if (H.tree[next] || H.tree[next + ".*"]) return true;
+      const keys = path ? (H.tree[path] || []) : (H.root || []);
+      if (keys.includes(key)) return true;
+      if ((extra[path] || []).includes(key)) return true;
+      return closed.has(path) ? false : null;
+    }
+  }
+
   window.AC_MODULES = window.AC_MODULES || {};
   window.AC_MODULES.yaml = {
     suggest,
+    issues,
     valuePosition,
     inValue,
     isKey: (item) => (H === HA ? KEY_SET.has(item) : appKeySet().has(item)),

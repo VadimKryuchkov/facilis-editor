@@ -186,6 +186,14 @@ fn dir_names(dir: &Path) -> Vec<String> {
     names
 }
 
+/// Does the parsed CONFIG_SCHEMA allow keys it does not list? voluptuous rejects them unless
+/// the schema says `extra=vol.ALLOW_EXTRA`; a schema that says so (or is built with
+/// cv.schema_with_slug_keys / vol.Any) cannot be used to call an unknown key a typo.
+fn allows_extra(text: &str) -> bool {
+    let flat: String = text.split_whitespace().collect();
+    flat.contains("ALLOW_EXTRA") || flat.contains("schema_with_slug_keys")
+}
+
 /// All custom integrations found under `<root>/custom_components`, one table per domain.
 pub fn custom_components(root: &Path) -> Value {
     let base = root.join("custom_components");
@@ -224,12 +232,22 @@ pub fn custom_components(root: &Path) -> Value {
             }
         }
         root_keys.sort();
+        let strict = !allows_extra(&schema_text);
+        let closed: Vec<String> = if strict {
+            let mut c: Vec<String> = parsed.keys().cloned().collect();
+            c.sort();
+            c
+        } else {
+            Vec::new()
+        };
         tables.push(json!({
             "name": dom,
             "rootKey": dom,
             "match": "^$",            // matched by the top-level key of the file, not by path
             "root": root_keys,
             "tree": tree,
+            // blocks whose key list is exhaustive (the schema rejects unknown keys there)
+            "closed": closed,
             "kinds": kinds,
             "descs": descs,
         }));
@@ -307,6 +325,13 @@ CONFIG_SCHEMA = vol.Schema(
         assert_eq!(c.get("CLIENT_ID").unwrap(), "client_id");
         assert_eq!(c.get("DOMAIN").unwrap(), "auth_oidc");
         assert!(!c.contains_key("N"));
+    }
+
+    #[test]
+    fn allow_extra_marks_the_schema_as_open() {
+        assert!(!allows_extra("CONFIG_SCHEMA = vol.Schema({DOMAIN: vol.Schema({})})"));
+        assert!(allows_extra("CONFIG_SCHEMA = vol.Schema({DOMAIN: vol.Schema({})}, extra=vol.ALLOW_EXTRA)"));
+        assert!(allows_extra("CONFIG_SCHEMA = vol.Schema({DOMAIN: cv.schema_with_slug_keys(vol.Any(X, None))})"));
     }
 
     #[test]

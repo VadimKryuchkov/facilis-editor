@@ -19,6 +19,9 @@ SOURCES = [
         "name": "Zigbee2MQTT",
         "match": r"zigbee2mqtt/.*\.ya?ml$",
         "url": "https://raw.githubusercontent.com/Koenkk/zigbee2mqtt/master/lib/util/settings.schema.json",
+        # the schema lists every allowed key, so an unknown key is a typo — except these, which
+        # zigbee2mqtt writes itself and its schema never had
+        "extra": {"": ["version"]},
     },
 ]
 
@@ -58,32 +61,57 @@ def kind(node):
 def build(src):
     schema = load(src)
     props = schema.get("properties", {})
+    defs = schema.get("definitions", {})
     tree, kinds, enums, descs = {}, {}, {}, {}
+    # paths whose schema lists every allowed key (no patternProperties / additionalProperties):
+    # only there an unknown key means a typo
+    closed = []
 
-    def walk(path, ps, depth):
+    def join(path, k):
+        return (path + "." if path else "") + k
+
+    def resolve(node):
+        while isinstance(node, dict) and "$ref" in node:
+            node = defs.get(node["$ref"].split("/")[-1], {})
+        return node
+
+    def walk(path, node, depth):
         # 4 levels, the same as the Home Assistant dictionary (it saturates there)
-        if depth > 4:
+        node = resolve(node)
+        if depth > 4 or not isinstance(node, dict):
             return
-        if path:
-            tree[path] = sorted(ps)[:80]
-        for k, v in ps.items():
-            kk = kind(v)
-            if kk:
-                kinds.setdefault(k, kk)
-            if isinstance(v, dict) and v.get("enum"):
-                enums.setdefault(k, v["enum"])
-            text = v.get("description") or v.get("title") if isinstance(v, dict) else None
-            if text and k not in descs:
-                descs[k] = " ".join(text.split())[:140]
-            if isinstance(v, dict) and isinstance(v.get("properties"), dict):
-                walk((path + "." if path else "") + k, v["properties"], depth + 1)
+        ps = node.get("properties")
+        pat = node.get("patternProperties")
+        addl = node.get("additionalProperties")
+        if isinstance(ps, dict) and ps:
+            if path:
+                tree[path] = sorted(ps)[:80]
+            if not pat and not isinstance(addl, dict):
+                closed.append(path)
+            for k, v in ps.items():
+                kk = kind(v)
+                if kk:
+                    kinds.setdefault(k, kk)
+                if isinstance(v, dict) and v.get("enum"):
+                    enums.setdefault(k, v["enum"])
+                text = v.get("description") or v.get("title") if isinstance(v, dict) else None
+                if text and k not in descs:
+                    descs[k] = " ".join(text.split())[:140]
+                walk(join(path, k), v, depth + 1)
+        elif isinstance(pat, dict) and pat:
+            # an open block of named entries ("devices: 0x...:") — the entry shape is the value
+            walk(join(path, "*"), list(pat.values())[0], depth)
+        elif isinstance(addl, dict) and addl:
+            walk(join(path, "*"), addl, depth)
 
-    walk("", props, 0)
+    walk("", {"properties": props}, 0)
     return {
         "name": src["name"],
         "match": src["match"],
         "root": sorted(props),
         "tree": tree,
+        "closed": closed,
+        "extra": src.get("extra", {}),
         "kinds": kinds,
         "enums": enums,
         "descs": descs,

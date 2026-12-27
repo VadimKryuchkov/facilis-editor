@@ -7,6 +7,7 @@
   --accent: #91a7dc;
   --border: #2e2e63;
   --err: #ff7a7a;
+  --warn: #e8b86d;
   --ok: #7ee0a1;
   --font-size: 14px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -112,6 +113,9 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .err-item { padding: 4px 6px; border-left: 3px solid transparent; cursor: pointer; }
 .err-item:hover { background: var(--panel-2); }
 .err-item.active { border-left-color: var(--err); background: var(--panel-2); }
+.errbox .err-item.warn { color: var(--warn, #e8b86d); }
+.err-item.warn.active { border-left-color: var(--warn, #e8b86d); }
+.statusbar .warn { color: var(--warn, #e8b86d); }
 .err-pos { margin-left: 8px; color: var(--muted); font-size: 11px; }
 
 /* --- Tree: icons and chevron --- */

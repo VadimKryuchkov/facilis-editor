@@ -716,6 +716,31 @@ global.__checkGotoTest = async () => {
   items = at("auth_oidc:\n  features:\n    force_https: ");
   assert(items.includes("true") && items.includes("false"), "auth_oidc bool values: " + JSON.stringify(items));
   assert(global.window.AC_MODULES.yaml.desc("client_id").includes("client ID"), "auth_oidc description: " + global.window.AC_MODULES.yaml.desc("client_id"));
+  // a custom integration whose schema rejects unknown keys warns about a typo
+  global.window.CUSTOM_COMPONENTS[0].closed = ["", "claims", "features", "network", "roles"];
+  {
+    const mod2 = global.window.AC_MODULES.yaml;
+    let iss = mod2.issues("auth_oidc:\n  client_id: x\n  bogus_key: 1\n  features:\n    force_https: true\n    nope: 2\n");
+    assert(iss.length === 2 && iss[0].key === "bogus_key" && iss[1].key === "nope", "auth_oidc unknown keys: " + JSON.stringify(iss));
+    iss = mod2.issues("auth_oidc:\n  client_id: x\n  features:\n    force_https: true\n");
+    assert(iss.length === 0, "auth_oidc known keys: " + JSON.stringify(iss));
+  }
+  // unknown keys: only dictionaries whose schema is closed (zigbee2mqtt) warn
+  {
+    const mod = global.window.AC_MODULES.yaml;
+    M.syncSchema("zigbee2mqtt/configuration.yaml");
+    let iss = mod.issues("version: 5\nmqtt:\n  base_topic: z\n  bogus_option: 1\n");
+    assert(iss.length === 1 && iss[0].line === 4 && iss[0].key === "bogus_option", "z2m unknown key: " + JSON.stringify(iss));
+    iss = mod.issues("devices:\n  '0xabc':\n    friendly_name: x\n    bogus: 1\n");
+    assert(iss.length === 1 && iss[0].key === "bogus", "z2m device entry: " + JSON.stringify(iss));
+    iss = mod.issues("devices:\n  '0xabc':\n    friendly_name: x\n    homeassistant:\n      name: Hall\n");
+    assert(iss.length === 0, "z2m known device keys: " + JSON.stringify(iss));
+    iss = mod.issues("advanced:\n  log_file: |\n    some: text\n  log_level: info\n");
+    assert(iss.length === 0, "z2m block scalar body is not parsed: " + JSON.stringify(iss));
+    M.syncSchema("configuration.yaml");
+    iss = mod.issues("mqtt:\n  bogus_option: 1\nfrontend:\n  nope: 2\n");
+    assert(iss.length === 0, "HA dictionary never warns: " + JSON.stringify(iss));
+  }
   // back to Home Assistant for a normal file
   M.syncSchema("configuration.yaml");
   // named entries ("input_boolean: my_flag:") use the "*" path in the tree

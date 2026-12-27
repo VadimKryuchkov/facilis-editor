@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.16.7
+
+- **Typo check where the dictionary is complete**: a key that the schema does not list is now
+  shown as a warning (amber, in the error block, clickable to its line) for
+  - `zigbee2mqtt/configuration.yaml` — its JSON Schema enumerates every allowed key
+    (`bogus_option: 1` under `mqtt` is flagged; `version:` is allowed although the schema has
+    no such property, zigbee2mqtt writes it itself);
+  - custom integrations whose voluptuous schema rejects unknown keys (no `ALLOW_EXTRA`).
+  Home Assistant's own config is never checked this way: half of its keys are user-chosen
+  names, and the dictionary is not exhaustive. Named entries (`devices: '0xabc':`) are user
+  names and are never flagged either.
+- Dictionary tables get `closed` (paths whose key list is exhaustive) and `extra` (keys the
+  app writes itself); `tools/app_schemas.py` derives `closed` from the schema
+  (`properties` without `patternProperties`/`additionalProperties`) and follows `patternProperties`
+  into `devices.*`, so those entries get hints too.
+- Opening a file now runs the check at once (errors and dictionary warnings show up before
+  the first keystroke).
+
 ## 0.16.6
 
 - **Warnings from the config check are shown**: Home Assistant returns them in the same shape as
