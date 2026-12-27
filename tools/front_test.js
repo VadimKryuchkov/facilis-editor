@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -739,6 +739,10 @@ global.__checkGotoTest = async () => {
   const src = appSrc;
   assert(src.includes('t("tab_general")') && src.includes('t("tab_shortcuts")'), "settings has the two tab labels");
   assert(/const editable = kmSel\.value === "custom"/.test(src), "presets are read-only, the custom set is editable");
+  // Ctrl+click is a gesture: listed in both lists, never a rebindable action
+  assert(M.GESTURES.length === 1 && M.GESTURES[0].action === "gotoRef" && M.GESTURES[0].keys === "Ctrl+Click", "gesture listed");
+  assert(!M.KEY_ACTIONS.includes("gotoRef"), "a gesture is not a key action");
+  assert(/keysBox\.append\(\.\.\.gestureRows\(\)\)/.test(src) && /\.\.\.rows, \.\.\.gestureRows\(\)/.test(src), "gesture in both lists");
 }
 
 // --- Problems walk (F8/F2): the open tab's own errors first, then the config check ---

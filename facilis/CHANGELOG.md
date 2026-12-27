@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.5
+
+- **Ctrl+click is listed among the shortcuts** (Ctrl+Shift+P panel and the Shortcuts tab of
+  settings) as "Go to source". It is a mouse gesture, so it is shown read-only in every set
+  including Custom — there is no key to rebind.
+
 ## 0.18.4
 
 - **Ctrl+click goes to the source of a reference** in YAML: `!secret name` opens

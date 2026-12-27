@@ -1760,6 +1760,7 @@ function showSettings() {
       keysBox.append(el("div", { class: "shortcut-row" },
         el("span", { class: "shortcut-name" }, t("key_" + a)), cell));
     }
+    keysBox.append(...gestureRows());
   };
   kmSel.addEventListener("change", () => { setKeymap(kmSel.value); drawKeys(); });
 
@@ -2176,6 +2177,14 @@ function switchTab(dir) {
 }
 
 // Ctrl+Shift+P: the list of working shortcuts, from the keymap in effect.
+// A mouse gesture has no keydown binding, so it is shown in the lists but cannot be rebound.
+const GESTURES = [{ action: "gotoRef", keys: "Ctrl+Click" }];
+function gestureRows() {
+  return GESTURES.map(g => el("div", { class: "shortcut-row" },
+    el("span", { class: "shortcut-name" }, t("key_" + g.action)),
+    el("span", { class: "shortcut-key" }, g.keys)));
+}
+
 function showShortcuts() {
   const map = keymap();
   const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } });
@@ -2188,7 +2197,7 @@ function showShortcuts() {
   });
   const panel = el("div", { class: "panel shortcuts" },
     el("h3", {}, t("shortcuts")),
-    el("div", { class: "shortcut-list" }, ...rows),
+    el("div", { class: "shortcut-list" }, ...rows, ...gestureRows()),
     el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close"))));
   overlay.append(panel);
   document.body.append(overlay);
