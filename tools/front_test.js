@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -648,6 +648,15 @@ global.__checkGotoTest = async () => {
   M.persistOpen();
   const saved = JSON.parse(localStorage.getItem("facilis.open"));
   assert(saved.places["packages/a.yaml"].line === 3 && saved.active === "packages/a.yaml", "persistOpen places: " + localStorage.getItem("facilis.open"));
+  // scrolling away from the caret saves the scroll offset (the caret itself did not move)
+  S.tabs = [Object.assign(newTab("s.yaml", "a: 1\nb: 2\n"), { line: 1, col: 0, scroll: 0 })]; S.active = 0;
+  curTa = mkTa("a: 1\nb: 2\n", 0);
+  curTa.scrollTop = 400;
+  M.noteScroll();
+  assert(S.tabs[0].scroll === 400, "noteScroll keeps the offset: " + S.tabs[0].scroll);
+  M.persistOpen();
+  const sv = JSON.parse(localStorage.getItem("facilis.open"));
+  assert(sv.places["s.yaml"].scroll === 400, "scroll saved for the tab: " + JSON.stringify(sv.places));
   // restoreCaret clamps a line past the end of the file
   curTa = mkTa("only one line", 0);
   const t4 = Object.assign(M.newTab("z.yaml", "only one line"), { line: 99, col: 5 });

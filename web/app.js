@@ -22,6 +22,7 @@ const S = {
   wsPlaces: {},     // server-side caret places: path -> {line, col, scroll}
   wsTimer: null,    // debounce for saving the open tab set
   placeTimer: null, // debounce for saving the caret place
+  scrollTimer: null, // debounce for saving the scroll offset
   wsRestoring: false
 };
 
@@ -573,6 +574,16 @@ function restoreCaret(tab) {
   ta.setSelectionRange(off, off);
 }
 
+// The view scrolled: remember the offset (the caret may be far away, the scroll is what the
+// user was looking at) and save the place a bit later.
+function noteScroll() {
+  const tab = S.tabs[S.active], ta = $("#editor");
+  if (!tab || !ta) return;
+  tab.scroll = ta.scrollTop;
+  clearTimeout(S.scrollTimer);
+  S.scrollTimer = setTimeout(() => savePlace(tab), 1200);
+}
+
 // The caret moved: remember where, and save the place a few seconds later (not per keystroke).
 function noteCaretSoon() {
   const tab = S.tabs[S.active];
@@ -757,12 +768,14 @@ function showEditor() {
   }
   ta.disabled = false;
   ta.value = rebuildShow(tab);
-  ta.scrollTop = tab.scroll || 0;
   // the caret goes back to the line/column the tab remembers (tab.line/tab.col are kept up to
   // date on every caret move; a config-check jump updates them through the select event)
   restoreCaret(tab);
   paintHighlight();
   renderGutter();
+  // the scroll offset after the caret: setting the selection can scroll the textarea to the
+  // caret, and a user who scrolled away from it must land where they were looking
+  ta.scrollTop = tab.scroll || 0;
   drawDocScroll();
   renderStatus();
   // a freshly opened file has no check yet: run it, so errors and dictionary warnings show up
@@ -1903,7 +1916,7 @@ function build() {
         onclick: () => { markActiveError(); noteCaretSoon(); },
         onselect: () => { markActiveError(); noteCaretSoon(); },
         onblur: () => setTimeout(acClose, 150),
-        onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); drawDocScroll(); } }),
+        onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); drawDocScroll(); noteScroll(); } }),
       el("div", { id: "docV", onmousedown: e => docThumbDrag(e, true) }, el("div", { id: "docVThumb" })),
       el("div", { id: "docH", onmousedown: e => docThumbDrag(e, false) }, el("div", { id: "docHThumb" })),
       el("div", { id: "ac" },

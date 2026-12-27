@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.1
+
+- **Scrolling without moving the caret is now remembered too.** 0.17.0 saved the place on
+  caret moves (click, keys, select) only, so scrolling to line 70 and closing the tab saved
+  the old offset and the file reopened at the top. The textarea's `scroll` event now records
+  the offset and saves the place 1.2 s later, and the remembered offset is applied **after**
+  the caret is restored (setting the selection scrolls the textarea to the caret, which
+  discarded the saved offset).
+
 ## 0.17.0
 
 - **The workspace follows the Home Assistant user**: which tabs are open, which one is active
