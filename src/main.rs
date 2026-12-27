@@ -14,6 +14,7 @@ use tokio::sync::Mutex;
 mod fs;
 mod git;
 mod ha;
+mod schema;
 mod syntax;
 
 use crate::fs::ApiError;
@@ -51,6 +52,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/api/restore", post(restore))
         .route("/api/check", post(check_ha))
         .route("/api/states", get(ha_states))
+        .route("/api/custom-schemas", get(custom_schemas))
         .route("/api/apply", post(ha_apply))
         // The axum default limit is 2 MB: a large YAML/JSON file failed to save with a vague error.
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))
@@ -327,6 +329,13 @@ async fn ha_apply(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<App
 #[derive(Deserialize)]
 struct ApplyBody {
     mode: String,
+}
+
+/// Config keys of the custom integrations installed in this instance (custom_components/*).
+async fn custom_schemas(State(st): State<Arc<AppState>>, info: Peer) -> Response {
+    guard!(info);
+    let root = st.root.clone();
+    Json(schema::custom_components(&root)).into_response()
 }
 
 /// The list of entity_id values from Home Assistant (GET /api/states) for autocompletion.

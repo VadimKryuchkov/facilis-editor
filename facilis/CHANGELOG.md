@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.0
+
+- **Custom integrations get a dictionary too**: the server reads
+  `custom_components/*/config/schema.py` (else `__init__.py`) — a voluptuous `CONFIG_SCHEMA` — and
+  returns its keys, nested blocks, value kinds and the comments as descriptions
+  (`GET /api/custom-schemas`). A package file whose top-level key is the domain
+  (`packages/auth_oidc.yaml`) then completes with that integration's own keys: `client_id`,
+  `discovery_url`, `features` → `automatic_user_linking`, `force_https` (true/false),
+  `network` → `tls_verify`, `roles` → `admin`… — whatever is installed in this instance.
+- `src/schema.rs` parses the Python schema (voluptuous markers, wrapped arguments, constants
+  from `config/const.py`); the front loads the tables once at boot and picks the one matching
+  the file's top-level key.
+
 ## 0.15.1
 
 - `web/index.html`: script tags tidied (stray `<` characters introduced while adding the

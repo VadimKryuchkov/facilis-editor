@@ -49,6 +49,22 @@
   // for a user-chosen name ("input_boolean: my_flag:")
   function treeKeys(chain) {
     if (!H.tree) return null;
+    // a custom-component package: the whole document is the integration's block
+    if (H.rootKey) {
+      const first = chain[0];
+      const rest = first && first.key === H.rootKey ? chain.slice(1) : chain;
+      let path = "";
+      let keys = H.root;
+      for (const a of rest) {
+        if (!a.key) continue;
+        const next = path ? path + "." + a.key : a.key;
+        const hit = H.tree[next] || H.tree[next + ".*"];
+        if (!hit) break;
+        path = next;
+        keys = hit;
+      }
+      return keys;
+    }
     let path = "";
     let keys = null;
     for (const a of chain) {
@@ -79,6 +95,14 @@
       if (indentOf(l) < indent) { parent = l; break; }
     }
     if (!parent) return indent === 0 ? (H.root || []) : [];
+    // custom-component package: keys at the top level of the file
+    if (H.rootKey) {
+      const atRoot = indent === 0 && !pre.some(l => l.trim() && !l.trim().startsWith("#"));
+      if (atRoot) return H.rootKey ? [H.rootKey] : [];
+      const chain0 = ancestors(pre);
+      const fromTree0 = treeKeys(chain0);
+      if (fromTree0 && fromTree0.length) return fromTree0;
+    }
     // generic path lookup first: an integration block ("mqtt:" -> "sensor:" -> item keys) has its
     // own key set in the generated tree, independent of automation/script shapes
     const chain = ancestors(pre);

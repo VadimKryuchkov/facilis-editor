@@ -128,6 +128,17 @@ function syncSchema(path) {
     if (!t.match) continue;
     try { if (new RegExp(t.match).test(path || "")) { table = t; break; } } catch (_) {}
   }
+  // a package of a custom integration: packages/<file>.yaml, top-level block is the domain
+  if (!table) {
+    const tab = S.tabs[S.active];
+    const text = tab && tab.path === path ? tab.text : "";
+    const top = (text.match(/^([a-z0-9_]+):/m) || [])[1];
+    if (top) {
+      for (const t of window.CUSTOM_COMPONENTS || []) {
+        if (t.rootKey === top) { table = t; break; }
+      }
+    }
+  }
   window.AC_USE_TABLE(table);
 }
 
@@ -1043,6 +1054,16 @@ function redo() {
 }
 
 // --- Entity autocompletion (substring match on entity_id from Home Assistant) ---
+// Config keys of the custom integrations installed in this instance (from the server, which
+// reads custom_components/*/config/schema.py). Merged into the dictionary list by top-level key.
+async function loadCustomSchemas() {
+  if (window.CUSTOM_COMPONENTS && window.CUSTOM_COMPONENTS.length) return;
+  try {
+    const r = await api("custom-schemas");
+    window.CUSTOM_COMPONENTS = Array.isArray(r) ? r : [];
+  } catch (_) { /* no custom components or no server: hints fall back to the built-in tables */ }
+}
+
 async function loadEntities() {
   if (S.entities.length) return;
   try {
@@ -1767,6 +1788,7 @@ async function boot() {
     await loadDir("");
   } catch (e) { uiAlert(e.message); }
   renderTree();
+  await loadCustomSchemas();   // before the first tab: the dictionary must know them by then
   showEditor();
   loadEntities();
   scheduleHaCheck(0); // config check on panel open (immediately, no waiting)

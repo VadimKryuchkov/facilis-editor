@@ -653,6 +653,30 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   M.syncSchema("configuration.yaml");
   items = at("mqtt:\n  sensor:\n    st");
   assert(items.includes("state_topic"), "HA schema back: " + JSON.stringify(items));
+  // a custom-component package: the top-level key is the integration domain (auth_oidc);
+  // the table comes from the server (/api/custom-schemas) and is put on window by the loader
+  global.window.CUSTOM_COMPONENTS = [{
+    name: "auth_oidc", rootKey: "auth_oidc", match: "^$",
+    root: ["additional_scopes", "claims", "client_id", "client_secret", "discovery_url", "display_name", "features", "groups_scope", "id_token_signing_alg", "network", "roles"],
+    tree: { features: ["automatic_person_creation", "automatic_user_linking", "disable_rfc7636", "force_https", "require_existing_user"],
+            claims: ["display_name", "groups", "username"], roles: ["admin", "read_only", "user"],
+            network: ["tls_ca_path", "tls_verify"] },
+    kinds: { client_id: "string", automatic_user_linking: "bool", force_https: "bool", tls_verify: "bool", additional_scopes: "array" },
+    descs: { client_id: "Required client ID as registered with the OIDC provider" },
+  }];
+  S.tabs = [newTab("packages/auth_oidc.yaml", "auth_oidc:\n  client_id: x\n")]; S.active = 0;
+  M.syncSchema("packages/auth_oidc.yaml");
+  items = at("auth_oidc:\n  ");
+  assert(items.includes("client_id") && items.includes("discovery_url") && items.includes("features"), "auth_oidc keys: " + JSON.stringify(items));
+  items = at("auth_oidc:\n  features:\n    ");
+  assert(items.includes("automatic_user_linking") && items.includes("force_https"), "auth_oidc features: " + JSON.stringify(items));
+  items = at("auth_oidc:\n  network:\n    ");
+  assert(items.includes("tls_verify") && items.includes("tls_ca_path"), "auth_oidc network: " + JSON.stringify(items));
+  items = at("auth_oidc:\n  features:\n    force_https: ");
+  assert(items.includes("true") && items.includes("false"), "auth_oidc bool values: " + JSON.stringify(items));
+  assert(global.window.AC_MODULES.yaml.desc("client_id").includes("client ID"), "auth_oidc description: " + global.window.AC_MODULES.yaml.desc("client_id"));
+  // back to Home Assistant for a normal file
+  M.syncSchema("configuration.yaml");
   // named entries ("input_boolean: my_flag:") use the "*" path in the tree
   items = at("input_boolean:\n  my_flag:\n    ");
   assert(items.includes("icon") && items.includes("initial") && items.includes("name"), "input_boolean entry keys: " + JSON.stringify(items));
