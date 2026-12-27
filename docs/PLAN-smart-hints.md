@@ -35,6 +35,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
 | 5 Extras (template preview, folder picker, icon picker) | not started | — |
 | 6 Hotkeys (`?` list, go-to-line, new file, tab switch, jump to error) | not started | — |
+| 7 Caret and scroll memory (per tab across sessions, per file after close) | not started | — |
 
 Added beyond the original plan, in this branch:
 
@@ -70,6 +71,20 @@ Added beyond the original plan, in this branch:
 6. **Hotkeys**: a shortcuts list (`?` or a menu entry), the core set already in the editor
    (Ctrl+S save, Ctrl+F find, Ctrl+W close tab, Ctrl+Z/Y undo/redo, Ctrl+Space hints) plus
    what is missing: go-to-line, new file, next/previous tab, jump to the config check error.
+7. **Caret and scroll memory**. Today only the list of open tabs and the active one survive
+   a session (`localStorage["facilis.open"]` = `{tabs: [path], active: path}`), and every file
+   opens at line 1. Two things to add:
+   - **Open tabs keep their place**: `facilis.open` also stores the caret (line, column) and
+     the scroll offset of each tab, so a panel reload puts the caret back where work was
+     happening — not just the tab.
+   - **A closed file keeps its place**: a separate map `path -> {line, col, scroll}`, written
+     when a tab is closed (and on tab switch / before unload), read when the file is opened
+     again — from the tree, from a link, from the config-check error list. An explicit jump
+     (click on an error line, go-to-line) wins over the remembered place.
+   Storage: the same `localStorage` key family as the other settings, one entry per path,
+   capped (say the last 200 files) so the map cannot grow forever; stale paths are harmless.
+   The per-tab part is enough for the reload case; the per-path map also covers closing a tab
+   and coming back later. Both are pure front end (`web/app.js`), no API change.
 
 ## Not possible (verified)
 
