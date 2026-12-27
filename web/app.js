@@ -1531,6 +1531,14 @@ function acClose() {
   if (box) box.style.display = "none";
 }
 
+// A click anywhere outside the list closes it (a click inside is the item pick: mousedown
+// accepts the item, so that one must not close first).
+function acCloseOnOutside(e) {
+  if (!S.ac.on) return;
+  const box = $("#ac");
+  if (box && box.contains && !box.contains(e.target)) acClose();
+}
+
 const AC_SCROLL = 10, AC_HSCROLL = 8;
 
 // Autocompletion modules live in web/ac-<lang>.js (window.AC_MODULES[lang]); a language with
@@ -2618,6 +2626,8 @@ function build() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { renderTabs(); drawDocScroll(); }, 120);
   });
+
+  document.addEventListener("mousedown", acCloseOnOutside);
 
   // Keys are looked up by e.code, not e.key: in the Russian layout Ctrl+Z gives e.key = "я".
   document.addEventListener("keydown", e => {

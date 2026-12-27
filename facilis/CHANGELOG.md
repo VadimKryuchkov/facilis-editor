@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.1
+
+- **A click outside the suggestion list closes it.** The list used to stay open after a click
+  elsewhere in the panel, so arrow keys and Enter kept steering it. A mousedown outside `#ac`
+  now closes it; a click on an item still picks it (that mousedown runs first and closes the
+  list itself).
+
 ## 0.20.0
 
 - **Phase 6c: hover tips.** Hover (with Ctrl held, or on plain hover when Settings → "Hover tips"
