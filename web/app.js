@@ -14,7 +14,8 @@ const S = {
   entities: [],    // entity_id values from Home Assistant for autocompletion
   ac: { on: false, items: [], idx: 0, start: 0, end: 0, justAccepted: false },
   haCheck: null,   // {result, errors, warnings} of the last config check
-  indent: "lines"  // lines | rainbow | off
+  indent: "lines",  // lines | rainbow | off
+  hints: false      // experimental YAML suggestions (off by default)
 };
 
 const $ = (sel, el) => (el || document).querySelector(sel);
@@ -1253,6 +1254,7 @@ function acModule(lang) {
 }
 
 function acUpdate(open) {
+  if (!S.hints) { acClose(); return false; }
   // only an explicit request (Enter => open = true) opens a closed list
   if (!open && !S.ac.on) { acClose(); return false; }
   const ta = $("#editor");
@@ -1473,6 +1475,9 @@ function showSettings() {
   const langSel = el("select", {}, ...LANGS.map(l => el("option", { value: l }, LANG_NAMES[l])));
   langSel.value = lang;
   langSel.addEventListener("change", () => { setLang(langSel.value); location.reload(); });
+  const hintsCb = el("input", { type: "checkbox" });
+  hintsCb.checked = S.hints;
+  hintsCb.addEventListener("change", () => { S.hints = hintsCb.checked; localStorage.setItem("facilis.hints", S.hints ? "1" : "0"); if (!S.hints) acClose(); });
   const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } },
     el("div", { class: "panel" },
       el("h3", {}, t("settings")),
@@ -1480,6 +1485,7 @@ function showSettings() {
       el("label", {}, t("indent_guides")), indentSel,
       el("label", {}, t("font_size")), fontSel,
       el("label", {}, t("language")), langSel,
+      el("label", {}, t("hints")), hintsCb,
       el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close")))));
   document.body.append(overlay);
 }
@@ -1612,6 +1618,7 @@ function build() {
     } catch (_) {}
   }
   S.indent = localStorage.getItem("facilis.indent") || "lines";
+  S.hints = localStorage.getItem("facilis.hints") === "1";
   document.documentElement.style.setProperty("--font-size", (localStorage.getItem("facilis.font") || "14") + "px");
   document.title = t("title");
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.3
+
+- **Suggestions are an experimental setting, off by default**: Settings → "Suggestions
+  (experimental)" turns key/value/entity suggestions on (stored in the browser); while off, Enter
+  never opens the list.
+
 ## 0.13.2
 
 - **Error items show the line and column** next to the error title again (was only in the hover

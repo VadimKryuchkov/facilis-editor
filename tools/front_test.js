@@ -117,6 +117,7 @@ assert(foldRanges(["a:", "  b: 1"], "plain").size === 0, "plain no folds");
 
 
 // --- 6. Indent guides ---
+S.hints = true; // experimental suggestions are off by default; the tests switch them on
 S.indent = "lines";
 let g = guideHtml("    a: 1");
 assert(g.pre === '<span class="igl">  </span><span class="igl">  </span>' && g.rest === "a: 1", "lines guides: " + g.pre);
@@ -624,6 +625,21 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   const mod = global.window.AC_MODULES.yaml;
   assert(mod.desc("entity_id").length > 5 && mod.desc("mode").length > 5, "key descriptions present: " + mod.desc("mode"));
   assert(mod.desc("sensor.temp_living") === "", "no description for an entity");
+  S.ac.on = false;
+  global.document.querySelector = _q;
+}
+
+// --- 43. Suggestions are an experimental setting, off by default ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
+  S.entities = ["sensor.temp_living"];
+  S.tabs = [newTab("a.yaml", "entity_id: sensor.")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("entity_id: sensor.", 18);
+  S.hints = false;
+  assert(acUpdate(true) === false && S.ac.on === false, "hints off: no suggestions");
+  S.hints = true;
+  assert(acUpdate(true) === true && S.ac.on === true, "hints on: suggestions work");
   S.ac.on = false;
   global.document.querySelector = _q;
 }
