@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.3
+
+- **Live data refreshes without reopening the panel**: coming back to the panel window
+  (`focus` / `visibilitychange`) re-reads entities, services and trigger/condition platforms,
+  at most once per 30 s — so a device or integration added in another Home Assistant tab shows
+  up in the suggestions at once. The tree **Refresh** button re-reads the live lists too.
+  No polling timers: an open panel that nobody touches makes no requests.
+
 ## 0.16.2
 
 - **Values from the live Home Assistant**: the add-on opens one WebSocket connection to Core

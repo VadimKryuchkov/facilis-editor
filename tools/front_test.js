@@ -711,6 +711,12 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   items = at("condition: light.i");
   assert(items.includes("light.is_on"), "live condition platforms: " + JSON.stringify(items));
   S.liveTriggers = []; S.liveConditions = []; S.services = [];
+  // a device added while the panel is open: the live data is re-read on window focus (30 s throttle)
+  // and by the Refresh button, never by a timer
+  assert(/addEventListener\("focus", reloadLive\)/.test(appSrc) && /visibilitychange/.test(appSrc), "live lists reloaded on focus");
+  assert(appSrc.includes("Date.now() - (S.liveAt || 0) < 30000"), "focus reload is throttled");
+  assert(!/setInterval/.test(appSrc), "no polling timers");
+  assert(/S\.services = \[\]; S\.liveTriggers = \[\]; S\.liveConditions = \[\];\n  loadLists\(\);/.test(appSrc), "refresh re-reads the live lists");
   // schema descriptions: a key has a one-line description, entities do not
   const mod = global.window.AC_MODULES.yaml;
   assert(mod.desc("entity_id").length > 5 && mod.desc("mode").length > 5, "key descriptions present: " + mod.desc("mode"));

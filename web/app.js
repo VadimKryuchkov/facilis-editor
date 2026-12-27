@@ -438,7 +438,6 @@ async function refreshTree() {
   try { await loadDir(""); } catch (e) { uiAlert(e.message); return; }
   renderTree();
   loadEntities();
-  loadLists();
   // Open tabs: reload the files from disk. Clean tabs get the new text,
   // tabs with unsaved edits are left alone (we ask before reloading and losing the edits).
   const refreshed = [], keptDirty = [], closedMissing = [], dirtyChanged = [];
@@ -481,6 +480,9 @@ async function refreshTree() {
     uiAlert(msg);
   }
   renderTabs(); showEditor(); renderTree();
+  // a device added while the panel was open: the live lists are re-read as well
+  S.services = []; S.liveTriggers = []; S.liveConditions = [];
+  loadLists();
   if (refreshed.length) flash(t("refreshed_files", { n: refreshed.length }));
   else if (keptDirty.length) flash(t("refreshed_dirty", { n: keptDirty.length }), true);
   else flash(t("refreshed"));
@@ -1073,6 +1075,7 @@ async function loadEntities() {
   try {
     const r = await api("states");
     S.entities = (r.entities || []).map(x => x.toLowerCase());
+    S.liveAt = Date.now();
   } catch (_) { /* Home Assistant unreachable: autocompletion simply does not show up */ }
 }
 
@@ -1084,6 +1087,7 @@ async function loadLists() {
     S.services = r.services || [];
     S.liveTriggers = r.triggers || [];
     S.liveConditions = r.conditions || [];
+    S.liveAt = Date.now();
   } catch (_) { /* HA unreachable: the static dictionaries stay in charge */ }
 }
 
@@ -1746,6 +1750,18 @@ function build() {
 
   app.append(main);
   setTreeHidden(localStorage.getItem("facilis.tree") === "hidden");
+
+  // live data ages while the panel sits open: the user adds a device in another HA tab/integration
+  // or restarts HA. Coming back to the window re-reads entities and lists, at most once per 30 s.
+  const reloadLive = () => {
+    if (Date.now() - (S.liveAt || 0) < 30000) return;
+    S.liveAt = Date.now();   // a failed fetch must not hammer HA on every focus
+    S.entities = []; S.services = []; S.liveTriggers = []; S.liveConditions = [];
+    loadEntities();
+    loadLists();
+  };
+  window.addEventListener("focus", reloadLive);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) reloadLive(); });
 
   let resizeTimer = null;
   window.addEventListener("resize", () => {
