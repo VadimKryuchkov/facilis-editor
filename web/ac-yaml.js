@@ -79,6 +79,8 @@
         hit = H.tree[star];
         stored = star;
       }
+      // a package name ("homeassistant: packages: my_pkg:") is a user-chosen level the tree omits
+      if (!hit && /(^|\.)packages$/.test(path)) continue;
       if (!hit) break;
       path = stored;
       keys = hit;

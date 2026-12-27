@@ -25,7 +25,8 @@ Facilis Editor is a Home Assistant app (add-on) that opens a panel in the sideba
 - **YAML and JSON syntax** highlighting, errors with line and column while typing, line numbers, code folding.
 - **Invalid files are never saved** — the error clears as soon as it is fixed.
 - **Indentation**: Tab/Shift+Tab in steps of 2 spaces, auto-indent after `key:` and `-`; guides drawn as lines, rainbow blocks or off.
-- **Config check** after every save, with the result tied to the configuration revision: stale results are marked, a series of saves triggers one check. Click the status badge to check again.
+- **Config check** after every save, with the result tied to the configuration revision: stale results are marked, a series of saves triggers one check. Click the status badge to check again. Errors and warnings name a file and a line; click one to open that file at the line.
+- **Smart hints** (experimental, off by default): at the caret, the keys allowed there — Home Assistant's, zigbee2mqtt's, and those of the installed custom integrations — and the allowed values (booleans, enums, live entities, services, trigger and condition platforms). Ctrl+Space opens the list. Where the dictionary is complete, a key the schema does not know is flagged as a warning.
 - **Reload** (`homeassistant.reload_all`) and **Restart** from the status bar — only when the check passed and there are no unsaved changes.
 - **Version history in git** — every save is a commit; click the saved/modified badge for the history, a diff of any commit and restore of an earlier version.
 - **Entity autocompletion** from your Home Assistant, by substring of `entity_id`.
@@ -86,11 +87,11 @@ Images are built and published by the **Build image** workflow on every publishe
 
 | Path | What it is |
 |---|---|
-| `src/` | Rust crate: HTTP API and static files (`main.rs`), file access (`fs.rs`), YAML/JSON syntax (`syntax.rs`), git history (`git.rs`), Home Assistant API (`ha.rs`) |
-| `web/` | Front end: `index.html`, `app.js`, `i18n.js`, `style.css`, one autocompletion module per language (`ac-yaml.js`) and the generated `ha-schema.js` (Home Assistant keys from the JSON Schema, MIT) — embedded into the binary |
+| `src/` | Rust crate: HTTP API and static files (`main.rs`), file access (`fs.rs`), YAML/JSON syntax (`syntax.rs`), git history (`git.rs`), Home Assistant API (`ha.rs`), custom integration schemas (`schema.rs`) |
+| `web/` | Front end: `index.html`, `app.js`, `i18n.js`, `style.css`, one autocompletion module per language (`ac-yaml.js`) and the generated dictionaries `ha-schema.js` (Home Assistant keys from the JSON Schema, MIT) and `app-schemas.js` (zigbee2mqtt) — embedded into the binary |
 | `facilis/` | The Home Assistant app: `config.yaml`, `Dockerfile`, `rootfs/` (s6 services, binaries, icon module), `apparmor.txt`, translations, `DOCS.md`, `CHANGELOG.md`, icons and logo |
 | `docs/` | Translated documentation (`DOCS.*.md`) and screenshots |
-| `tools/` | `build.sh` (both architectures), `front_test.js`, `ha_schema.py` (regenerates `web/ha-schema.js`), icon and logo generators |
+| `tools/` | `build.sh` (both architectures), `front_test.js`, `ha_schema.py` and `app_schemas.py` (regenerate the dictionaries), icon and logo generators |
 | `.github/workflows/ci.yaml` | CI: hadolint, yamllint, ShellCheck, tests, builds for amd64 and aarch64 |
 | `.github/workflows/build.yaml` | On a release: builds the binary per architecture and publishes `ghcr.io/vadimkryuchkov/facilis` (amd64, aarch64, multi-arch manifest) |
 

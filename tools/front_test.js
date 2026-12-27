@@ -754,6 +754,11 @@ global.__checkGotoTest = async () => {
   // the 4th level is the last one: mqtt sensor keys inside a package
   items = at("homeassistant:\n  packages:\n    mqtt:\n      sensor:\n        state_topic: a/b\n        ");
   assert(items.includes("availability") && items.includes("device_class") && items.includes("expire_after"), "package mqtt sensor: " + JSON.stringify(items));
+  // a package name is a user-chosen level the tree does not know: "packages: my_pkg: mqtt:"
+  items = at("homeassistant:\n  packages:\n    my_pkg:\n      mqtt:\n        sensor:\n          ");
+  assert(items.includes("availability") && items.includes("device_class"), "named package mqtt sensor: " + JSON.stringify(items));
+  items = at("homeassistant:\n  packages:\n    my_pkg:\n      input_boolean:\n        flag:\n          ");
+  assert(items.includes("icon") && items.includes("name"), "named package input_boolean: " + JSON.stringify(items));
   // value kinds: a bool key offers true/false (no entities), a number key offers nothing
   items = at("  enabled: t");
   assert(items.length === 1 && items[0] === "true", "bool values: " + JSON.stringify(items));
