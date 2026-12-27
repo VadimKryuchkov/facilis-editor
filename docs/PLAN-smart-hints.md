@@ -35,7 +35,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
 | 5 Extras (template preview, folder picker, icon picker) | not started | — |
 | 6 Hotkeys (`?` list, go-to-line, new file, tab switch, jump to error) | not started | — |
-| 7 Caret and scroll memory (per tab across sessions, per file after close) | not started | — |
+| 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET/PUT /api/workspace`) | not started | — |
 
 Added beyond the original plan, in this branch:
 
@@ -71,24 +71,35 @@ Added beyond the original plan, in this branch:
 6. **Hotkeys**: a shortcuts list (`?` or a menu entry), the core set already in the editor
    (Ctrl+S save, Ctrl+F find, Ctrl+W close tab, Ctrl+Z/Y undo/redo, Ctrl+Space hints) plus
    what is missing: go-to-line, new file, next/previous tab, jump to the config check error.
-7. **Caret and scroll memory**. Today only the list of open tabs and the active one survive
-   a session (`localStorage["facilis.open"]` = `{tabs: [path], active: path}`), and every file
-   opens at line 1. Two things to add:
-   - **Open tabs keep their place**: `facilis.open` also stores the caret (line, column) and
-     the scroll offset of each tab, so a panel reload puts the caret back where work was
+7. **Caret and scroll memory** (server-side state). Today only the list of open tabs and the
+   active one survive a session (`localStorage["facilis.open"]` = `{tabs: [path], active: path}`),
+   and every file opens at line 1. Two things to add:
+   - **Open tabs keep their place**: the open set stores the caret (line, column) and the
+     scroll offset of each tab, so a panel reload puts the caret back where work was
      happening — not just the tab.
-   - **A closed file keeps its place**: a separate map `path -> {line, col, scroll}`, written
-     when a tab is closed (and on tab switch / before unload), read when the file is opened
-     again — from the tree, from a link, from the config-check error list. An explicit jump
-     (click on an error line, go-to-line) wins over the remembered place.
-   Storage: the same `localStorage` key family as the other settings, one entry per path,
-   capped (say the last 200 files) so the map cannot grow forever; stale paths are harmless.
-   The per-tab part is enough for the reload case; the per-path map also covers closing a tab
-   and coming back later. Both are pure front end (`web/app.js`), no API change.
-   Scope: `localStorage` belongs to one browser profile on one device, so this is "same
-   browser continues" — a different browser or device starts at line 1, like the other editor
-   settings (theme, font, hints). Cross-device memory would need a small server-side store
-   under `/data` and is out of scope here.
+   - **A closed file keeps its place**: a map `path -> {line, col, scroll}`, written when a
+     tab is closed (and on tab switch / before unload), read when the file is opened again —
+     from the tree, from a link, from the config-check error list. An explicit jump (click on
+     an error line, go-to-line) wins over the remembered place.
+   **Storage: on the server, per Home Assistant user** — so it follows the account from the
+   desktop to the phone and survives a cleared browser. Concretely:
+   - one JSON file `/data/workspace.json`, `{ "<user>": { tabs: [{path, line, col, scroll}],
+     active, places: { "<path>": {line, col, scroll} } } }`; `<user>` is `X-Remote-User-Id`
+     (the Supervisor adds `X-Remote-User-Id` / `-Name` / `-Groups` to every ingress request) —
+     fall back to `"local"` when the header is absent (direct port access, tests). Omitting the
+     header must not let one user read another's data — but it also cannot be trusted as "no
+     user", so an unauthenticated request only ever writes the `"local"` bucket and the app is
+     ingress-only by design (only 172.30.32.2 gets in, see `allowed()`).
+   - API: `GET /api/workspace` → this user's blob; `PUT /api/workspace` with the blob → merged
+     write (whole-blob replace is fine: it is one client's view). Small file, write off the
+     tokio worker like the other blocking handlers, one `Mutex` guard around read-modify-write.
+   - The front end stops using `localStorage["facilis.open"]` for the tab list and calls the
+     API instead: load at boot before restoring tabs, save debounced (~1 s) on open/close/switch
+     and on `beforeunload` (fetch with `keepalive` — the page is going away). If the API fails
+     (offline, old server), fall back to the current `localStorage` copy so nothing regresses.
+   - `places` map capped at ~200 files; stale paths are harmless.
+   Both parts are still pure view state: no config file is touched, and a corrupt
+   `workspace.json` must fall back to the defaults rather than block the editor.
 
 ## Not possible (verified)
 
