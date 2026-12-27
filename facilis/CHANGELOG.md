@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.8
+
+- **Package names inside `homeassistant: packages:` are no longer a dead end for hints**:
+  the dictionary tree has no level for the user-chosen package name, so
+  `packages: my_pkg: mqtt: sensor:` found nothing after the package name and the editor
+  fell back to the file's top-level keys. The tree walk now skips one level after
+  `packages`. Works for a package file too (the same tree, without the wrapper).
+- README lists smart hints and the new `schema.rs` / `app-schemas.js` / `app_schemas.py`.
+
 ## 0.16.7
 
 - **Typo check where the dictionary is complete**: a key that the schema does not list is now
