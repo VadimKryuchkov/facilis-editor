@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.7
+
+- **Enter is a newline again after the list appeared by itself**: a list that opened from typing
+  or from a new line is only a hint — Enter goes on to a new line. Enter accepts the highlighted
+  item only when the list was asked for (Ctrl+Space) or a word is being typed.
+
 ## 0.14.6
 
 - **Typing brings the suggestions back**: a keystroke opens the list for the word being typed

@@ -1255,6 +1255,7 @@ function acModule(lang) {
 }
 
 function acUpdate(open, force) {
+  // open: "explicit" (the user pressed Enter / Ctrl+Space) or "auto" (a keystroke opened it)
   if (open) S.acDismissed = false;
   if (!S.hints) { acClose(); return false; }
   // only an explicit request (Enter => open = true) opens a closed list
@@ -1281,7 +1282,8 @@ function acUpdate(open, force) {
   // nothing to offer when the only candidate is exactly what is already typed (a value
   // position still lists its values: Enter there must reopen a list closed with Esc)
   if (!force && !value && word && items.length === 1 && items[0].toLowerCase() === word.toLowerCase()) { acClose(); return false; }
-  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, word, value, desc: mod.desc || null };
+  // explicit = the user asked for the list (Enter / Ctrl+Space); "auto" comes from typing
+  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, word, value, explicit: !!force || open !== "auto", desc: mod.desc || null };
   acRender();
   return true;
 }
@@ -1541,10 +1543,10 @@ function handleKey(ta, e) {
   if (S.ac.on) {
     if (e.key === "ArrowDown") { e.preventDefault(); S.ac.idx = (S.ac.idx + 1) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
     if (e.key === "ArrowUp") { e.preventDefault(); S.ac.idx = (S.ac.idx - 1 + S.ac.items.length) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
-    // Enter accepts the highlighted item whenever the list came from a value position
-    // (empty word included); on a key list with nothing typed it is still a newline
-    if (e.key === "Enter" && (S.ac.word || S.ac.value)) { e.preventDefault(); acAccept(); return true; }
-    // on a fresh line (nothing typed yet) Enter is still a newline and Tab still indents
+    // Enter accepts the highlighted item only when the list was opened on purpose (Enter /
+    // Ctrl+Space) or a word is being typed; an auto-opened list never steals the newline
+    if (e.key === "Enter" && (S.ac.explicit || S.ac.word)) { e.preventDefault(); acAccept(); return true; }
+    // otherwise Enter is a newline and Tab indents: just close the list
     if (e.key === "Enter" || e.key === "Tab") { acClose(); }
     if (e.key === "Escape") { e.preventDefault(); acClose(); S.acDismissed = true; return true; }
   }
@@ -1595,8 +1597,9 @@ function handleKey(ta, e) {
     e.preventDefault();
     const ins = "\n" + indent + extra;
     replaceRange(ta, a, b, ins, a + ins.length);
-    // the new line opens the suggestion list for the block it is in
-    acUpdate(true);
+    // the new line shows the keys of the block as a hint; Enter on that empty line is another
+    // newline (explicit = false), not an accept
+    acUpdate("auto");
     return true;
   }
   return false;
@@ -1742,7 +1745,7 @@ function onEdit() {
   S.acDismissed = false;
   // typing opens the list for the word being typed (and keeps an already open one filtering)
   if (S.acNoAuto) { S.acNoAuto = false; acClose(); return; }
-  acUpdate(true);
+  acUpdate("auto");
 }
 
 async function boot() {
