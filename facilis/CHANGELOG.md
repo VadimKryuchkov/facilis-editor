@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.10
+
+- The Ctrl+hover tooltip on an `!include_dir_*` folder says "Ctrl+click opens the directory for
+  viewing" instead of the file wording.
+
 ## 0.18.9
 
 - **A tooltip next to the pointer** on Ctrl+hover over a reference: "Ctrl+click opens the file

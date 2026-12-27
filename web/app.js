@@ -1875,7 +1875,7 @@ function refHoverAt(e) {
   const tip = $("#tip");
   if (!tip) return;
   const area = $("#codeArea").getBoundingClientRect();
-  tip.textContent = t("ref_tip");
+  tip.textContent = t(ref.kind === "dir" ? "ref_tip_dir" : "ref_tip");
   tip.style.display = "block";
   // follows the pointer, clamped so it never leaves the code area
   const x = e.clientX - area.left + 14, y = e.clientY - area.top + 18;

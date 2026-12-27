@@ -732,7 +732,8 @@ global.__checkGotoTest = async () => {
   assert(M.refToken(fn, at(fn, "/config")).kind === "file" && M.refToken(fn, at(fn, "/config")).value === "/config/www/pic.png", "filename token");
   assert(M.refToken("name: hello", at("name: hello", "hello")) === null, "plain line has no reference");
   // the Ctrl+hover tip is a translated string and a hover element exists
-  assert(appSrc.includes('id: "tip"') && appSrc.includes('t("ref_tip")'), "tooltip element and label");
+  assert(appSrc.includes('id: "tip"') && appSrc.includes('"ref_tip"'), "tooltip element and label");
+  assert(appSrc.includes('ref.kind === "dir" ? "ref_tip_dir" : "ref_tip"'), "include_dir gets its own tooltip");
   assert(/tip\.style\.left = Math\.max\(0, Math\.min\(x, area\.width - tip\.offsetWidth - 4\)\)/.test(appSrc), "tooltip stays inside the area");
   // Zigbee2MQTT writes '!secret.yaml key' in quotes: the tag names the file, quotes are skipped
   const z2m = "  password: '!secret.yaml mqtt_password'";
