@@ -65,9 +65,32 @@ Added beyond the original plan, in this branch:
 4. **HA validation**: `POST /api/config/core/check_config` → parse `file, line N` → open
    the file and jump to the line; later WS `validate_config` for the block at the caret
    (`path`, `code: extra_keys_not_allowed`).
-5. **Extras**: template editor with live preview (`POST /api/template` works: `{{ 1 + 2 }}`
-   → `3`), folder picker over `/api/tree`, image preview, icon picker (MDI: `@mdi/js`
-   2.8 MB — decide between embedding and lazy loading).
+5. **Extras** (split into stages, each shippable on its own):
+   - **5a YAML tags as value hints, only where they are allowed.** Offer `!include`,
+     `!include_dir_list`, `!include_dir_named`, `!include_dir_merge_list`,
+     `!include_dir_merge_named` and `!secret` as value candidates only at the positions that
+     accept a file/secret — not everywhere a string is expected. Fact from the schema: the
+     `!include_dir_*` tags are already listed as `pattern` alternatives (312/570 occurrences),
+     `!include ` and `!secret ` occur **0** times, so their allowed positions must come from
+     our own list of value kinds (`file`/`string` slots: `!include`, and scalar values:
+     `!secret`). Needs a `kind` marker in the dictionary so the front end knows.
+   - **5b Tag arguments from the filesystem.** After the tag, complete the argument by
+     reading the config folder on the server: `!include <file>` → files and subdirectories
+     from the tree (`GET /api/tree`), `!include_dir_named` / `!include_dir_merge_named` /
+     `!include_dir_list` / `!include_dir_merge_list` → directories; `!secret <key>` → keys
+     from `secrets.yaml` (parsed on the server, values never sent). Online read, no static
+     copy of the user's files.
+   - **5c Ctrl+click to the source.** On `!secret foo` open `secrets.yaml` at `foo:`; on
+     `!include packages/x.yaml` open that file (and `!include_dir_*` opens the folder);
+     on `filename:` values (media, tts, notify) open that file when it exists. Ctrl+click
+     only — a plain click still places the caret, so nothing gets in the way. Same mechanism
+     can later power go-to-definition for anchors.
+   - **5d Icons.** A `kind: icon` (the schema has positions where an `mdi:*` name is
+     accepted), completion of `mdi:*` values, and a preview on hover in the popup. Source:
+     `@mdi/js` (2.8 MB) — decide between embedding into the binary and lazy-loading the
+     glyph map on first use. The app already ships its own mark module, not MDI.
+   - **5e Remaining extras**: template editor with live preview (`POST /api/template` works:
+     `{{ 1 + 2 }}` → `3`), folder picker over `/api/tree`, image preview.
 6. **Hotkeys**: a shortcuts list (`?` or a menu entry), the core set already in the editor
    (Ctrl+S save, Ctrl+F find, Ctrl+W close tab, Ctrl+Z/Y undo/redo, Ctrl+Space hints) plus
    what is missing: go-to-line, new file, next/previous tab, jump to the config check error.
