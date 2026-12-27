@@ -35,6 +35,24 @@
       if (indentOf(l) < indent) { parent = l; break; }
     }
     if (!parent) return indent === 0 ? H.root : [];
+    // an item of a list ("- platform: state") inherits the block of the key above it:
+    // the keys are those of the trigger/condition/action type from platform:/trigger:/condition:
+    if (/^\s*-\s/.test(parent)) {
+      const clause = keyOf(parent);
+      const type = valueOf(parent);
+      const outer = pre.slice(0, pre.lastIndexOf(parent)).reverse().find(x => x.trim() && !x.trim().startsWith("#") && indentOf(x) < indentOf(parent));
+      const outerKey = outer && keyOf(outer);
+      const outerBlock = outerKey && BLOCK[outerKey];
+      if ((clause === "platform" || clause === "trigger") && outerBlock === "trigger") {
+        return type && H.triggers[type] ? uniq(H.triggers[type]) : uniq(H.triggerCommon);
+      }
+      if (clause === "condition" && outerBlock === "condition") {
+        return type && H.conditions[type] ? uniq(H.conditions[type]) : uniq(H.conditionCommon);
+      }
+      if (outerBlock === "trigger") return uniq(H.triggerCommon);
+      if (outerBlock === "condition") return uniq(H.conditionCommon);
+      if (outerBlock === "action") return H.actions;
+    }
     const key = keyOf(parent);
     const block = key && BLOCK[key];
     if (block === "trigger") {
@@ -85,7 +103,12 @@
     const word = wm ? wm[0].toLowerCase() : "";
     // open = the caret is on a fresh line after Enter: offer the keys of the block
     if (!word && !open) return [];
-    const pick = (arr) => arr.filter(x => x.toLowerCase().startsWith(word)).slice(0, 12);
+    // filtered list; when nothing matches, keep the whole list so the popup does not vanish
+    // under the user's hands while typing
+    const pick = (arr) => {
+      const hit = arr.filter(x => x.toLowerCase().startsWith(word));
+      return (hit.length ? hit : arr).slice(0, 12);
+    };
 
     // a value of a known key on this line: "mode: s" -> single, "enabled: t" -> true
     const mVal = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(.*)$/);
@@ -97,8 +120,8 @@
 
     // at the start of a line: keys of the current block
     const keys = keyCandidates(pre, indent);
-    const found = keys.length ? (word ? pick(keys) : keys) : [];
-    return found;
+    if (!keys.length) return [];
+    return word ? pick(keys) : keys.slice(0, 12);
   }
 
   // true when the caret sits in the value of a key that has a fixed set of values and the

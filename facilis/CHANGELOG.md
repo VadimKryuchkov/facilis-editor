@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.2
+
+- **The suggestion list no longer vanishes while typing**: a filter that matches nothing keeps the
+  full list instead of closing the popup, so the window stays under the caret.
+- **List items (`- platform: state`) get the keys of their trigger/condition/action** instead of
+  the automation-level keys.
+
 ## 0.14.1
 
 - **Accepting a key now writes `key: `** (with the colon and a space) and immediately opens the

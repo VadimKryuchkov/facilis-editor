@@ -626,6 +626,11 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   // entity_id still gets entities
   items = at("triggers:\n  - trigger: state\n    entity_id: sensor.");
   assert(items.length === 1 && items[0] === "sensor.temp_living", "entities inside entity_id: " + JSON.stringify(items));
+  // a list item inside triggers: "- platform: state" -> trigger keys, not automation keys
+  items = at("- id: '1'\n  trigger:\n    - platform: state\n      e");
+  assert(items.includes("entity_id") && !items.includes("actions"), "trigger list item keys: " + JSON.stringify(items));
+  items = at("  actions:\n    - ");
+  assert(items.includes("action") && items.includes("choose"), "action list item keys: " + JSON.stringify(items));
   // value kinds: a bool key offers true/false (no entities), a number key offers nothing
   items = at("  enabled: t");
   assert(items.length === 1 && items[0] === "true", "bool values: " + JSON.stringify(items));
