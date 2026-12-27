@@ -138,6 +138,15 @@
     return !(typed && vals.some(v => v.toLowerCase() === typed));
   }
 
+  // true whenever the caret is in the value of a key that has a fixed set of values
+  function inValue(ta) {
+    const up = ta.value.slice(0, ta.selectionStart);
+    const line = up.slice(up.lastIndexOf("\n") + 1);
+    if ((line.match(/"/g) || []).length % 2 || (line.match(/'/g) || []).length % 2) return false;
+    const m = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(.*)$/);
+    return !!(m && valueCandidates(m[1]));
+  }
+
   // is this item a schema key (then the editor adds ": " and opens its value list)?
   const KEY_SET = new Set([
     ...H.root, ...H.automation, ...H.script, ...H.actions, ...H.triggerCommon, ...H.conditionCommon,
@@ -149,6 +158,7 @@
   window.AC_MODULES.yaml = {
     suggest,
     valuePosition,
+    inValue,
     isKey: (item) => KEY_SET.has(item),
     // one-line description for an item (schema descriptions, keys only)
     desc: (item) => (H.descs && H.descs[item]) || "",

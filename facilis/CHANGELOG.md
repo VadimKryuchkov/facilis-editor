@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.4
+
+- **Arrows + Enter now insert the highlighted item**: in a value list the word is empty, and Enter
+  used to accept only when something was typed — so the first item was always inserted.
+- **A closed value list can be reopened**: Enter in the value of a key with a fixed set of values
+  opens the list again (also right after picking a value or closing with Esc).
+
 ## 0.14.3
 
 - **The suggestion list stays open after the typed word is erased** — an open list keeps filtering

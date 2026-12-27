@@ -1254,7 +1254,8 @@ function acModule(lang) {
   return mods[lang];
 }
 
-function acUpdate(open) {
+function acUpdate(open, force) {
+  if (open) S.acDismissed = false;
   if (!S.hints) { acClose(); return false; }
   // only an explicit request (Enter => open = true) opens a closed list
   if (!open && !S.ac.on) { acClose(); return false; }
@@ -1276,9 +1277,11 @@ function acUpdate(open) {
   }
   items = (items || []).slice(0, 12);
   if (!items.length) { acClose(); return false; }
-  // nothing to offer when the only candidate is exactly what is already typed
-  if (word && items.length === 1 && items[0].toLowerCase() === word.toLowerCase()) { acClose(); return false; }
-  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, word, desc: mod.desc || null };
+  const value = !!(mod.valuePosition && mod.valuePosition(ta));
+  // nothing to offer when the only candidate is exactly what is already typed (a value
+  // position still lists its values: Enter there must reopen a list closed with Esc)
+  if (!force && !value && word && items.length === 1 && items[0].toLowerCase() === word.toLowerCase()) { acClose(); return false; }
+  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, word, value, desc: mod.desc || null };
   acRender();
   return true;
 }
@@ -1309,6 +1312,9 @@ function acAccept() {
   const box = $("#ac");
   if (box) box.style.display = "none";
   onEdit();
+  // after a value is picked, Enter in the same value position reopens the list (a fresh line
+  // after a key opens its values by itself)
+  S.acDismissed = !isKey;
   if (isKey) acUpdate(true);
 }
 
@@ -1537,10 +1543,12 @@ function handleKey(ta, e) {
   if (S.ac.on) {
     if (e.key === "ArrowDown") { e.preventDefault(); S.ac.idx = (S.ac.idx + 1) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
     if (e.key === "ArrowUp") { e.preventDefault(); S.ac.idx = (S.ac.idx - 1 + S.ac.items.length) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
-    if (e.key === "Enter" && S.ac.word) { e.preventDefault(); acAccept(); return true; }
+    // Enter accepts the highlighted item whenever the list came from a value position
+    // (empty word included); on a key list with nothing typed it is still a newline
+    if (e.key === "Enter" && (S.ac.word || S.ac.value)) { e.preventDefault(); acAccept(); return true; }
     // on a fresh line (nothing typed yet) Enter is still a newline and Tab still indents
     if (e.key === "Enter" || e.key === "Tab") { acClose(); }
-    if (e.key === "Escape") { e.preventDefault(); acClose(); return true; }
+    if (e.key === "Escape") { e.preventDefault(); acClose(); S.acDismissed = true; return true; }
   }
   const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
   const lang = langOf(tab.path);
@@ -1574,6 +1582,9 @@ function handleKey(ta, e) {
     // caret inside the value of a key that has a fixed value set: Enter lists the values
     const mod = acModule("yaml");
     if (mod && mod.valuePosition && mod.valuePosition(ta) && acUpdate(true)) { e.preventDefault(); return true; }
+    // the list was closed with Esc (or a value was just picked) on a value that is already
+    // valid: Enter reopens the list instead of adding a newline
+    if (S.acDismissed && mod && mod.inValue && mod.inValue(ta) && acUpdate(true, true)) { e.preventDefault(); return true; }
   }
   if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && (lang === "yaml" || lang === "json" || lang === "py")) {
     const ls = v.lastIndexOf("\n", a - 1) + 1;
@@ -1728,6 +1739,7 @@ function onEdit() {
   const t0 = tab;
   clearTimeout(S.undoTimer);
   S.undoTimer = setTimeout(() => { if (t0.text !== undefined) pushUndo(t0); }, 400);
+  S.acDismissed = false;
   // a closed list stays closed while typing; an open one keeps filtering (and stays open even
   // when the word is erased: open = true as long as the list is showing)
   acUpdate(S.ac.on);
