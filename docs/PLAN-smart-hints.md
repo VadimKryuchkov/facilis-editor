@@ -34,7 +34,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 3 Descriptions | done | 0.16.x (descriptions in `descs`) |
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
 | 5 Extras (template preview, folder picker, icon picker) | not started | — |
-| 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b new editing commands | done (6a) | 0.18.0 |
+| 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b new editing commands · 6c object info in tooltips | done (6a) | 0.18.0 |
 | 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | not started | — |
 | 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `POST /api/workspace/tabs`) | done | 0.17.0 |
 
@@ -119,6 +119,29 @@ Added beyond the original plan, in this branch:
    `preventDefault` does not work on it.
    **6b (next step)**: editing commands that have no keys yet — delete line, duplicate line,
    toggle comment, format, find in files — implement the commands first, then bind them.
+   **6c — object info in the tooltip** (added 27.12.2026). The editor already has a tooltip
+   element (`#tip`, 0.18.9) that follows the pointer while Ctrl is held over a Ctrl+click
+   reference. Widen it into the place that answers "what is this thing?" for the object under
+   the pointer, without a click:
+   - **entity_id** (`light.kitchen`, `sensor.laptop_cpu_temp` in any value position): the
+     current state, friendly name, unit and last change, from the live HA states. Today
+     `/api/states` returns only the entity ids (`ha::states` maps `entity_id`); it must also
+     hand back the compact state object — a second endpoint (`GET /api/states?full=1`) or an
+     extra map in the same answer, cached with the same 30 s age as the entity list.
+   - **service** (`light.turn_on`): what the service does — the description HA sends in
+     `get_services` (already loaded into `S.services`, the descriptions are dropped today).
+   - **schema key** (`name:`, `trigger:`, `condition:`): the dictionary description we already
+     keep in `H.descs` (used by the suggestion list's `#acDesc`) shown on hover over the key,
+     not only while typing.
+   - **references**: `!secret key` — whether the key exists in the secrets file (and which
+     file); `!include file` / `!include_dir_* folder` — exists or not, file size and mtime;
+     `filename:` — exists or not. Read-only facts, never the value of a secret.
+   - **problems**: a line that has a config-check error or a dictionary warning shows that
+     message in the tooltip, so the badge can be read without the errors panel.
+   Rules: one line of text for the tip, a second muted line for the detail; nothing is fetched
+   on hover — everything comes from data already loaded; the tip never shows a secret value;
+   no new element, reuse `#tip` and `refHoverAt`; the pointer must leave the object for the
+   tip to go away; a plain hover (no Ctrl) stays silent unless this is switched on in Settings.
 7. **Caret and scroll memory** (server-side state). Today only the list of open tabs and the
    active one survive a session (`localStorage["facilis.open"]` = `{tabs: [path], active: path}`),
    and every file opens at line 1. Two things to add:
