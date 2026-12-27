@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.2
+
+- **Editing commands no longer open the hints window.** After `Alt+Shift+F` (or delete line,
+  duplicate line, toggle comment) the suggestion list popped up over the result; the commands
+  now close it instead, and the next typed character brings it back as usual.
+
 ## 0.19.1
 
 - **Closing a tab is `Alt+W`, not `Ctrl+W`.** The browser keeps `Ctrl+W` for closing the whole

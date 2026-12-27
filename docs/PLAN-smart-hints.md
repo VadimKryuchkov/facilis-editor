@@ -24,6 +24,12 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 - **Trigger**: caret placement (including after Enter) with a ~1 s delay (to be tuned,
   then moved into settings). Enter on a fresh line is still a newline.
 - **No suggestions inside an unclosed quoted string** on the line.
+- **A Vim key set is rejected** (27.12.2026): modal editing (normal/insert/visual, sequences
+  like `dd`/`ciw`, motions, registers) is a separate editor subsystem, not another entry in
+  `KEYMAPS`, and it does not help the add-on get adopted by the community. Not planned.
+- **Editing commands never open the hints window** (27.12.2026): `delLine`, `dupLine`,
+  `toggleComment`, `format` set `S.acNoAuto` before `onEdit()`, so the list closes instead of
+  popping up; the next typed character behaves as before.
 
 ## Status (0.16.7, 27.12.2026)
 
@@ -230,6 +236,8 @@ Added beyond the original plan, in this branch:
 
 ## Not possible (verified)
 
+- `Ctrl+W` (close the editor tab) and `Ctrl+N` (new window): the browser keeps them before the
+  page sees a `keydown`. Close-tab is bound to `Alt+W` instead (0.19.1).
 - Localized descriptions of schema keys — HA does not ship them.
 - Validating an unsaved file as a whole — only blocks through WS `validate_config`
   (triggers/conditions/actions), and only saved configs through `check_config`.

@@ -2040,6 +2040,7 @@ function editCommand(kind) {
   pushUndo(tab);
   ta.value = r.text;
   ta.setSelectionRange(r.a, r.b == null ? r.a : r.b);
+  S.acNoAuto = true;   // a command is not typing: no hints window pops up after it
   onEdit();
 }
 
