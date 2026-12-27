@@ -8,7 +8,7 @@ Andere talen: [English](https://github.com/VadimKryuchkov/facilis-editor/blob/ma
 
 ## Mogelijkheden
 
-- Bestandsboom van de configuratiemap (verborgen bestanden, databases en logs worden verborgen), tabbladen, Ctrl+S, Ctrl+F, Ctrl+W.
+- Bestandsboom van de configuratiemap (verborgen bestanden, databases en logs worden verborgen), tabbladen, Ctrl+S, Ctrl+F, Alt+W.
 - Syntaxismarkering voor YAML en JSON; syntaxisfouten met regel en kolom zie je tijdens het typen.
 - Regelnummers, codevouwing, Tab/Shift+Tab (2 spaties), automatische inspringing na `key:` en `-`.
 - Ongeldige YAML of JSON wordt nooit opgeslagen; de fout verdwijnt zodra die is opgelost.

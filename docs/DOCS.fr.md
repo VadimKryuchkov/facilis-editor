@@ -8,7 +8,7 @@ Autres langues : [English](https://github.com/VadimKryuchkov/facilis-editor/blob
 
 ## Fonctionnalités
 
-- Arborescence du dossier de configuration (les fichiers cachés, les bases de données et les journaux sont masqués), onglets, Ctrl+S, Ctrl+F, Ctrl+W.
+- Arborescence du dossier de configuration (les fichiers cachés, les bases de données et les journaux sont masqués), onglets, Ctrl+S, Ctrl+F, Alt+W.
 - Coloration syntaxique YAML et JSON ; les erreurs de syntaxe, avec la ligne et la colonne, s’affichent pendant la frappe.
 - Numéros de ligne, pliage des blocs, Tab/Maj+Tab (2 espaces), indentation automatique après `key:` et `-`.
 - Un YAML ou un JSON invalide n’est jamais enregistré ; l’erreur disparaît dès qu’elle est corrigée.

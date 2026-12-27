@@ -696,6 +696,14 @@ global.__checkGotoTest = async () => {
   assert(M.actionForKey(ev({ ctrlKey:true, code:"KeyY" })) === "delLine", "idea ctrl+y deletes the line, not redo");
   assert(M.actionForKey(ev({ ctrlKey:true, code:"Slash" })) === "toggleComment", "idea ctrl+slash = comment");
   assert(M.actionForKey(ev({ ctrlKey:true, altKey:true, code:"KeyL" })) === "format", "idea ctrl+alt+l = format");
+  // Ctrl+W cannot be intercepted (the browser closes the window), so close-tab is Alt+W
+  for (const set of ["vscode", "idea"]) {
+    localStorage.setItem("facilis.keymap", set);
+    assert(M.keymap().closeTab === "alt+w", set + " closeTab is alt+w, not ctrl+w: " + M.keymap().closeTab);
+  }
+  localStorage.setItem("facilis.keymap", "vscode");
+  assert(M.actionForKey(ev({ ctrlKey:true, code:"KeyW" })) === null, "ctrl+w is not bound");
+  assert(M.actionForKey(ev({ altKey:true, code:"KeyW" })) === "closeTab", "alt+w closes the tab");
   // custom: first switch loads the whole default list, so every action has a key
   localStorage.setItem("facilis.keymap", "vscode");
   localStorage.setItem("facilis.keys", "");

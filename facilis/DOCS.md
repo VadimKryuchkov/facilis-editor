@@ -8,7 +8,7 @@ Translations: [Русский](https://github.com/VadimKryuchkov/facilis-editor/
 
 ## Features
 
-- File tree of the configuration folder (hidden files, databases and logs are hidden), tabs, Ctrl+S, Ctrl+F, Ctrl+W.
+- File tree of the configuration folder (hidden files, databases and logs are hidden), tabs, Ctrl+S, Ctrl+F, Alt+W.
 - YAML and JSON syntax highlighting; syntax errors with line and column are shown as you type.
 - Line numbers, code folding, Tab/Shift+Tab (2 spaces), auto-indent after `key:` and `-`.
 - Invalid YAML or JSON is never saved; the error clears as soon as it is fixed.

@@ -8,7 +8,7 @@ Andere Sprachen: [English](https://github.com/VadimKryuchkov/facilis-editor/blob
 
 ## Funktionen
 
-- Dateibaum des Konfigurationsordners (versteckte Dateien, Datenbanken und Logs werden ausgeblendet), Tabs, Ctrl+S, Ctrl+F, Ctrl+W.
+- Dateibaum des Konfigurationsordners (versteckte Dateien, Datenbanken und Logs werden ausgeblendet), Tabs, Ctrl+S, Ctrl+F, Alt+W.
 - Syntaxhervorhebung für YAML und JSON; Syntaxfehler mit Zeile und Spalte werden beim Tippen angezeigt.
 - Zeilennummern, Code-Faltung, Tab/Umschalt+Tab (2 Leerzeichen), automatische Einrückung nach `key:` und `-`.
 - Ungültiges YAML oder JSON wird nie gespeichert; der Fehler verschwindet, sobald er behoben ist.

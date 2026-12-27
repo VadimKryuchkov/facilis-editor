@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.1
+
+- **Closing a tab is `Alt+W`, not `Ctrl+W`.** The browser keeps `Ctrl+W` for closing the whole
+  window, so the key could never reach the editor; `Alt+W` works in both key sets and in
+  Custom. `Ctrl+W` is no longer listed as a binding.
+
 ## 0.19.0
 
 - **Phase 6b: editing commands with keys.** Four new actions, all in the shortcut list and in

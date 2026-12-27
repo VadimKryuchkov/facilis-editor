@@ -112,7 +112,7 @@ Added beyond the original plan, in this branch:
    - **5e Remaining extras**: template editor with live preview (`POST /api/template` works:
      `{{ 1 + 2 }}` → `3`), folder picker over `/api/tree`, image preview.
 6. **Hotkeys**: a shortcuts list, the core set already in the editor (Ctrl+S save, Ctrl+F
-   find, Ctrl+W close tab, Ctrl+Z/Y undo/redo, Ctrl+Space hints) plus what was missing:
+   find, Alt+W close tab, Ctrl+Z/Y undo/redo, Ctrl+Space hints) plus what was missing:
    go-to-line, next/previous tab, jump to the config check error.
    **Done (0.18.0)** with three key sets — VS Code (default), IntelliJ IDEA, custom (starts as
    a copy of the default list, one combination per action). The list opens on `Ctrl+Shift+P`

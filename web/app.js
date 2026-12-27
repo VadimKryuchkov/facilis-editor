@@ -2157,14 +2157,15 @@ const KEY_ACTIONS = [
 // A key written as "ctrl+shift+p" (lowercase, modifiers first). "none" = not bound.
 const KEYMAPS = {
   vscode: {
-    save: "ctrl+s", find: "ctrl+f", closeTab: "ctrl+w", undo: "ctrl+z", redo: "ctrl+y",
+    // the browser keeps Ctrl+W (closes the whole window), so closing a tab is Alt+W here
+    save: "ctrl+s", find: "ctrl+f", closeTab: "alt+w", undo: "ctrl+z", redo: "ctrl+y",
     hints: "ctrl+space", gotoLine: "ctrl+g", nextError: "f8", prevError: "shift+f8",
     nextTab: "ctrl+pagedown", prevTab: "ctrl+pageup", showShortcuts: "ctrl+shift+p",
     // IDEA's Ctrl+D (duplicate) is kept by the browser as a bookmark, so both sets use this one
     delLine: "ctrl+shift+k", dupLine: "alt+shift+arrowdown", toggleComment: "ctrl+slash", format: "alt+shift+f",
   },
   idea: {
-    save: "ctrl+s", find: "ctrl+f", closeTab: "ctrl+w", undo: "ctrl+z", redo: "ctrl+shift+z",
+    save: "ctrl+s", find: "ctrl+f", closeTab: "alt+w", undo: "ctrl+z", redo: "ctrl+shift+z",
     hints: "ctrl+space", gotoLine: "ctrl+g", nextError: "f2", prevError: "shift+f2",
     nextTab: "alt+arrowright", prevTab: "alt+arrowleft", showShortcuts: "ctrl+shift+p",
     delLine: "ctrl+y", dupLine: "alt+shift+arrowdown", toggleComment: "ctrl+slash", format: "ctrl+alt+l",
