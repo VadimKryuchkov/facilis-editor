@@ -85,6 +85,10 @@ Added beyond the original plan, in this branch:
    capped (say the last 200 files) so the map cannot grow forever; stale paths are harmless.
    The per-tab part is enough for the reload case; the per-path map also covers closing a tab
    and coming back later. Both are pure front end (`web/app.js`), no API change.
+   Scope: `localStorage` belongs to one browser profile on one device, so this is "same
+   browser continues" — a different browser or device starts at line 1, like the other editor
+   settings (theme, font, hints). Cross-device memory would need a small server-side store
+   under `/data` and is out of scope here.
 
 ## Not possible (verified)
 
