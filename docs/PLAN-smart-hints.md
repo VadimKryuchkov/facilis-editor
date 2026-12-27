@@ -36,6 +36,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 5 Extras (template preview, folder picker, icon picker) | not started | — |
 | 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b new editing commands · 6c object info in tooltips | done (6a) | 0.18.0 |
 | 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | not started | — |
+| 9 Find in files (replace?) — search across the whole config tree | not started | — |
 | 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `POST /api/workspace/tabs`) | done | 0.17.0 |
 
 Added beyond the original plan, in this branch:
@@ -197,6 +198,32 @@ Added beyond the original plan, in this branch:
      at runtime (`/api/custom-schemas`, `/api/lists`, `/api/states`), and what is known to be
      missing. Today this knowledge only lives in code comments and a short "How data is
      produced" paragraph.
+
+9. **Find in files** (added 27.12.2026). Today `Ctrl+F` searches only the active file
+   (`findJump`, the `#findBar` bar). What is missing is a search across the whole `/config`
+   tree, the way an IDE does it:
+   - **Search**: a query (plain text, with a case-sensitivity toggle from the start), matched
+     in every text file under `/config`, skipping the files that are never text or that the
+     editor must not read (binaries, the `image`/database blobs, and `.storage`/`.git`), and
+     respecting ignore rules the backend already applies. Results grouped by file with one
+     snippet line each (`file:line: text`), capped (e.g. 500 hits) so a one-letter query
+     cannot freeze the panel. Current file is searched first so its hits sort to the top.
+   - **Where**: a new endpoint `GET /api/find?q=…&case=0|1` (or `POST` for a long query list)
+     that walks the tree on a blocking thread, same auth guard as the other handlers, and
+     returns `[{path, hits: [{line, col, text}]}]`; the front end shows the results in a
+     panel (the left sidebar or a bottom panel) with keyboard navigation and Enter to jump
+     to that line in the editor — reusing the existing "open file at line" path
+     (`openFile` + caret placement already used by `gotoErrLine`/`gotoCheckKey`).
+   - **Replace — decide before building**: a replace-in-files is a destructive write across
+     many files at once; discuss whether it is wanted and, if yes, only as a dry run that
+     lists every file and line to be changed and requires an explicit confirmation before
+     writing, with one git commit per operation (the history already versions `/config`).
+     `
+`-free plain replace only; no regex at first.
+   - **Not a new shortcut by default**: find-in-files gets its own key only when 6b/6d
+     command work lands; until then it is a toolbar button, and the keymap list stays as is.
+   - **Out of scope for the first version**: regex, whole-word, glob filters, replace preview
+     with diff, searching inside history/git commits.
 
 ## Not possible (verified)
 
