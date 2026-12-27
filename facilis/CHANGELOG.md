@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.3
+
+- **Settings dialog is split into tabs**: *General* (theme, indent guides, font size, language,
+  suggestions) and *Shortcuts* (the key set selector plus the list of that set). A preset set
+  (VS Code, IDEA) is shown read-only; the custom set shows the same list with clickable
+  cells to rebind a combination.
+
 ## 0.18.2
 
 - **Ctrl+Space goes through the keymap**: the suggestions key was checked directly in the

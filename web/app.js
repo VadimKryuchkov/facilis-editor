@@ -1722,51 +1722,75 @@ function showSettings() {
   const hintsCb = el("input", { type: "checkbox" });
   hintsCb.checked = S.hints;
   hintsCb.addEventListener("change", () => { S.hints = hintsCb.checked; localStorage.setItem("facilis.hints", S.hints ? "1" : "0"); if (!S.hints) acClose(); });
+
   const kmSel = el("select", {},
     el("option", { value: "vscode" }, t("keymap_vscode")),
     el("option", { value: "idea" }, t("keymap_idea")),
     el("option", { value: "custom" }, t("keymap_custom")));
   kmSel.value = localStorage.getItem("facilis.keymap") || "vscode";
   const keysBox = el("div", { class: "keys-editor" });
-  // the custom list: one row per action, press a combination to bind it, ✕ to clear it
+  // the list of the set in effect: a preset is read-only, the custom one is editable
+  // (press a combination to bind it, ✕ to clear it)
   const drawKeys = () => {
     keysBox.innerHTML = "";
-    if (kmSel.value !== "custom") return;
     const map = keymap();
+    const editable = kmSel.value === "custom";
     for (const a of KEY_ACTIONS) {
-      const btn = el("button", { class: "key-cell", title: t("press_keys") },
-        map[a] && map[a] !== "none" ? prettyKey(map[a]) : "—");
-      btn.addEventListener("click", () => {
-        btn.textContent = "…";
-        btn.classList.add("listening");
-        const onKey = ev => {
-          if (ev.key === "Escape") { document.removeEventListener("keydown", onKey, true); btn.classList.remove("listening"); drawKeys(); return; }
-          ev.preventDefault(); ev.stopPropagation();
-          document.removeEventListener("keydown", onKey, true);
-          const cur = keymap();
-          cur[a] = keyId(ev);
-          localStorage.setItem("facilis.keys", JSON.stringify(cur));
-          btn.classList.remove("listening");
-          drawKeys();
-        };
-        document.addEventListener("keydown", onKey, true);
-      });
+      const k = map[a] && map[a] !== "none" ? prettyKey(map[a]) : "—";
+      let cell;
+      if (!editable) cell = el("span", { class: "shortcut-key" }, k);
+      else {
+        cell = el("button", { class: "key-cell", title: t("press_keys") }, k);
+        cell.addEventListener("click", () => {
+          cell.textContent = "…";
+          cell.classList.add("listening");
+          const onKey = ev => {
+            if (ev.key === "Escape") { document.removeEventListener("keydown", onKey, true); cell.classList.remove("listening"); drawKeys(); return; }
+            ev.preventDefault(); ev.stopPropagation();
+            document.removeEventListener("keydown", onKey, true);
+            const cur = keymap();
+            cur[a] = keyId(ev);
+            localStorage.setItem("facilis.keys", JSON.stringify(cur));
+            cell.classList.remove("listening");
+            drawKeys();
+          };
+          document.addEventListener("keydown", onKey, true);
+        });
+      }
       keysBox.append(el("div", { class: "shortcut-row" },
-        el("span", { class: "shortcut-name" }, t("key_" + a)), btn));
+        el("span", { class: "shortcut-name" }, t("key_" + a)), cell));
     }
   };
   kmSel.addEventListener("change", () => { setKeymap(kmSel.value); drawKeys(); });
-  const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } },
-    el("div", { class: "panel" },
-      el("h3", {}, t("settings")),
-      el("label", {}, t("theme")), themeSel,
-      el("label", {}, t("indent_guides")), indentSel,
-      el("label", {}, t("font_size")), fontSel,
-      el("label", {}, t("language")), langSel,
-      el("label", {}, t("hints")), hintsCb,
-      el("label", {}, t("keymap")), kmSel,
-      keysBox,
-      el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close")))));
+
+  const general = el("div", { class: "tab-body" },
+    el("label", {}, t("theme")), themeSel,
+    el("label", {}, t("indent_guides")), indentSel,
+    el("label", {}, t("font_size")), fontSel,
+    el("label", {}, t("language")), langSel,
+    el("label", {}, t("hints")), hintsCb);
+  const shortcutTab = el("div", { class: "tab-body" },
+    el("label", {}, t("keymap")), kmSel,
+    keysBox);
+
+  const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } });
+  const bodies = [general, shortcutTab];
+  const tabs = [
+    el("button", { class: "tab-btn" }, t("tab_general")),
+    el("button", { class: "tab-btn" }, t("tab_shortcuts")),
+  ];
+  const showTab = i => {
+    tabs.forEach((b, j) => b.classList.toggle("on", j === i));
+    bodies.forEach((b, j) => { b.classList.toggle("on", j === i); });
+  };
+  tabs.forEach((b, i) => b.addEventListener("click", () => showTab(i)));
+
+  overlay.append(el("div", { class: "panel settings" },
+    el("h3", {}, t("settings")),
+    el("div", { class: "tabs" }, ...tabs),
+    ...bodies,
+    el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close")))));
+  showTab(0);
   drawKeys();
   document.body.append(overlay);
 }

@@ -715,6 +715,13 @@ global.__checkGotoTest = async () => {
   localStorage.setItem("facilis.keymap", "vscode");
 }
 
+// --- Settings dialog: two tabs, the shortcut list follows the set chosen ---
+{
+  const src = appSrc;
+  assert(src.includes('t("tab_general")') && src.includes('t("tab_shortcuts")'), "settings has the two tab labels");
+  assert(/const editable = kmSel\.value === "custom"/.test(src), "presets are read-only, the custom set is editable");
+}
+
 // --- Problems walk (F8/F2): the open tab's own errors first, then the config check ---
 {
   const tab = M.newTab("packages/a.yaml", "a: 1\nb: 2\nc: 3\n");
