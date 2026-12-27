@@ -56,6 +56,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/api/restore", post(restore))
         .route("/api/check", post(check_ha))
         .route("/api/states", get(ha_states))
+        .route("/api/stat", post(ha_stat))
         .route("/api/lists", get(ha_lists))
         .route("/api/custom-schemas", get(custom_schemas))
         .route("/api/apply", post(ha_apply))
@@ -356,14 +357,51 @@ async fn ha_lists(State(st): State<Arc<AppState>>, info: Peer) -> Response {
     }
 }
 
-/// The list of entity_id values from Home Assistant (GET /api/states) for autocompletion.
+/// Entity ids and their compact state from Home Assistant (GET /api/states): the ids feed
+/// autocompletion, the states feed the hover tip.
 async fn ha_states(State(st): State<Arc<AppState>>, info: Peer) -> Response {
     guard!(info);
     let (base, token) = (st.ha_base.clone(), st.ha_token.clone());
     match block(move || ha::states(&base, &token)).await {
-        Ok(ids) => Json(serde_json::json!({ "entities": ids })).into_response(),
+        Ok(s) => Json(s).into_response(),
         Err(e) => e.into_response(),
     }
+}
+
+#[derive(Deserialize)]
+struct StatBody {
+    /// The paths to look at, relative to /config. The tip asks for a few at a time (after a
+    /// save, on file open), never on hover.
+    #[serde(default)]
+    paths: Vec<String>,
+    /// The secrets files whose key names to read, if any.
+    #[serde(default)]
+    secrets: Vec<String>,
+}
+
+/// POST /api/stat — existence, size and mtime of a few paths, plus the key names of the secrets
+/// files. Read-only; the values of the secrets are never returned.
+async fn ha_stat(State(st): State<Arc<AppState>>, info: Peer, body: Result<Json<StatBody>, axum::extract::rejection::JsonRejection>) -> Response {
+    guard!(info);
+    let b = match body {
+        Ok(Json(b)) => b,
+        Err(_) => return ApiError::new("bad_request").into_response(),
+    };
+    let root = st.root.clone();
+    let out = block(move || {
+        let mut paths = serde_json::Map::new();
+        for p in b.paths.iter().take(64) {
+            paths.insert(p.clone(), serde_json::to_value(fs::stat(&root, p)).unwrap_or(serde_json::Value::Null));
+        }
+        let mut secrets = serde_json::Map::new();
+        for s in b.secrets.iter().take(8) {
+            let mut keys = fs::secret_keys(&root, s);
+            keys.sort();
+            secrets.insert(s.clone(), serde_json::json!(keys));
+        }
+        serde_json::json!({ "paths": paths, "secretKeys": secrets })
+    }).await;
+    Json(out).into_response()
 }
 
 /// The workspace owner: the Home Assistant user id the Supervisor adds to every ingress

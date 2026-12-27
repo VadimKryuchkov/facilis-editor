@@ -40,7 +40,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 3 Descriptions | done | 0.16.x (descriptions in `descs`) |
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
 | 5 Extras (5a tags, 5c Ctrl+click done; 5b/5d/5f left) | in progress | 0.18.4, 0.19.3 |
-| 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b editing commands · 6c object info in tooltips | done (6a, 6b) | 0.18.0, 0.19.0 |
+| 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b editing commands · 6c object info in tooltips | done | 0.18.0, 0.19.0, 0.20.0 |
 | 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | not started | — |
 | 9 Find in files (replace?) — search across the whole config tree | not started | — |
 | 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `POST /api/workspace/tabs`) | done | 0.17.0 |
@@ -151,6 +151,10 @@ Added beyond the original plan, in this branch:
      `filename:` — exists or not. Read-only facts, never the value of a secret.
    - **problems**: a line that has a config-check error or a dictionary warning shows that
      message in the tooltip, so the badge can be read without the errors panel.
+   **Done (0.20.0)** — `hoverInfo` + `refHoverAt` in `web/app.js`, `S.states`,
+   `S.serviceDesc`, `S.statPaths`, `S.secretKeys`; `/api/states` returns `{entities, states}`,
+   `/api/lists` gained `service_desc`, new `POST /api/stat` (paths + secrets key names, never
+   values); Settings → Hover tips: `Hold Ctrl` (default) or `On hover`.
    Rules: one line of text for the tip, a second muted line for the detail; nothing is fetched
    on hover — everything comes from data already loaded; the tip never shows a secret value;
    no new element, reuse `#tip` and `refHoverAt`; the pointer must leave the object for the

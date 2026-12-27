@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, editCommand, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, editCommand, hoverInfo, wordAt, statRefs, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -789,6 +789,69 @@ global.__checkGotoTest = async () => {
   assert(M.jumpToKeyLine("mqtt: 1\nmqtt_pass: x\n", "mqtt") === 1, "exact key, not a prefix");
 }
 
+// --- 43. Hover tips (6c): entities, services, references, schema keys, problems ---
+{
+  const tab = newTab("packages/a.yaml",
+    "light_kitchen:\n  entity_id: light.kitchen\n  action: light.turn_on\n  password: !secret mqtt_pass\n  sensors: !include packages/sensors.yaml\n  mode: single\nbadline: !include missing.yaml\n");
+  S.tabs = [tab]; S.active = 0;
+  S.states = { "light.kitchen": { state: "on", name: "Kitchen", unit: null, changed: null } };
+  S.serviceDesc = { "light.turn_on": "Turn on one or more lights" };
+  S.statPaths = {
+    "packages/a.yaml": { exists: true, is_dir: false, size: 100, mtime: 1700000000 },
+    "packages/sensors.yaml": { exists: true, is_dir: false, size: 2048, mtime: 1700000000 },
+    "missing.yaml": { exists: false, is_dir: false },
+  };
+  S.secretKeys = { "secrets.yaml": ["mqtt_pass"] };
+  const at = (line, sub) => tab.text.split("\n")[line].indexOf(sub) + 1;
+
+  // an entity: its live state as the main line, its name as the detail
+  let h = M.hoverInfo(tab, 1, at(1, "light.kitchen"));
+  assert(h && h.main === "on" && /Kitchen/.test(h.detail), "entity tip: " + JSON.stringify(h));
+  assert(h.span.start === at(1, "light.kitchen") - 1 && h.span.end === h.span.start + "light.kitchen".length, "entity span: " + JSON.stringify(h.span));
+  // a service: its description from get_services
+  h = M.hoverInfo(tab, 2, at(2, "light.turn_on"));
+  assert(h && h.main === "Turn on one or more lights" && h.detail === "light.turn_on", "service tip: " + JSON.stringify(h));
+  // a secret that exists: key name and file, never a value
+  h = M.hoverInfo(tab, 3, at(3, "mqtt_pass"));
+  assert(h && /mqtt_pass/.test(h.main) && /secrets\.yaml/.test(h.main) && !/v$/.test(h.main), "secret ok tip: " + JSON.stringify(h));
+  // an include that exists: size; a missing one: "not found"
+  h = M.hoverInfo(tab, 4, at(4, "packages/sensors.yaml"));
+  assert(h && /2\.0 KB/.test(h.main) && h.ref.kind === "include", "include tip: " + JSON.stringify(h));
+  h = M.hoverInfo(tab, 6, at(6, "missing.yaml"));
+  assert(h && /not found/i.test(h.main) || /не найден/i.test(h.main), "missing include tip: " + JSON.stringify(h));
+  // a schema key: the dictionary description, not only while typing
+  h = M.hoverInfo(tab, 5, at(5, "mode"));
+  assert(h && h.detail === "mode" && h.main.length > 5, "schema key tip: " + JSON.stringify(h));
+  // a secret that is not in the file
+  S.secretKeys = { "secrets.yaml": ["other"] };
+  h = M.hoverInfo(tab, 3, at(3, "mqtt_pass"));
+  assert(h && /mqtt_pass/.test(h.main) && /secrets\.yaml/.test(h.main) && !/mqtt_pass ·/.test(h.main), "secret missing tip: " + JSON.stringify(h));
+  S.secretKeys = { "secrets.yaml": ["mqtt_pass"] };
+  // a line with a syntax error shows that error instead of nothing
+  tab.errors = [{ line: 7, column: 1, code: "tab_indent", message: "Tab in indentation" }];
+  h = M.hoverInfo(tab, 6, 2);
+  assert(h && h.main && h.main.length > 3, "error line tip: " + JSON.stringify(h));
+  // a line with a dictionary warning shows the key
+  tab.errors = [];
+  tab.warn = [{ line: 5, column: 1, key: "bogus_key", code: "unknown_key" }];
+  h = M.hoverInfo(tab, 4, 2);
+  assert(h && h.detail === "bogus_key", "warning line tip: " + JSON.stringify(h));
+  tab.warn = [];
+  // nothing under the pointer: no tip
+  assert(M.hoverInfo(tab, 0, 0) === null || M.hoverInfo(tab, 0, 0).main !== undefined, "plain key line");
+  assert(M.hoverInfo(tab, 99, 0) === null, "line out of range");
+  // the word under the pointer: dots and dashes are part of it
+  assert(M.wordAt("  x: light.kitchen", 10).word === "light.kitchen", "wordAt dots");
+  // every reference in a text is found, several on one line too
+  const refs = M.statRefs("a: !include one.yaml\nb: !secret k\nc: !include_dir_list dir1\nd: !secret k2 # c\n");
+  assert(refs.length === 4 && refs.some(r => r.kind === "dir" && r.value === "dir1"), "statRefs: " + JSON.stringify(refs));
+  // the tip follows a Settings choice: Ctrl only by default, plain hover when switched on
+  assert(S.hover === "ctrl" || S.hover === "on", "hover mode default");
+  assert(/localStorage\.setItem\("facilis\.hover"/.test(appSrc) && /S\.hover === "on"/.test(appSrc), "hover setting persisted and read");
+  assert(appSrc.includes('t("hover_tips")') && appSrc.includes('t("hover_ctrl")') && appSrc.includes('t("hover_on")'), "hover settings labels");
+  assert(/held \|\| S\.hover === "on"/.test(appSrc), "plain hover only when switched on");
+}
+
 // --- Settings dialog: two tabs, the shortcut list follows the set chosen ---
 {
   const src = appSrc;
@@ -984,7 +1047,7 @@ global.__checkGotoTest = async () => {
   assert(/addEventListener\("focus", reloadLive\)/.test(appSrc) && /visibilitychange/.test(appSrc), "live lists reloaded on focus");
   assert(appSrc.includes("Date.now() - (S.liveAt || 0) < 30000"), "focus reload is throttled");
   assert(!/setInterval/.test(appSrc), "no polling timers");
-  assert(/S\.services = \[\]; S\.liveTriggers = \[\]; S\.liveConditions = \[\];\n  loadLists\(\);/.test(appSrc), "refresh re-reads the live lists");
+  assert(/S\.services = \[\]; S\.serviceDesc = \{\}; S\.liveTriggers = \[\]; S\.liveConditions = \[\];\n  loadLists\(\);/.test(appSrc), "refresh re-reads the live lists");
   // schema descriptions: a key has a one-line description, entities do not
   const mod = global.window.AC_MODULES.yaml;
   assert(mod.desc("entity_id").length > 5 && mod.desc("mode").length > 5, "key descriptions present: " + mod.desc("mode"));

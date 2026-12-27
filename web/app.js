@@ -12,7 +12,12 @@ const S = {
   syntaxTimer: null,
   undoTimer: null,
   entities: [],    // entity_id values from Home Assistant for autocompletion
+  states: {},      // entity_id -> {state, name, unit, changed}: the hover tip
   services: [],    // service names (light.turn_on) from the live WebSocket API
+  serviceDesc: {}, // service name -> one-line description from get_services
+  statPaths: {},   // path -> {exists, is_dir, size, mtime, children} for the hover tip
+  secretKeys: {},  // secrets file -> its key names (never the values)
+  hover: "ctrl",   // hover tips: "ctrl" (with Ctrl held) or "on" (plain hover)
   liveTriggers: [], // trigger platforms of the installed version (light.turned_on)
   liveConditions: [],
   ac: { on: false, items: [], idx: 0, start: 0, end: 0, justAccepted: false },
@@ -436,7 +441,7 @@ function tipHide() {
 // outside), drop folders that are gone from the expanded set, and update the entity list.
 async function refreshTree() {
   S.dirCache.clear();
-  S.entities = [];
+  S.entities = []; S.states = {};
   for (const d of [...S.expanded]) {
     try { await loadDir(d); } catch (_) { S.expanded.delete(d); }
   }
@@ -486,7 +491,7 @@ async function refreshTree() {
   }
   renderTabs(); showEditor(); renderTree();
   // a device added while the panel was open: the live lists are re-read as well
-  S.services = []; S.liveTriggers = []; S.liveConditions = [];
+  S.services = []; S.serviceDesc = {}; S.liveTriggers = []; S.liveConditions = [];
   loadLists();
   if (refreshed.length) flash(t("refreshed_files", { n: refreshed.length }));
   else if (keptDirty.length) flash(t("refreshed_dirty", { n: keptDirty.length }), true);
@@ -781,6 +786,8 @@ function showEditor() {
   // a freshly opened file has no check yet: run it, so errors and dictionary warnings show up
   // before the first keystroke
   if (!tab.syntaxChecked) scheduleSyntax();
+  // and the reference facts for the hover tip (files, folders, secret key names)
+  scheduleStat(200);
 }
 
 // Config check badge in the status bar: a click forces a re-check
@@ -1101,6 +1108,7 @@ async function saveActive() {
     renderTabs(); renderStatus();
     flash(t("saved"));
     haTouched(tab.path); // config check after a save (one per series of edits)
+    scheduleStat();      // the reference facts may have changed with the edit
   } catch (e) {
     if (e.code === "syntax_error" && e.errors) { tab.errors = e.errors; renderStatus(); paintHighlight(); }
     flash(e.message, true);
@@ -1254,6 +1262,7 @@ async function loadEntities() {
   try {
     const r = await api("states");
     S.entities = (r.entities || []).map(x => x.toLowerCase());
+    S.states = r.states || {};
     S.liveAt = Date.now();
   } catch (_) { /* Home Assistant unreachable: autocompletion simply does not show up */ }
 }
@@ -1264,10 +1273,56 @@ async function loadLists() {
   try {
     const r = await api("lists");
     S.services = r.services || [];
+    S.serviceDesc = r.service_desc || {};
     S.liveTriggers = r.triggers || [];
     S.liveConditions = r.conditions || [];
     S.liveAt = Date.now();
   } catch (_) { /* HA unreachable: the static dictionaries stay in charge */ }
+}
+
+// Facts about the paths the open file refers to (!include, !include_dir_*, filename:) and the
+// key names of its secrets file. Asked on file open and after a save — never on hover.
+let statTimer = null;
+function scheduleStat(delay) {
+  clearTimeout(statTimer);
+  statTimer = setTimeout(refreshStat, delay == null ? 400 : delay);
+}
+
+// Every reference in a YAML text (the same shapes refToken recognises, all of them per line).
+function statRefs(text) {
+  const out = [];
+  for (const line of (text || "").split("\n")) {
+    let m;
+    const reSecret = /!(\S*secret\S*)[ \t]+([\w.-]+)/g;
+    while ((m = reSecret.exec(line))) {
+      const ref = { kind: "secret", value: m[2] };
+      if (m[1] !== "secret") ref.file = m[1];
+      out.push(ref);
+    }
+    const reInc = /!(include(?:_dir_(?:list|named|merge_list|merge_named))?)[ \t]+(\S+)/g;
+    while ((m = reInc.exec(line))) out.push({ kind: m[1] === "include" ? "include" : "dir", value: m[2].replace(/^['"]|['"]$/g, "") });
+    const reFile = /\bfilename:[ \t]+(\S+)/g;
+    while ((m = reFile.exec(line))) out.push({ kind: "file", value: m[1].replace(/^['"]|['"]$/g, "") });
+  }
+  return out;
+}
+
+async function refreshStat() {
+  const tab = S.tabs[S.active];
+  if (!tab || langOf(tab.path) !== "yaml") return;
+  const paths = new Set();
+  const secrets = new Set();
+  for (const ref of statRefs(tab.text)) {
+    if (ref.kind === "secret") for (const p of secretCandidates(ref)) secrets.add(p);
+    else for (const p of refCandidates(ref)) paths.add(p);
+  }
+  if (!paths.size && !secrets.size) return;
+  const body = { paths: [...paths].slice(0, 64), secrets: [...secrets].slice(0, 8) };
+  try {
+    const r = await api("stat", { method: "POST", body: JSON.stringify(body) });
+    Object.assign(S.statPaths, r.paths || {});
+    Object.assign(S.secretKeys, r.secretKeys || {});
+  } catch (_) { /* no stat data: the tip simply has no facts to add */ }
 }
 
 function entityWord(ta) {
@@ -1723,6 +1778,11 @@ function showSettings() {
   const hintsCb = el("input", { type: "checkbox" });
   hintsCb.checked = S.hints;
   hintsCb.addEventListener("change", () => { S.hints = hintsCb.checked; localStorage.setItem("facilis.hints", S.hints ? "1" : "0"); if (!S.hints) acClose(); });
+  const hoverSel = el("select", {},
+    el("option", { value: "ctrl" }, t("hover_ctrl")),
+    el("option", { value: "on" }, t("hover_on")));
+  hoverSel.value = S.hover;
+  hoverSel.addEventListener("change", () => { S.hover = hoverSel.value; localStorage.setItem("facilis.hover", S.hover); hideRefHover(); });
 
   const kmSel = el("select", {},
     el("option", { value: "vscode" }, t("keymap_vscode")),
@@ -1770,7 +1830,8 @@ function showSettings() {
     el("label", {}, t("indent_guides")), indentSel,
     el("label", {}, t("font_size")), fontSel,
     el("label", {}, t("language")), langSel,
-    el("label", {}, t("hints")), hintsCb);
+    el("label", {}, t("hints")), hintsCb,
+    el("label", {}, t("hover_tips")), hoverSel);
   const shortcutTab = el("div", { class: "tab-body" },
     el("label", {}, t("keymap")), kmSel,
     keysBox);
@@ -1852,31 +1913,117 @@ function refToken(line, col) {
   return null;
 }
 
-// Hover with Ctrl held: underline the reference under the pointer and switch to a hand cursor.
+// --- Hover tips (phase 6c): what is under the pointer, from data already loaded ---
+// The word under the pointer (entity ids, services, schema keys): letters, digits, _ . -
+function wordAt(line, col) {
+  let a = col, b = col;
+  while (a > 0 && /[A-Za-z0-9_.-]/.test(line[a - 1])) a--;
+  while (b < line.length && /[A-Za-z0-9_.-]/.test(line[b])) b++;
+  return { word: line.slice(a, b), start: a, end: b };
+}
+
+function sizeText(n) {
+  if (n == null) return "";
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  return (n / 1024 / 1024).toFixed(1) + " MB";
+}
+
+// What the tip says about a position: {main, detail, span:{start,end}, ref}. null = nothing to say.
+// Everything comes from S.states, S.serviceDesc, S.statPaths, S.secretKeys and the schema
+// descriptions — no request is made here.
+function hoverInfo(tab, lineNo, col) {
+  const line = (tab.text || "").split("\n")[lineNo];
+  if (line === undefined) return null;
+  // 1. a reference (!secret, !include*, filename:)
+  const ref = refToken(line, col);
+  if (ref) {
+    const span = { start: ref.start, end: ref.end };
+    const hint = t(ref.kind === "dir" ? "ref_tip_dir" : "ref_tip");
+    if (ref.kind === "secret") {
+      for (const p of secretCandidates(ref)) {
+        const keys = S.secretKeys[p];
+        if (keys && keys.includes(ref.value)) return { span, ref, main: t("tip_secret_ok", { key: ref.value, file: p }), detail: hint };
+      }
+      const tried = secretCandidates(ref);
+      if (tried.length && S.secretKeys[tried[0]]) return { span, ref, main: t("tip_secret_missing", { key: ref.value, file: tried[0] }), detail: hint };
+      return { span, ref, main: t("tip_secret_missing", { key: ref.value, file: tried[tried.length - 1] }), detail: hint };
+    }
+    for (const p of refCandidates(ref)) {
+      const st = S.statPaths[p];
+      if (st && st.exists) {
+        const main = st.is_dir
+          ? t("tip_dir", { path: p, n: st.children == null ? 0 : st.children })
+          : t("tip_file", { path: p, size: sizeText(st.size) });
+        return { span, ref, main, detail: st.mtime ? new Date(st.mtime * 1000).toLocaleString() + " · " + hint : hint };
+      }
+    }
+    const known = refCandidates(ref).find(p => S.statPaths[p]);
+    if (known) return { span, ref, main: t("tip_not_found", { path: known }), detail: hint };
+  }
+  // 2. a problem on this line (syntax error or a dictionary warning)
+  const err = (tab.errors || []).find(e => e.line === lineNo + 1);
+  if (err) {
+    const code = "syn_" + err.code;
+    return { main: t(code) !== code ? t(code) : t("syn_other"), detail: err.message || "" };
+  }
+  const warn = (tab.warn || []).find(w => w.line === lineNo + 1);
+  if (warn) return { main: t("warn_unknown_key"), detail: warn.key || "" };
+  // 3. an entity_id (its live state), a service (its description) or a schema key
+  const w = wordAt(line, col);
+  if (w.word) {
+    const low = w.word.toLowerCase();
+    const st = S.states[low];
+    if (st) {
+      const head = (st.state === "" ? "—" : st.state) + (st.unit ? " " + st.unit : "");
+      const parts = [];
+      if (st.name) parts.push(st.name);
+      if (st.changed) parts.push(t("tip_changed", { when: new Date(st.changed).toLocaleString() }));
+      return { main: head, detail: parts.join(" · "), span: { start: w.start, end: w.end } };
+    }
+    if (S.serviceDesc[low]) return { main: S.serviceDesc[low], detail: low, span: { start: w.start, end: w.end } };
+  }
+  const mod = acModule("yaml");
+  const km = /(?:^|\s)(?:-\s+)?([A-Za-z0-9_]+)\s*:/.exec(line);
+  if (mod && km) {
+    const kA = km.index + km[0].indexOf(km[1]), kB = kA + km[1].length;
+    if (col >= kA && col <= kB) {
+      const d = mod.desc(km[1]);
+      if (d) return { main: d, detail: km[1], span: { start: kA, end: kB } };
+    }
+  }
+  return null;
+}
+
+// Hover with Ctrl held (or a plain hover, when Settings says so): underline the object under
+// the pointer and show the tip. A reference keeps the Ctrl+click hint on its second line.
 function refHoverAt(e) {
   const ta = $("#editor"), box = $("#refHover");
   if (!ta || !box) return;
   const tab = S.tabs[S.active];
-  if (!(e.ctrlKey || e.metaKey) || !tab || langOf(tab.path) !== "yaml") { hideRefHover(); return; }
+  const held = e.ctrlKey || e.metaKey;
+  if (!(held || S.hover === "on") || !tab || langOf(tab.path) !== "yaml") { hideRefHover(); return; }
   const r = ta.getBoundingClientRect();
   const lh = parseFloat(getComputedStyle(ta).lineHeight) || 21;
   const cw = charWidth();
-  const line = Math.floor((e.clientY - r.top + ta.scrollTop - 10) / lh);
+  const lineNo = Math.floor((e.clientY - r.top + ta.scrollTop - 10) / lh);
   const col = Math.floor((e.clientX - r.left + ta.scrollLeft - 10) / cw);
-  const lines = ta.value.split("\n");
-  const ref = line >= 0 && line < lines.length ? refToken(lines[line], col) : null;
-  if (!ref) { hideRefHover(); return; }
-  box.style.display = "block";
-  box.style.left = (10 + ref.start * cw - ta.scrollLeft) + "px";
-  box.style.top = (10 + line * lh - ta.scrollTop) + "px";
-  box.style.width = ((ref.end - ref.start) * cw) + "px";
-  box.style.height = lh + "px";
-  ta.style.cursor = "pointer";
-  // the tip follows the pointer, kept inside the code area
+  const info = lineNo >= 0 ? hoverInfo(tab, lineNo, col) : null;
+  if (!info) { hideRefHover(); return; }
   const tip = $("#tip");
   if (!tip) return;
+  if (info.span) {
+    box.style.display = "block";
+    box.style.left = (10 + info.span.start * cw - ta.scrollLeft) + "px";
+    box.style.top = (10 + lineNo * lh - ta.scrollTop) + "px";
+    box.style.width = ((info.span.end - info.span.start) * cw) + "px";
+    box.style.height = lh + "px";
+  } else box.style.display = "none";
+  ta.style.cursor = info.ref ? "pointer" : "";
   const area = $("#codeArea").getBoundingClientRect();
-  tip.textContent = t(ref.kind === "dir" ? "ref_tip_dir" : "ref_tip");
+  tip.innerHTML = "";
+  tip.append(el("div", {}, info.main));
+  if (info.detail) tip.append(el("div", { class: "tip-detail" }, info.detail));
   tip.style.display = "block";
   // follows the pointer, clamped so it never leaves the code area
   const x = e.clientX - area.left + 14, y = e.clientY - area.top + 18;
@@ -2381,6 +2528,7 @@ function build() {
   }
   S.indent = localStorage.getItem("facilis.indent") || "lines";
   S.hints = localStorage.getItem("facilis.hints") === "1";
+  S.hover = localStorage.getItem("facilis.hover") === "on" ? "on" : "ctrl";
   document.documentElement.style.setProperty("--font-size", (localStorage.getItem("facilis.font") || "14") + "px");
   document.title = t("title");
 
@@ -2445,7 +2593,8 @@ function build() {
   const reloadLive = () => {
     if (Date.now() - (S.liveAt || 0) < 30000) return;
     S.liveAt = Date.now();   // a failed fetch must not hammer HA on every focus
-    S.entities = []; S.services = []; S.liveTriggers = []; S.liveConditions = [];
+    S.entities = []; S.states = {}; S.services = []; S.serviceDesc = {};
+    S.liveTriggers = []; S.liveConditions = [];
     loadEntities();
     loadLists();
   };

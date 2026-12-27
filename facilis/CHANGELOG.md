@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.20.0
+
+- **Phase 6c: hover tips.** Hover (with Ctrl held, or on plain hover when Settings → "Hover tips"
+  says so) and the tip answers "what is this?" for the object under the pointer, from data
+  already loaded — nothing is fetched on hover:
+  - **entity_id** (`light.kitchen`): the live state with its unit, then the friendly name and
+    the last change. `/api/states` now returns a compact state per entity next to the id list.
+  - **service** (`light.turn_on`): the description Home Assistant sends in `get_services`
+    (`/api/lists` gained `service_desc`).
+  - **reference** (`!secret key`, `!include file`, `!include_dir_* folder`, `filename:`): the
+    key is in the secrets file (or not), the file exists with its size and mtime (or not).
+    New `POST /api/stat` answers path facts and the **key names** of a secrets file — values
+    never leave the server. Asked on file open and after a save.
+  - **schema key** (`mode:`, `trigger:`): the dictionary description, now on hover as well as
+    in the suggestion list.
+  - **problem**: a line with a syntax error or a dictionary warning shows that message.
+- **Settings → Hover tips**: `Hold Ctrl` (default, the previous behaviour) or `On hover`.
+
 ## 0.19.3
 
 - **Phase 5a: YAML tags as value hints, only where the schema allows them.** Type `!` after a

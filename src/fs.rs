@@ -191,6 +191,53 @@ pub fn list(root: &Path, rel: &str) -> Result<Vec<Entry>, ApiError> {
     Ok(out)
 }
 
+/// Facts about a path for the hover tip: does it exist, is it a folder, how big and how old.
+/// Read-only; a path that is excluded or escapes the root is simply reported as missing.
+#[derive(Debug, Serialize, PartialEq, Default)]
+pub struct StatInfo {
+    pub exists: bool,
+    pub is_dir: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mtime: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub children: Option<usize>,
+}
+
+pub fn stat(root: &Path, rel: &str) -> StatInfo {
+    let Ok((_, p)) = resolve(root, rel) else { return StatInfo::default() };
+    let Ok(md) = fs::metadata(&p) else { return StatInfo::default() };
+    let mtime = md.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs());
+    if md.is_dir() {
+        let children = fs::read_dir(&p).map(|it| it.flatten().count()).ok();
+        StatInfo { exists: true, is_dir: true, size: None, mtime, children }
+    } else {
+        StatInfo { exists: true, is_dir: false, size: Some(md.len()), mtime, children: None }
+    }
+}
+
+/// The top-level keys of a secrets file — names only, never the values (the hover tip says
+/// whether the key exists, and a secret must not leave the server in a tip).
+pub fn secret_keys(root: &Path, rel: &str) -> Vec<String> {
+    let Ok((_, p)) = resolve(root, rel) else { return Vec::new() };
+    let Ok(bytes) = fs::read(&p) else { return Vec::new() };
+    let Ok(text) = String::from_utf8(bytes) else { return Vec::new() };
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines() {
+        if line.starts_with(char::is_whitespace) || line.trim().is_empty() || line.trim_start().starts_with('#') {
+            continue;
+        }
+        if let Some((k, _)) = line.split_once(':') {
+            let k = k.trim().trim_matches('"').trim_matches('\'');
+            if !k.is_empty() {
+                out.push(k.to_string());
+            }
+        }
+    }
+    out
+}
+
 pub fn read(root: &Path, rel: &str) -> Result<String, ApiError> {
     let (_, p) = resolve(root, rel)?;
     if p.is_dir() {
@@ -476,5 +523,36 @@ mod tests {
     fn read_dir_is_bad_request() {
         let d = setup();
         assert_eq!(read(d.path(), "packages").unwrap_err().code, "bad_request");
+    }
+
+    #[test]
+    fn stat_reports_existence_size_and_folder() {
+        let d = setup();
+        let f = stat(d.path(), "secrets.yaml");
+        assert!(f.exists && !f.is_dir);
+        assert_eq!(f.size, Some(5), "k: v\\n");
+        assert!(f.mtime.is_some());
+        assert_eq!(f.children, None);
+        let dir = stat(d.path(), "packages");
+        assert!(dir.exists && dir.is_dir);
+        assert_eq!(dir.size, None);
+        assert_eq!(dir.children, Some(1));
+        // a missing path, an excluded one and one outside the root are all "no such thing"
+        for p in ["nope.yaml", ".storage/core", "../etc/passwd", "home-assistant_v2.db"] {
+            let s = stat(d.path(), p);
+            assert!(!s.exists, "{p} must not exist");
+            assert_eq!(s.is_dir, false);
+        }
+    }
+
+    #[test]
+    fn secret_keys_are_names_only() {
+        let d = setup();
+        fs::write(d.path().join("secrets.yaml"), "# comment\napi_key: super-secret\n  nested: x\n'quoted': 1\nempty:\n").unwrap();
+        let keys = secret_keys(d.path(), "secrets.yaml");
+        assert_eq!(keys, vec!["api_key".to_string(), "quoted".to_string(), "empty".to_string()]);
+        assert!(!keys.iter().any(|k| k.contains("super")), "values never appear");
+        assert!(secret_keys(d.path(), "missing.yaml").is_empty());
+        assert!(secret_keys(d.path(), "../secrets.yaml").is_empty());
     }
 }

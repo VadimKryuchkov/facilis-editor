@@ -66,6 +66,7 @@ aside { width: 260px; min-width: 180px; display: flex; flex-direction: column; b
 #highlight { pointer-events: none; overflow: hidden; color: var(--fg); }
 #refHover { position: absolute; display: none; pointer-events: none; z-index: 2; border-bottom: 1px dotted var(--accent); background: rgba(145,167,220,.12); }
 #tip { position: absolute; display: none; pointer-events: none; z-index: 5; max-width: 260px; padding: 4px 8px; font: 12px/1.4 system-ui, sans-serif; color: var(--fg); background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+#tip .tip-detail { color: var(--muted); }
 #highlight .errline { background: rgba(255,122,122,.16); display: inline-block; min-width: 100%; }
 #editor { background: transparent; color: transparent; caret-color: var(--fg); resize: none; outline: none; }
 #editor::selection { background: rgba(145,167,220,.35); }

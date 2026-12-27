@@ -65,11 +65,14 @@ pub fn apply(base_url: &str, token: &str, mode: &str) -> Result<(), ApiError> {
 
 /// What the live Home Assistant WebSocket API knows: every service name and the trigger and
 /// condition platforms (new-style names like `light.turned_on` included) of the installed version.
+/// `service_desc` carries the one-line service description HA sends in get_services (for the
+/// hover tip) — only services that have one.
 #[derive(Debug, Serialize, PartialEq, Default)]
 pub struct HaLists {
     pub services: Vec<String>,
     pub triggers: Vec<String>,
     pub conditions: Vec<String>,
+    pub service_desc: std::collections::BTreeMap<String, String>,
 }
 
 /// The WebSocket URL next to the REST base: `http://host/core/api` -> `ws://host/core/api/websocket`
@@ -126,8 +129,14 @@ pub fn lists(base_url: &str, token: &str) -> Result<HaLists, ApiError> {
                     if let Some(map) = v.get("result").and_then(|x| x.as_object()) {
                         for (domain, svcs) in map {
                             if let Some(o) = svcs.as_object() {
-                                for name in o.keys() {
+                                for (name, svc) in o {
                                     out.services.push(format!("{domain}.{name}"));
+                                    if let Some(d) = svc.get("description").and_then(|x| x.as_str()) {
+                                        let d = d.trim();
+                                        if !d.is_empty() {
+                                            out.service_desc.insert(format!("{domain}.{name}"), d.to_string());
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -156,8 +165,39 @@ pub fn lists(base_url: &str, token: &str) -> Result<HaLists, ApiError> {
     Ok(out)
 }
 
-/// GET <base>/states with SUPERVISOR_TOKEN → the list of entity_id values (for autocompletion).
-pub fn states(base_url: &str, token: &str) -> Result<Vec<String>, ApiError> {
+/// The compact state of one entity for the hover tip: what it is right now, its friendly name,
+/// its unit and when it last changed. Never the full attribute map — the tip needs one line.
+#[derive(Debug, Serialize, PartialEq, Clone, Default)]
+pub struct EntityState {
+    pub state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed: Option<String>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Default)]
+pub struct StatesInfo {
+    pub entities: Vec<String>,
+    pub states: std::collections::BTreeMap<String, EntityState>,
+}
+
+fn one_line(s: &str, max: usize) -> String {
+    let t = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    if t.chars().count() <= max {
+        t
+    } else {
+        let mut out: String = t.chars().take(max).collect();
+        out.push('…');
+        out
+    }
+}
+
+/// GET <base>/states with SUPERVISOR_TOKEN → the entity ids (for autocompletion) and the compact
+/// state of each entity (for the hover tip).
+pub fn states(base_url: &str, token: &str) -> Result<StatesInfo, ApiError> {
     if token.is_empty() {
         return Err(ApiError::new("check_unavailable"));
     }
@@ -174,13 +214,24 @@ pub fn states(base_url: &str, token: &str) -> Result<Vec<String>, ApiError> {
             }
         })?;
     let body: serde_json::Value = resp.into_json().map_err(|_| ApiError::new("check_failed"))?;
-    let mut out: Vec<String> = body
-        .as_array()
-        .ok_or_else(|| ApiError::new("check_failed"))?
-        .iter()
-        .filter_map(|v| v.get("entity_id").and_then(|x| x.as_str()).map(|x| x.to_string()))
-        .collect();
-    out.sort();
+    let mut out = StatesInfo::default();
+    for v in body.as_array().ok_or_else(|| ApiError::new("check_failed"))? {
+        let Some(id) = v.get("entity_id").and_then(|x| x.as_str()) else { continue };
+        let st = v.get("state").and_then(|x| x.as_str()).unwrap_or("");
+        let attrs = v.get("attributes");
+        let s = |k: &str| attrs.and_then(|a| a.get(k)).and_then(|x| x.as_str()).map(|x| x.trim().to_string()).filter(|x| !x.is_empty());
+        out.states.insert(
+            id.to_string(),
+            EntityState {
+                state: one_line(st, 80),
+                name: s("friendly_name").map(|x| one_line(&x, 80)),
+                unit: s("unit_of_measurement").map(|x| one_line(&x, 24)),
+                changed: v.get("last_changed").and_then(|x| x.as_str()).map(|x| x.to_string()),
+            },
+        );
+        out.entities.push(id.to_string());
+    }
+    out.entities.sort();
     Ok(out)
 }
 
@@ -235,9 +286,27 @@ mod tests {
 
     #[test]
     fn states_parses_entity_ids() {
-        let base = serve_once("200 OK", r#"[{"entity_id":"sensor.b"},{"entity_id":"light.a"},{"foo":1}]"#);
-        let ids = states(&base, "tok").unwrap();
-        assert_eq!(ids, vec!["light.a".to_string(), "sensor.b".to_string()]);
+        let base = serve_once("200 OK", r#"[{"entity_id":"sensor.b","state":"21.5","attributes":{"friendly_name":"Temp","unit_of_measurement":"°C"},"last_changed":"2026-12-27T10:00:00+00:00"},{"entity_id":"light.a","state":"on","attributes":{}},{"foo":1}]"#);
+        let info = states(&base, "tok").unwrap();
+        assert_eq!(info.entities, vec!["light.a".to_string(), "sensor.b".to_string()]);
+        let s = &info.states["sensor.b"];
+        assert_eq!(s.state, "21.5");
+        assert_eq!(s.name.as_deref(), Some("Temp"));
+        assert_eq!(s.unit.as_deref(), Some("°C"));
+        assert_eq!(s.changed.as_deref(), Some("2026-12-27T10:00:00+00:00"));
+        // an entity without attributes still has a state, and no name/unit
+        let l = &info.states["light.a"];
+        assert_eq!(l.state, "on");
+        assert!(l.name.is_none() && l.unit.is_none() && l.changed.is_none());
+    }
+
+    #[test]
+    fn state_text_is_one_line_and_capped() {
+        assert_eq!(one_line("  a\n  b\tc ", 20), "a b c");
+        let long = "x".repeat(200);
+        let capped = one_line(&long, 80);
+        assert_eq!(capped.chars().count(), 81, "80 chars plus the ellipsis");
+        assert!(capped.ends_with('…'));
     }
 
     #[test]
