@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.1
+
+- **F8 / F2 walks every problem, not only the config check**: the open tab's own entries come
+  first (syntax errors and dictionary warnings), then the config check of the whole
+  configuration; the next or previous one wins and the walk wraps around. A place named twice
+  (a syntax error that also shows up in the config check) is one entry.
+
 ## 0.18.0
 
 - **Keyboard shortcut sets**: `VS Code` (default), `IntelliJ IDEA`, and a **custom** set that

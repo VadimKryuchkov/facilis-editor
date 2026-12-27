@@ -2015,22 +2015,49 @@ function gotoLinePrompt() {
   });
 }
 
-// F8 / F2: jump to the next (dir 1) or previous (dir -1) config check entry, wrapping around.
-// Entries without a file are skipped; a jump opens the file when it is not open yet.
+// F8 / F2: one walk over every problem the editor knows about. The entries of the open tab
+// come first (syntax errors, dictionary warnings, its config check lines), then the config
+// check of the whole configuration; the next (dir 1) or previous (dir -1) entry wins.
+// The walk wraps around; entries without a line are skipped.
+function problemList() {
+  const tab = S.tabs[S.active];
+  const out = [];
+  if (tab) {
+    for (const e of tab.errors || []) out.push({ file: tab.path, line: e.line, kind: "syntax" });
+    for (const w of tab.warn || []) out.push({ file: tab.path, line: w.line, kind: "warn" });
+  }
+  for (const e of checkErrors()) if (e.file && e.line > 0) out.push({ file: e.file, line: e.line, col: e.col, kind: "check" });
+  for (const e of checkWarnings()) if (e.file && e.line > 0) out.push({ file: e.file, line: e.line, col: e.col, kind: "check" });
+  // same place named twice (a syntax error is also a config check line): one entry
+  const seen = new Set();
+  return out.filter(p => {
+    const k = p.file + ":" + p.line;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).sort((a, b) => (a.file === b.file ? a.line - b.line : (a.file < b.file ? -1 : 1)));
+}
+
 function nextCheckError(dir) {
-  const all = checkErrors().filter(e => e.file && e.line > 0);
+  const all = problemList();
   if (!all.length) { uiAlert(t("no_check_errors")); return; }
   const ta = $("#editor"), tab = S.tabs[S.active];
   const curLine = ta ? ta.value.slice(0, ta.selectionStart).split("\n").length : 0;
   const curPath = tab ? tab.path : "";
-  const idx = all.findIndex(e => e.file === curPath && e.line >= curLine);
+  // the open tab is always the first block of the list: entries of this file come first
+  const here = all.filter(p => p.file === curPath);
+  const rest = all.filter(p => p.file !== curPath);
+  const ordered = here.concat(rest);
   let next;
-  if (idx < 0) next = dir > 0 ? 0 : all.length - 1;
-  else if (dir > 0) next = (idx + 1) % all.length;
-  else next = (idx - 1 + all.length) % all.length;
-  // when the caret is already past the last error on this file, wrap to the first/last
-  const e = all[next];
-  gotoCheckError(e);
+  if (dir > 0) {
+    next = ordered.find(p => p.file === curPath && p.line > curLine) || (ordered.find(p => p.file !== curPath)) || ordered[0];
+  } else {
+    const before = ordered.filter(p => p.file === curPath && p.line < curLine);
+    next = before.length ? before[before.length - 1]
+      : (ordered.filter(p => p.file !== curPath).pop() || ordered[ordered.length - 1]);
+  }
+  if (next.file === curPath && next.line > 0) gotoErrLine(next.line);
+  else gotoCheckError(next);
 }
 
 // Ctrl+PageDown / Alt+→: switch to the next (dir 1) or previous (dir -1) open tab.

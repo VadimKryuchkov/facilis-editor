@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -713,6 +713,26 @@ global.__checkGotoTest = async () => {
   assert(M.prettyKey("f8") === "F8", "prettyKey f8");
   // back to the default profile
   localStorage.setItem("facilis.keymap", "vscode");
+}
+
+// --- Problems walk (F8/F2): the open tab's own errors first, then the config check ---
+{
+  const tab = M.newTab("packages/a.yaml", "a: 1\nb: 2\nc: 3\n");
+  tab.errors = [{ line: 2, column: 1, code: "tab_indent", message: "tab" }];
+  tab.warn = [{ line: 3, column: 1, key: "bogus", code: "unknown_key", message: "bogus" }];
+  S.tabs = [tab]; S.active = 0;
+  S.haCheck = { result: "invalid", errors: "Invalid config for 'x' at packages/b.yaml, line 4: bad\n", warnings: null };
+  const list = M.problemList();
+  assert(list.length === 3, "problemList size: " + JSON.stringify(list));
+  assert(list[0].file === "packages/a.yaml" && list[0].line === 2 && list[0].kind === "syntax", "own syntax error first: " + JSON.stringify(list[0]));
+  assert(list[1].kind === "warn" && list[1].line === 3, "own dictionary warning second: " + JSON.stringify(list[1]));
+  assert(list[2].file === "packages/b.yaml" && list[2].kind === "check", "config check entry third: " + JSON.stringify(list[2]));
+  // a syntax error that also shows up in the config check is one entry, not two
+  S.haCheck = { result: "invalid", errors: "Invalid config for 'x' at packages/a.yaml, line 2: bad\n", warnings: null };
+  const list2 = M.problemList();
+  assert(list2.filter(p => p.file === "packages/a.yaml" && p.line === 2).length === 1, "dedupe same place: " + JSON.stringify(list2));
+  S.haCheck = null;
+  S.tabs = [M.newTab("x.yaml", "a: 1\n")]; S.active = 0;
 }
 
 // --- 40. Autocompletion only in YAML: no module for the language means no suggestions ---
