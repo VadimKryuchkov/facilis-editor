@@ -2,6 +2,10 @@
 
 Issues and pull requests are welcome.
 
+Read [docs/DEVELOPING.md](docs/DEVELOPING.md) first: it maps the code, lists the HTTP API and
+shows where the data behind hints and hover tips comes from. The working plan is
+[docs/PLAN-smart-hints.md](docs/PLAN-smart-hints.md).
+
 ## Reporting a problem
 
 Open an issue with the app version, the Home Assistant version and the app log

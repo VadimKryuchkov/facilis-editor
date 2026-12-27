@@ -93,7 +93,7 @@ Images are built and published by the **Build image** workflow on every publishe
 | `src/` | Rust crate: HTTP API and static files (`main.rs`), file access (`fs.rs`), YAML/JSON syntax (`syntax.rs`), git history (`git.rs`), Home Assistant API (`ha.rs`), custom integration schemas (`schema.rs`), per-user workspace (`workspace.rs`) |
 | `web/` | Front end: `index.html`, `app.js`, `i18n.js`, `style.css`, one autocompletion module per language (`ac-yaml.js`) and the generated dictionaries `ha-schema.js` (Home Assistant keys from the JSON Schema, MIT) and `app-schemas.js` (zigbee2mqtt) — embedded into the binary |
 | `facilis/` | The Home Assistant app: `config.yaml`, `Dockerfile`, `rootfs/` (s6 services, binaries, icon module), `apparmor.txt`, translations, `DOCS.md`, `CHANGELOG.md`, icons and logo |
-| `docs/` | Translated documentation (`DOCS.*.md`) and screenshots |
+| `docs/` | Translated documentation (`DOCS.*.md`), screenshots, the working plan (`PLAN-smart-hints.md`) and [developer notes](docs/DEVELOPING.md): architecture, HTTP API, where every hint comes from |
 | `tools/` | `build.sh` (both architectures), `front_test.js`, `ha_schema.py` and `app_schemas.py` (regenerate the dictionaries), icon and logo generators |
 | `.github/workflows/ci.yaml` | CI: hadolint, yamllint, ShellCheck, tests, builds for amd64 and aarch64 |
 | `.github/workflows/build.yaml` | On a release: builds the binary per architecture and publishes `ghcr.io/vadimkryuchkov/facilis` (amd64, aarch64, multi-arch manifest) |

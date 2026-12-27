@@ -253,6 +253,9 @@ Added beyond the original plan, in this branch:
 
 ## How data is produced and loaded
 
+The full developer picture — architecture, the HTTP API, every hint source, hover tips — is
+in [DEVELOPING.md](DEVELOPING.md); this section is only the short version.
+
 - `tools/ha_schema.py` runs **by hand / in CI, never at runtime**: it downloads the HA
   configuration JSON schema and writes `web/ha-schema.js` (keys, enum values, descriptions,
   and from phase 1 `kind`). Committed to the repository.
