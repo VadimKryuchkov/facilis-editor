@@ -29,7 +29,7 @@ Facilis Editor is a Home Assistant app (add-on) that opens a panel in the sideba
 - **Smart hints** (experimental, off by default): at the caret, the keys allowed there — Home Assistant's, zigbee2mqtt's, and those of the installed custom integrations — and the allowed values (booleans, enums, live entities, services, trigger and condition platforms). Ctrl+Space opens the list. Where the dictionary is complete, a key the schema does not know is flagged as a warning.
 - **Reload** (`homeassistant.reload_all`) and **Restart** from the status bar — only when the check passed and there are no unsaved changes.
 - **Version history in git** — every save is a commit; click the saved/modified badge for the history, a diff of any commit and restore of an earlier version.
-- **The workspace follows your Home Assistant user**: open tabs, the active tab and the caret position in every file are kept on the server (`/data/workspace.json`), so another device opens the same tabs at the same lines.
+- **The workspace follows your Home Assistant user**: open tabs, the active tab and the caret and scroll position in every file are kept on the server (`/data/workspace.json`), so another device opens the same tabs at the same lines.
 - **Entity autocompletion** from your Home Assistant, by substring of `entity_id`.
 - **Undo/redo** (Ctrl+Z / Ctrl+Shift+Z, works in the Russian keyboard layout), **find** in the file (Ctrl+F), **refresh** that reloads open clean tabs and asks before dropping unsaved edits.
 - **Python files** (`.py`): highlighting, folding, 4-space indent, editing and saving.
