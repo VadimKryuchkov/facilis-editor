@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.6
+
+- **Warnings from the config check are shown**: Home Assistant returns them in the same shape as
+  errors (an invalid option in a non-core integration, a missing platform, a failed package).
+  A valid config with warnings now shows `HA config: valid · warnings: 2` in the status bar;
+  a click opens the same list as for errors — place + message, clickable to jump to the line,
+  under a `warnings (N)` heading. Errors and warnings are parsed by one function
+  (`parseCheckText`).
+
 ## 0.16.5
 
 - **Duplicate keys inside a block are no longer reported on the wrong lines**: serde prefixes a

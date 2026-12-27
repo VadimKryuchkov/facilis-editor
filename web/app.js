@@ -721,10 +721,15 @@ function renderHaBadge(status) {
   const stale = haCheckedRev !== haRev || S.tabs.some(t2 => t2.text !== t2.saved);
   const recheck = () => checkHA({ force: true });
   const wrap = el("span", { class: "ha-block" });
+  const warns = parseCheckText(hc.warnings);
   if (hc.result === "valid") {
+    // warnings do not invalidate the config, but they are not nothing either: show the count
+    // and open the same list on click
+    const wn = warns.length ? " · " + t("warnings_n", { n: warns.length }) : "";
     wrap.append(el("span", { class: "ha-badge " + (stale ? "dim" : "ok") + " link",
-      title: stale ? t("check_stale_hint") : t("click_details"), onclick: recheck },
-      stIcon("ok", stale ? "dim" : "ok"), t("check_valid") + (stale ? " · " + t("check_stale") : "")));
+      title: stale ? t("check_stale_hint") : t("click_details"),
+      onclick: warns.length ? showCheckPopup : recheck },
+      stIcon("ok", stale ? "dim" : "ok"), t("check_valid") + wn + (stale ? " · " + t("check_stale") : "")));
   } else if (hc.result === "invalid") {
     wrap.append(el("span", { class: "ha-badge err link", title: t("click_details"), onclick: showCheckPopup },
       stIcon("err", "err"), t("check_invalid") + " ⓘ" + (stale ? " · " + t("check_stale") : "")));
@@ -862,8 +867,8 @@ function markActiveError() {
 //     in "/config/packages/x.yaml", line 5, column 25
 // (the YAML parser puts the message first and the place on the next line, so the place closes
 // the entry). A file is relative to /config; a message with no place stays a plain line.
-function checkErrors() {
-  const text = ((S.haCheck || {}).errors || "").replace(/\r/g, "");
+function parseCheckText(text) {
+  text = (text || "").replace(/\r/g, "");
   const out = [];
   let buf = [];
   const loc = /(?:in "([^"]+)", line (\d+)(?:, column (\d+))?|at ([^,\s:]+), line (\d+))/;
@@ -884,6 +889,10 @@ function checkErrors() {
   return out;
 }
 
+function checkErrors() {
+  return parseCheckText((S.haCheck || {}).errors);
+}
+
 // Open the file of a config check error and put the caret on its line.
 async function gotoCheckError(e) {
   if (e.file) {
@@ -893,21 +902,35 @@ async function gotoCheckError(e) {
   if (e.line > 0) gotoErrLine(e.line);
 }
 
+// The same shape as checkErrors(), for the warnings text.
+function checkWarnings() {
+  return parseCheckText((S.haCheck || {}).warnings);
+}
+
+function checkEntry(e, overlay) {
+  const pos = e.file ? e.file + ":" + e.line + (e.col ? ":" + e.col : "") : "";
+  return el("div", { class: "err-item" + (e.file ? " link" : ""), title: e.file ? t("click_details") : "",
+      onclick: e.file ? () => { overlay.remove(); gotoCheckError(e); } : null },
+    pos ? el("div", {}, el("b", {}, pos)) : null,
+    el("small", {}, e.message));
+}
+
 function showCheckPopup() {
   const hc = S.haCheck || {};
   const entries = checkErrors();
-  const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } },
-    el("div", { class: "panel" },
-      el("h3", {}, t("check_invalid")),
-      el("div", { class: "check-list" }, ...entries.map(e => {
-        const pos = e.file ? e.file + ":" + e.line + (e.col ? ":" + e.col : "") : "";
-        return el("div", { class: "err-item" + (e.file ? " link" : ""), title: e.file ? t("click_details") : "",
-            onclick: e.file ? () => { overlay.remove(); gotoCheckError(e); } : null },
-          pos ? el("div", {}, el("b", {}, pos)) : null,
-          el("small", {}, e.message));
-      })),
-      hc.warnings ? el("pre", { class: "diff" }, t("warnings") + ": " + hc.warnings) : null,
-      el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close")))));
+  const warns = checkWarnings();
+  // the overlay must exist before the entries are built: their handlers close it
+  const overlay = el("div", { class: "overlay" });
+  overlay.addEventListener("click", e => { if (e.target === overlay) overlay.remove(); });
+  const panel = el("div", { class: "panel" },
+    el("h3", {}, hc.result === "invalid" ? t("check_invalid") : t("check_valid")));
+  if (entries.length) panel.append(el("div", { class: "check-list" }, ...entries.map(e => checkEntry(e, overlay))));
+  if (warns.length) {
+    panel.append(el("h4", { class: "check-head" }, t("warnings") + " (" + warns.length + ")"));
+    panel.append(el("div", { class: "check-list" }, ...warns.map(e => checkEntry(e, overlay))));
+  }
+  panel.append(el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close"))));
+  overlay.append(panel);
   document.body.append(overlay);
 }
 

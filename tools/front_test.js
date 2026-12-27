@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, gotoCheckError, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -341,6 +341,14 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   S.haCheck = { result: "invalid", errors: "Something went wrong", warnings: null };
   const ce2 = M.checkErrors();
   assert(ce2.length === 1 && ce2[0].file === "" && ce2[0].message === "Something went wrong", "plain error: " + JSON.stringify(ce2));
+  // warnings: the same shape, a valid config with warnings shows the count and opens the list
+  S.haCheck = { result: "valid", errors: null, warnings: "Invalid config for 'mqtt' at packages/x.yaml, line 2: 'bogus_option' is an invalid option\n" };
+  const cw = M.checkWarnings();
+  assert(cw.length === 1 && cw[0].file === "packages/x.yaml" && cw[0].line === 2, "warnings parsed: " + JSON.stringify(cw));
+  assert(cw[0].message.includes("bogus_option"), "warning message: " + cw[0].message);
+  assert(appSrc.includes('t("warnings_n", { n: warns.length })'), "badge shows the warning count");
+  assert(appSrc.includes('warns.length ? showCheckPopup : recheck'), "clicking a warning badge opens the list");
+  assert(appSrc.includes('panel.append(el("h4", { class: "check-head" }'), "popup has a warnings section");
   S.haCheck = null;
   assert(appSrc.includes("renderHaBadge(status);"), "badge rendered with and without tab");
 }
