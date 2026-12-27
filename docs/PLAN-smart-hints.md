@@ -86,7 +86,8 @@ Added beyond the original plan, in this branch:
      on the editor's click resolves the path next to the current file first, then from
      `/config` (`config/` prefix stripped), and opens it — `secrets.yaml` at the key line,
      `!include` as a tab, `!include_dir_*` expands the folder in the tree. Plain click still
-     only places the caret.
+     only places the caret. Hovering with Ctrl held (0.18.6) underlines the reference and
+     shows a hand cursor (`refHoverAt`); the gesture is listed in the shortcut lists (0.18.5).
      On `!secret foo` open `secrets.yaml` at `foo:`; on
      `!include packages/x.yaml` open that file (and `!include_dir_*` opens the folder);
      on `filename:` values (media, tts, notify) open that file when it exists. Ctrl+click
