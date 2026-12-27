@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.19.0
+
+- **Phase 6b: editing commands with keys.** Four new actions, all in the shortcut list and in
+  all three key sets (VS Code / IDEA / custom):
+  - **Delete line** — `Ctrl+Shift+K` (VS Code), `Ctrl+Y` (IDEA). Removes every line the
+    selection touches and keeps the caret column.
+  - **Duplicate line** — `Alt+Shift+↓` in both sets. Repeats the selected lines below and puts
+    the caret on the copy.
+  - **Toggle comment** — `Ctrl+/` in both sets. Prefixes every non-empty line of the selection
+    with `# ` (YAML and Python) and strips it again on a second press; JSON has no comments and
+    is left alone.
+  - **Format document** — `Alt+Shift+F` (VS Code), `Ctrl+Alt+L` (IDEA). JSON is re-indented;
+    YAML only loses trailing blanks and gets a final newline — no YAML formatter is bundled.
+  All four push an undo snapshot first, so `Ctrl+Z` takes them back.
+
 ## 0.18.10
 
 - The Ctrl+hover tooltip on an `!include_dir_*` folder says "Ctrl+click opens the directory for

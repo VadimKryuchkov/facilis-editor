@@ -1975,6 +1975,74 @@ async function ctrlClickRef(e) {
   await openRef(ref);
 }
 
+// --- Editing commands (phase 6b): delete line, duplicate line, toggle comment, format ---
+// The lines touched by the selection: start/end are 0-based line indexes.
+function lineRange(v, a, b) {
+  const lines = v.split("\n");
+  const start = v.slice(0, a).split("\n").length - 1;
+  const end = v.slice(0, b > a ? b : a).split("\n").length - 1;
+  return { start, end: Math.min(end, lines.length - 1), lines };
+}
+function offsetOfLine(lines, i) {
+  return lines.slice(0, i).join("\n").length + (i ? 1 : 0);
+}
+function delLine(v, a, b) {
+  const { start, end, lines } = lineRange(v, a, b);
+  const col = a - offsetOfLine(lines, start);
+  lines.splice(start, end - start + 1);
+  const text = lines.join("\n");
+  // the caret keeps its column on the line that moves up into place
+  const lineStart = offsetOfLine(lines, start);
+  const here = (lines[start] || "").length;
+  return { text, a: Math.min(lineStart + Math.min(col, here), text.length) };
+}
+function dupLine(v, a, b) {
+  const { start, end, lines } = lineRange(v, a, b);
+  const col = a - offsetOfLine(lines, start);
+  const block = lines.slice(start, end + 1);
+  lines.splice(end + 1, 0, ...block);
+  return { text: lines.join("\n"), a: offsetOfLine(lines, end + 1) + col };
+}
+// "#" for YAML and Python; JSON has no comments, so nothing is done there.
+function toggleComment(v, a, b, lang) {
+  if (lang !== "yaml" && lang !== "py") return null;
+  const { start, end, lines } = lineRange(v, a, b);
+  const seg = lines.slice(start, end + 1);
+  const filled = seg.filter(l => l.trim());
+  const commented = filled.length > 0 && filled.every(l => /^\s*#/.test(l));
+  const out = seg.map(l => {
+    if (!l.trim()) return l;
+    return commented ? l.replace(/^(\s*)# ?/, "$1") : l.replace(/^(\s*)/, "$1# ");
+  });
+  lines.splice(start, end - start + 1, ...out);
+  return { text: lines.join("\n"), a, b };
+}
+// JSON is re-indented for real; YAML has no formatter dependency here — trailing blanks only.
+function formatDoc(v, lang) {
+  if (lang === "json") {
+    try { return JSON.stringify(JSON.parse(v), null, 2) + "\n"; } catch (_) { return null; }
+  }
+  // shortcut: no YAML formatter in the binary; only trailing whitespace and the final newline
+  return v.split("\n").map(l => l.replace(/[ \t]+$/, "")).join("\n").replace(/\n*$/, "\n");
+}
+
+function editCommand(kind) {
+  const ta = $("#editor"), tab = S.tabs[S.active];
+  if (!ta || !tab) return;
+  const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+  const lang = langOf(tab.path);
+  let r = null;
+  if (kind === "delLine") r = delLine(v, a, b);
+  else if (kind === "dupLine") r = dupLine(v, a, b);
+  else if (kind === "toggleComment") r = toggleComment(v, a, b, lang);
+  else if (kind === "format") { const f = formatDoc(v, lang); r = f === v ? null : { text: f, a: 0, b: 0 }; }
+  if (!r) return;
+  pushUndo(tab);
+  ta.value = r.text;
+  ta.setSelectionRange(r.a, r.b == null ? r.a : r.b);
+  onEdit();
+}
+
 // --- Tab / Shift+Tab / auto-indent in YAML ---
 function replaceRange(ta, start, end, text, selA, selB) {
   ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
@@ -2084,6 +2152,7 @@ function iconButton(kind, label, onclick, id) {
 const KEY_ACTIONS = [
   "save", "find", "closeTab", "undo", "redo", "hints", "gotoLine",
   "nextError", "prevError", "nextTab", "prevTab", "showShortcuts",
+  "delLine", "dupLine", "toggleComment", "format",
 ];
 // A key written as "ctrl+shift+p" (lowercase, modifiers first). "none" = not bound.
 const KEYMAPS = {
@@ -2091,11 +2160,14 @@ const KEYMAPS = {
     save: "ctrl+s", find: "ctrl+f", closeTab: "ctrl+w", undo: "ctrl+z", redo: "ctrl+y",
     hints: "ctrl+space", gotoLine: "ctrl+g", nextError: "f8", prevError: "shift+f8",
     nextTab: "ctrl+pagedown", prevTab: "ctrl+pageup", showShortcuts: "ctrl+shift+p",
+    // IDEA's Ctrl+D (duplicate) is kept by the browser as a bookmark, so both sets use this one
+    delLine: "ctrl+shift+k", dupLine: "alt+shift+arrowdown", toggleComment: "ctrl+slash", format: "alt+shift+f",
   },
   idea: {
     save: "ctrl+s", find: "ctrl+f", closeTab: "ctrl+w", undo: "ctrl+z", redo: "ctrl+shift+z",
     hints: "ctrl+space", gotoLine: "ctrl+g", nextError: "f2", prevError: "shift+f2",
     nextTab: "alt+arrowright", prevTab: "alt+arrowleft", showShortcuts: "ctrl+shift+p",
+    delLine: "ctrl+y", dupLine: "alt+shift+arrowdown", toggleComment: "ctrl+slash", format: "ctrl+alt+l",
   },
 };
 
@@ -2159,6 +2231,10 @@ function runAction(a) {
     case "nextTab": switchTab(1); break;
     case "prevTab": switchTab(-1); break;
     case "showShortcuts": showShortcuts(); break;
+    case "delLine": editCommand("delLine"); break;
+    case "dupLine": editCommand("dupLine"); break;
+    case "toggleComment": editCommand("toggleComment"); break;
+    case "format": editCommand("format"); break;
   }
 }
 

@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -693,7 +693,9 @@ global.__checkGotoTest = async () => {
   assert(M.actionForKey(ev({ altKey:true, code:"ArrowRight" })) === "nextTab", "idea alt+right = next tab");
   assert(M.actionForKey(ev({ altKey:true, code:"ArrowLeft" })) === "prevTab", "idea alt+left = prev tab");
   assert(M.actionForKey(ev({ ctrlKey:true, shiftKey:true, code:"KeyZ" })) === "redo", "idea ctrl+shift+z = redo");
-  assert(M.actionForKey(ev({ ctrlKey:true, code:"KeyY" })) === null, "idea ctrl+y is not redo");
+  assert(M.actionForKey(ev({ ctrlKey:true, code:"KeyY" })) === "delLine", "idea ctrl+y deletes the line, not redo");
+  assert(M.actionForKey(ev({ ctrlKey:true, code:"Slash" })) === "toggleComment", "idea ctrl+slash = comment");
+  assert(M.actionForKey(ev({ ctrlKey:true, altKey:true, code:"KeyL" })) === "format", "idea ctrl+alt+l = format");
   // custom: first switch loads the whole default list, so every action has a key
   localStorage.setItem("facilis.keymap", "vscode");
   localStorage.setItem("facilis.keys", "");
@@ -713,6 +715,34 @@ global.__checkGotoTest = async () => {
   assert(M.prettyKey("f8") === "F8", "prettyKey f8");
   // back to the default profile
   localStorage.setItem("facilis.keymap", "vscode");
+}
+
+// --- Editing commands (6b): delete/duplicate line, toggle comment, format ---
+{
+  const v = "a: 1\nb: 2\nc: 3";
+  // caret on line 2 (offset 6) with no selection: one line goes, the rest join without a blank
+  assert(M.delLine(v, 6, 6).text === "a: 1\nc: 3", "delLine one: " + JSON.stringify(M.delLine(v, 6, 6).text));
+  assert(M.delLine(v, 6, 6).a === 6, "delLine keeps the caret at the same column");
+  // last line goes: the text ends without a dangling newline
+  assert(M.delLine(v, 11, 11).text === "a: 1\nb: 2", "delLine last: " + JSON.stringify(M.delLine(v, 11, 11).text));
+  // a selection over two lines deletes both
+  assert(M.delLine(v, 1, 8).text === "c: 3", "delLine range: " + JSON.stringify(M.delLine(v, 1, 8).text));
+  // duplicate repeats the line below and puts the caret on the copy at the same column
+  const dup = M.dupLine(v, 8, 8);
+  assert(dup.text === "a: 1\nb: 2\nb: 2\nc: 3", "dupLine: " + JSON.stringify(dup.text));
+  assert(dup.a === 13, "dupLine caret: " + dup.a);
+  // a block of two lines duplicates as a block
+  assert(M.dupLine(v, 0, 8).text === "a: 1\nb: 2\na: 1\nb: 2\nc: 3", "dupLine block");
+  // comments: add to every non-empty line of the block, back on a second press
+  const c1 = M.toggleComment("a: 1\n\n  b: 2\n", 0, 11, "yaml");
+  assert(c1.text === "# a: 1\n\n  # b: 2\n", "toggleComment on: " + JSON.stringify(c1.text));
+  assert(M.toggleComment(c1.text, 0, c1.text.length, "yaml").text === "a: 1\n\n  b: 2\n", "toggleComment off");
+  assert(M.toggleComment("a: 1\n", 0, 4, "json") === null, "json has no comments");
+  // format: JSON is re-indented and re-ordered only by key order; broken JSON is left alone
+  assert(M.formatDoc('{"b":1,"a":[1,2]}', "json") === '{\n  "b": 1,\n  "a": [\n    1,\n    2\n  ]\n}\n', "formatDoc json");
+  assert(M.formatDoc("{oops", "json") === null, "broken json is not formatted");
+  const y = M.formatDoc("a: 1   \nb: 2\t\n", "yaml");
+  assert(y === "a: 1\nb: 2\n", "formatDoc yaml trims trailing blanks: " + JSON.stringify(y));
 }
 
 // --- Ctrl+click to the source: the reference under the caret column ---

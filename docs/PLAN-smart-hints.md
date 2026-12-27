@@ -34,7 +34,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 3 Descriptions | done | 0.16.x (descriptions in `descs`) |
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
 | 5 Extras (template preview, folder picker, icon picker) | not started | — |
-| 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b new editing commands · 6c object info in tooltips | done (6a) | 0.18.0 |
+| 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b editing commands · 6c object info in tooltips | done (6a, 6b) | 0.18.0, 0.19.0 |
 | 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | not started | — |
 | 9 Find in files (replace?) — search across the whole config tree | not started | — |
 | 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `POST /api/workspace/tabs`) | done | 0.17.0 |
@@ -118,9 +118,11 @@ Added beyond the original plan, in this branch:
    a copy of the default list, one combination per action). The list opens on `Ctrl+Shift+P`
    or the `?` toolbar button. `Ctrl+N` is not offered: the browser keeps it (new window) and
    `preventDefault` does not work on it.
-   **6b (next step)**: editing commands that have no keys yet — delete line, duplicate line,
-   toggle comment, format — implement the commands first, then bind them. **Find in files is
-   not a 6b command**: it is phase 9, and its key binding waits there too.
+   **6b — done (0.19.0)**: editing commands with keys — `delLine` (`Ctrl+Shift+K` / IDEA `Ctrl+Y`),
+   `dupLine` (`Alt+Shift+↓`), `toggleComment` (`Ctrl+/`, YAML and Python only), `format`
+   (`Alt+Shift+F` / IDEA `Ctrl+Alt+L`; JSON re-indented, YAML trims trailing blanks). All four
+   push an undo snapshot first. **Find in files is not a 6b command**: it is phase 9, and its
+   key binding waits there too.
    **6c — object info in the tooltip** (added 27.12.2026). The editor already has a tooltip
    element (`#tip`, 0.18.9) that follows the pointer while Ctrl is held over a Ctrl+click
    reference. Widen it into the place that answers "what is this thing?" for the object under
