@@ -13,6 +13,7 @@
 - 行号、代码折叠、Tab/Shift+Tab（2 个空格）、在 `key:` 和 `-` 之后自动缩进。
 - 无效的 YAML 或 JSON 不会保存；改好后错误立即消失。
 - 保存后自动检查 Home Assistant 配置；点击 **HA config: invalid** 查看错误，点击徽标可重新检查。
+- 智能提示（**设置**中的实验性选项）：光标处会列出此处允许的键——Home Assistant、zigbee2mqtt 以及已安装的自定义集成——并给出布尔字段、枚举值和实体的可选值；服务和触发/条件平台来自正在运行的 Home Assistant。Ctrl+Space 打开列表。在词典完整的地方（zigbee2mqtt、自定义集成），模式中不存在的键会显示为警告。
 - 从你的 Home Assistant 补全实体（`entity_id`）、撤销/重做（Ctrl+Z / Ctrl+Shift+Z）、缩进参考线、跟随应用的主题、恢复上次打开的标签页。
 - 版本历史：git 仓库位于 `/data/config.git`，每次保存都是一个提交。点击状态栏中的“已保存/已修改”徽标可查看历史、diff 并恢复旧版本。
 - 应用配置：**重新加载**（`homeassistant.reload_all`）或**重启** —— 只有在配置检查通过且没有未保存的修改时才可用。

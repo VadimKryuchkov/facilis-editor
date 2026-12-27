@@ -25,6 +25,30 @@ not offer entities). Moving the caret (including a newline) is the trigger.
   then moved into settings). Enter on a fresh line is still a newline.
 - **No suggestions inside an unclosed quoted string** on the line.
 
+## Status (0.16.7, 27.12.2026)
+
+| Phase | State | Shipped in |
+|---|---|---|
+| 1 Typed dictionary | done | 0.14.0–0.14.5 |
+| 2 Deeper context, list items, caret move | done | 0.14.6–0.14.9 |
+| 3 Descriptions | done | 0.16.x (descriptions in `descs`) |
+| 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
+| 5 Extras (template preview, folder picker, icon picker) | not started | — |
+| 6 Hotkeys (`?` list, go-to-line, new file, tab switch, jump to error) | not started | — |
+
+Added beyond the original plan, in this branch:
+
+- **Per-file dictionaries** (0.15.0): `zigbee2mqtt/configuration.yaml` from its own JSON Schema
+  (`tools/app_schemas.py` → `web/app-schemas.js`), matched by path regex.
+- **Custom integrations** (0.16.0): `src/schema.rs` parses voluptuous `CONFIG_SCHEMA` from the
+  installed `custom_components/*` at runtime, served by `GET /api/custom-schemas`.
+- **Live lists** (0.16.2, 0.16.3): services, trigger and condition platforms over the HA
+  WebSocket (`GET /api/lists`, one connection per panel open; re-read on focus, throttled 30 s).
+- **Unknown-key warnings** (0.16.7): only where the dictionary is closed — the table carries
+  `closed` (paths whose key list is exhaustive) and `extra` (keys the app writes itself, e.g.
+  z2m `version`); Home Assistant's own dictionary has no `closed` and never warns. Custom
+  integrations get `closed` only when their schema rejects unknown keys (no `ALLOW_EXTRA`).
+
 ## Phases
 
 1. **Typed dictionary** (foundation). `tools/ha_schema.py` emits a `kind` per key from the
