@@ -81,7 +81,13 @@ Added beyond the original plan, in this branch:
      `!include_dir_list` / `!include_dir_merge_list` → directories; `!secret <key>` → keys
      from `secrets.yaml` (parsed on the server, values never sent). Online read, no static
      copy of the user's files.
-   - **5c Ctrl+click to the source.** On `!secret foo` open `secrets.yaml` at `foo:`; on
+   - **5c Ctrl+click to the source.** **Done (0.18.4)**: `refToken(line, col)` recognises
+     `!secret key`, `!include file`, `!include_dir_* folder`, `filename: path`; `ctrlClickRef`
+     on the editor's click resolves the path next to the current file first, then from
+     `/config` (`config/` prefix stripped), and opens it — `secrets.yaml` at the key line,
+     `!include` as a tab, `!include_dir_*` expands the folder in the tree. Plain click still
+     only places the caret.
+     On `!secret foo` open `secrets.yaml` at `foo:`; on
      `!include packages/x.yaml` open that file (and `!include_dir_*` opens the folder);
      on `filename:` values (media, tts, notify) open that file when it exists. Ctrl+click
      only — a plain click still places the caret, so nothing gets in the way. Same mechanism

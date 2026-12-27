@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.4
+
+- **Ctrl+click goes to the source of a reference** in YAML: `!secret name` opens
+  `secrets.yaml` with the caret on that key, `!include file.yaml` opens that file,
+  `!include_dir_* folder` expands the folder in the tree, `filename: /config/...` opens the
+  file when it exists. Paths are looked up first next to the current file, then from
+  `/config`; a plain click is untouched (it only places the caret).
+
 ## 0.18.3
 
 - **Settings dialog is split into tabs**: *General* (theme, indent guides, font size, language,

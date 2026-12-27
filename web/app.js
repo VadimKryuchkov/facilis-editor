@@ -1823,6 +1823,87 @@ function findJump(dir) {
   syncGutter();
 }
 
+// --- Ctrl+click to the source of an include/secret/filename reference ---
+// The reference on a YAML line under the caret column: !secret key, !include file,
+// !include_dir_* folder, filename: path. Returns {kind, value} or null.
+function refToken(line, col) {
+  const hit = (m, lead) => {
+    const a = m.index + m[0].length - lead.length;
+    return col >= a && col <= m.index + m[0].length;
+  };
+  let m = /!secret[ \t]+([\w.-]+)/.exec(line);
+  if (m && hit(m, m[1])) return { kind: "secret", value: m[1] };
+  m = /!(include(?:_dir_(?:list|named|merge_list|merge_named))?)[ \t]+(\S+)/.exec(line);
+  if (m && hit(m, m[2])) return { kind: m[1] === "include" ? "include" : "dir", value: m[2].replace(/^['"]|['"]$/g, "") };
+  m = /\bfilename:[ \t]+(\S+)/.exec(line);
+  if (m && hit(m, m[1])) return { kind: "file", value: m[1].replace(/^['"]|['"]$/g, "") };
+  return null;
+}
+
+// Jump to the line of <key>: in a YAML file (secrets.yaml), caret at the line start.
+function jumpToKeyLine(text, key) {
+  const lines = text.split("\n");
+  const i = lines.findIndex(l => new RegExp("^" + key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*:").test(l));
+  return i < 0 ? 0 : i + 1;
+}
+
+// The file of a reference: relative to the current file's folder first, then to /config.
+// A filename: value is often written with the absolute /config prefix.
+function refCandidates(ref) {
+  const tab = S.tabs[S.active];
+  const dir = tab && tab.path.includes("/") ? tab.path.slice(0, tab.path.lastIndexOf("/")) : "";
+  const rel = ref.value.replace(/^\/+/, "").replace(/^config\//, "");
+  const out = [];
+  if (dir && !ref.value.startsWith("/")) out.push(dir + "/" + rel);
+  if (!out.includes(rel)) out.push(rel);
+  return out;
+}
+
+async function openRef(ref) {
+  if (ref.kind === "secret") {
+    try {
+      if (!S.tabs.some(t2 => t2.path === "secrets.yaml")) {
+        const data = await api("file?path=secrets.yaml");
+        S.tabs.push(newTab("secrets.yaml", data.text));
+      }
+      S.active = S.tabs.findIndex(t2 => t2.path === "secrets.yaml");
+      renderTabs();
+      showEditor();
+      renderTree();
+      const tab = S.tabs[S.active];
+      const line = jumpToKeyLine(tab.text, ref.value);
+      if (line) { tab.line = line; tab.col = 0; restoreCaret(tab); paintHighlight(); syncGutter(); drawDocScroll(); }
+      persistOpen();
+    } catch (e) { uiAlert(e.message); }
+    return;
+  }
+  if (ref.kind === "dir") {
+    for (const p of refCandidates(ref)) {
+      try { await loadDir(p); S.expanded.add(p); renderTree(); return; } catch (_) {}
+    }
+    return;
+  }
+  // include / filename: open the file when it exists
+  for (const p of refCandidates(ref)) {
+    if (S.tabs.some(t2 => t2.path === p)) { await openFile(p); return; }
+    try { await api("file?path=" + encodeURIComponent(p)); await openFile(p); return; } catch (_) {}
+  }
+}
+
+async function ctrlClickRef(e) {
+  const ta = $("#editor");
+  const tab = S.tabs[S.active];
+  if (!ta || !tab || langOf(tab.path) !== "yaml") return;
+  const pos = ta.selectionStart;
+  const ls = ta.value.lastIndexOf("\n", pos - 1) + 1;
+  const le = ta.value.indexOf("\n", pos);
+  const line = ta.value.slice(ls, le < 0 ? ta.value.length : le);
+  const ref = refToken(line, pos - ls);
+  if (!ref) return;
+  e.preventDefault();
+  await openRef(ref);
+}
+
 // --- Tab / Shift+Tab / auto-indent in YAML ---
 function replaceRange(ta, start, end, text, selA, selB) {
   ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
@@ -2180,7 +2261,7 @@ function build() {
         oninput: onEdit,
         onkeydown: e => handleKey($("#editor"), e),
         onkeyup: () => { markActiveError(); noteCaretSoon(); },
-        onclick: () => { markActiveError(); noteCaretSoon(); },
+        onclick: e => { markActiveError(); noteCaretSoon(); if (e.ctrlKey || e.metaKey) ctrlClickRef(e); },
         onselect: () => { markActiveError(); noteCaretSoon(); },
         onblur: () => setTimeout(acClose, 150),
         onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); drawDocScroll(); noteScroll(); } }),
