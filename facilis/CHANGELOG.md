@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.5
+
+- **Enter inserts a newline again**: on a complete value (`mode: single`) Enter no longer reopens
+  the list; the list reopens with **Ctrl+Space** at any position, or with Enter while the value
+  is still incomplete (`mode: `, `mode: q`).
+
 ## 0.14.4
 
 - **Arrows + Enter now insert the highlighted item**: in a value list the word is empty, and Enter

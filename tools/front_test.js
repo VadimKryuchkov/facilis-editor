@@ -707,10 +707,15 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   const second = S.ac.items[1];
   handleKey(curTa, ev({ key: "Enter" }));
   assert(curTa.value === "  mode: " + second, "enter inserts the highlighted value: " + JSON.stringify(curTa.value));
-  // Enter in the same value position reopens the list after a pick
+  // Enter on a complete value is a newline again, Ctrl+Space reopens the list
   curTa.selectionStart = curTa.selectionEnd = curTa.value.length;
   S.tabs[0].text = curTa.value; rebuildShow(S.tabs[0]);
-  assert(handleKey(curTa, ev({ key: "Enter" })) === true && S.ac.on === true && curTa.value === "  mode: " + second, "enter reopens the value list: " + JSON.stringify(curTa.value));
+  const nl = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(nl && curTa.value.startsWith("  mode: " + second + "\n"), "enter on a complete value is a newline: " + JSON.stringify(curTa.value));
+  curTa = mkTa("  mode: " + second, ("  mode: " + second).length);
+  S.tabs = [newTab("a.yaml", curTa.value)]; S.active = 0; rebuildShow(S.tabs[0]);
+  S.ac.on = false; S.ac.justAccepted = false;
+  assert(handleKey(curTa, ev({ key: " ", code: "Space", ctrlKey: true })) === true && S.ac.on === true, "ctrl+space reopens the list");
   S.ac.on = false;
   // a list that is showing stays on screen when the typed word is erased
   curTa = mkTa("triggers:\n  - trigger: state\n    ", 30);

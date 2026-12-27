@@ -1579,12 +1579,14 @@ function handleKey(ta, e) {
     return true;
   }
   if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && lang === "yaml") {
-    // caret inside the value of a key that has a fixed value set: Enter lists the values
+    // caret inside the value of a key that has a fixed value set and the value is not one of
+    // them yet: Enter lists the values. On a complete value Enter is a newline as usual.
     const mod = acModule("yaml");
     if (mod && mod.valuePosition && mod.valuePosition(ta) && acUpdate(true)) { e.preventDefault(); return true; }
-    // the list was closed with Esc (or a value was just picked) on a value that is already
-    // valid: Enter reopens the list instead of adding a newline
-    if (S.acDismissed && mod && mod.inValue && mod.inValue(ta) && acUpdate(true, true)) { e.preventDefault(); return true; }
+  }
+  // Ctrl+Space reopens the suggestion list for the current position, whatever it is
+  if ((e.ctrlKey || e.metaKey) && (e.code === "Space" || e.key === " ")) {
+    if (acUpdate(true, true)) { e.preventDefault(); return true; }
   }
   if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && (lang === "yaml" || lang === "json" || lang === "py")) {
     const ls = v.lastIndexOf("\n", a - 1) + 1;
