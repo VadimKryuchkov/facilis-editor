@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, gotoCheckError, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -325,8 +325,41 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(!/id: "toolbar"[\s\S]{0,600}check_config/.test(appSrc), "no check button in toolbar");
   assert(appSrc.includes("function renderHaBadge"), "ha badge function");
   assert(/function renderHaBadge[\s\S]{0,900}checkHA\(\{ force: true \}\)/.test(appSrc), "badge click forces recheck");
+  assert(appSrc.includes("function checkErrors") && appSrc.includes("function gotoCheckError"), "config check errors are parsed into places");
+  // the two shapes HA's check_config produces: "at <file>, line N" and the YAML parser's
+  // `in "<file>", line N, column M` (place on the next line, message before it)
+  S.haCheck = { result: "invalid", errors: "Invalid config for 'sensor' at packages/sensors.yaml, line 12: bad value\n" +
+    "while parsing a flow sequence\n  in \"/config/packages/a.yaml\", line 5, column 25\nexpected ',' or ']'\n  in \"/config/packages/a.yaml\", line 6, column 1\n", warnings: null };
+  const ce = M.checkErrors();
+  assert(ce.length === 3, "three check errors: " + JSON.stringify(ce));
+  assert(ce[0].file === "packages/sensors.yaml" && ce[0].line === 12 && ce[0].col === null, "at file, line: " + JSON.stringify(ce[0]));
+  assert(ce[0].message.includes("Invalid config for 'sensor'"), "first message: " + ce[0].message);
+  assert(ce[1].file === "packages/a.yaml" && ce[1].line === 5 && ce[1].col === 25, "in file, line, column: " + JSON.stringify(ce[1]));
+  assert(ce[1].message.includes("while parsing a flow sequence"), "yaml message: " + ce[1].message);
+  assert(ce[2].line === 6 && ce[2].col === 1, "second place of the same error: " + JSON.stringify(ce[2]));
+  // a message without a place stays a plain line
+  S.haCheck = { result: "invalid", errors: "Something went wrong", warnings: null };
+  const ce2 = M.checkErrors();
+  assert(ce2.length === 1 && ce2[0].file === "" && ce2[0].message === "Something went wrong", "plain error: " + JSON.stringify(ce2));
+  S.haCheck = null;
   assert(appSrc.includes("renderHaBadge(status);"), "badge rendered with and without tab");
 }
+
+// --- 19b. A config check error opens its file at its line ---
+global.__checkGotoTest = async () => {
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#highlight", "#gutter", "#status", "#errbox"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q(sel));
+  global.fetch = (url) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(
+    String(url).includes("api/file") ? { path: "packages/sensors.yaml", text: "sensor:\n  - a\n  - b\n  - c\n" } : []) });
+  S.tabs = []; S.active = -1;
+  curTa = mkTa("x\n", 0);
+  M.gotoCheckError({ file: "packages/sensors.yaml", line: 3, col: null, message: "m" });
+  await new Promise(r => setTimeout(r, 20));
+  assert(S.tabs.length === 1 && S.tabs[0].path === "packages/sensors.yaml", "check error opens its file: " + JSON.stringify(S.tabs.map(x => x.path)));
+  assert(curTa.selectionStart > 0, "caret moved to the error line: " + curTa.selectionStart);
+  global.document.querySelector = _q;
+  S.tabs = []; S.active = -1;
+};
 
 
 // --- 20. "Refresh" rereads open clean tabs, leaves dirty ones alone ---
@@ -1016,6 +1049,7 @@ const __conflictTest = async () => {
   global.__racePromise
     .then(__closeTest)
     .then(() => global.__restartTest())
+    .then(() => global.__checkGotoTest())
     .then(() => global.__undoSaveTest())
     .then(__conflictTest)
     .then(() => {

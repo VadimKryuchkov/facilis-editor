@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.4
+
+- **Config check errors are clickable**: the popup splits Home Assistant's text into entries
+  with the place it names — `at packages/x.yaml, line 12` and the YAML parser's
+  `in "/config/packages/x.yaml", line 5, column 25` — and a click opens that file and puts the
+  caret on the line. Errors without a place stay plain text; warnings are shown as before.
+
 ## 0.16.3
 
 - **Live data refreshes without reopening the panel**: coming back to the panel window

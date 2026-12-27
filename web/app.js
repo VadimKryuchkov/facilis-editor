@@ -856,11 +856,56 @@ function markActiveError() {
   }
 }
 
+// The text of the config check, split into entries with the place Home Assistant names:
+//   Invalid config for 'sensor' at packages/x.yaml, line 12: ...
+//   while parsing a block mapping
+//     in "/config/packages/x.yaml", line 5, column 25
+// (the YAML parser puts the message first and the place on the next line, so the place closes
+// the entry). A file is relative to /config; a message with no place stays a plain line.
+function checkErrors() {
+  const text = ((S.haCheck || {}).errors || "").replace(/\r/g, "");
+  const out = [];
+  let buf = [];
+  const loc = /(?:in "([^"]+)", line (\d+)(?:, column (\d+))?|at ([^,\s:]+), line (\d+))/;
+  for (const raw of text.split("\n")) {
+    const m = raw.match(loc);
+    if (!m) { if (raw.trim()) buf.push(raw.trim()); continue; }
+    const prefix = raw.slice(0, m.index).trim();
+    const suffix = raw.slice(m.index + m[0].length).trim();
+    out.push({
+      file: (m[1] || m[4] || "").replace(/^\/config\//, ""),
+      line: parseInt(m[2] || m[5], 10),
+      col: m[3] ? parseInt(m[3], 10) : null,
+      message: [...buf, prefix].filter(Boolean).join(" ") + suffix,
+    });
+    buf = [];
+  }
+  if (buf.length) out.push({ file: "", line: 0, col: null, message: buf.join(" ") });
+  return out;
+}
+
+// Open the file of a config check error and put the caret on its line.
+async function gotoCheckError(e) {
+  if (e.file) {
+    if (!S.tabs.some(t2 => t2.path === e.file)) await openFile(e.file);
+    else { S.active = S.tabs.findIndex(t2 => t2.path === e.file); renderTabs(); showEditor(); renderTree(); persistOpen(); }
+  }
+  if (e.line > 0) gotoErrLine(e.line);
+}
+
 function showCheckPopup() {
+  const hc = S.haCheck || {};
+  const entries = checkErrors();
   const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } },
     el("div", { class: "panel" },
       el("h3", {}, t("check_invalid")),
-      el("pre", { class: "diff" }, hc.errors || ""),
+      el("div", { class: "check-list" }, ...entries.map(e => {
+        const pos = e.file ? e.file + ":" + e.line + (e.col ? ":" + e.col : "") : "";
+        return el("div", { class: "err-item" + (e.file ? " link" : ""), title: e.file ? t("click_details") : "",
+            onclick: e.file ? () => { overlay.remove(); gotoCheckError(e); } : null },
+          pos ? el("div", {}, el("b", {}, pos)) : null,
+          el("small", {}, e.message));
+      })),
       hc.warnings ? el("pre", { class: "diff" }, t("warnings") + ": " + hc.warnings) : null,
       el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close")))));
   document.body.append(overlay);
