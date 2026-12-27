@@ -1853,10 +1853,9 @@ function handleKey(ta, e) {
     const mod = acModule("yaml");
     if (mod && mod.valuePosition && mod.valuePosition(ta) && acUpdate(true)) { e.preventDefault(); return true; }
   }
-  // Ctrl+Space reopens the suggestion list for the current position, whatever it is
-  if ((e.ctrlKey || e.metaKey) && (e.code === "Space" || e.key === " ")) {
-    if (acUpdate(true, true)) { e.preventDefault(); return true; }
-  }
+  // The key bound to "hints" (Ctrl+Space by default) reopens the suggestion list for the
+  // current position; going through the keymap lets the user rebind it.
+  if (actionForKey(e) === "hints" && acUpdate(true, true)) { e.preventDefault(); return true; }
   if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && (lang === "yaml" || lang === "json" || lang === "py")) {
     const ls = v.lastIndexOf("\n", a - 1) + 1;
     const line = v.slice(ls, a);

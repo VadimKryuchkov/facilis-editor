@@ -976,6 +976,17 @@ global.__checkGotoTest = async () => {
   S.tabs = [newTab("a.yaml", curTa.value)]; S.active = 0; rebuildShow(S.tabs[0]);
   S.ac.on = false; S.ac.justAccepted = false;
   assert(handleKey(curTa, ev({ key: " ", code: "Space", ctrlKey: true })) === true && S.ac.on === true, "ctrl+space reopens the list");
+  // the hints key is read from the keymap: in the IDEA profile too, and a rebind in custom
+  localStorage.setItem("facilis.keymap", "idea");
+  assert(M.actionForKey(ev({ key: " ", code: "Space", ctrlKey: true })) === "hints", "idea ctrl+space is hints");
+  localStorage.setItem("facilis.keymap", "custom");
+  const kk = JSON.parse(localStorage.getItem("facilis.keys") || "{}");
+  kk.hints = "ctrl+alt+h";
+  localStorage.setItem("facilis.keys", JSON.stringify(kk));
+  S.ac.on = false;
+  assert(handleKey(curTa, ev({ key: " ", code: "Space", ctrlKey: true })) === false, "after a rebind ctrl+space no longer opens hints");
+  assert(handleKey(curTa, ev({ key: "h", code: "KeyH", ctrlKey: true, altKey: true })) === true && S.ac.on === true, "the rebound key opens hints");
+  localStorage.setItem("facilis.keymap", "vscode");
   S.ac.on = false;
   // a list that is showing stays on screen when the typed word is erased
   curTa = mkTa("triggers:\n  - trigger: state\n    ", 30);

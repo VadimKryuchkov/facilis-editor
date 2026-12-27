@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.2
+
+- **Ctrl+Space goes through the keymap**: the suggestions key was checked directly in the
+  editor's key handler, so rebinding "Suggestions" in the custom set left Ctrl+Space working
+  too. Now the handler asks the keymap, so a rebind moves the key for real (and the IDEA set
+  keeps Ctrl+Space as well).
+
 ## 0.18.1
 
 - **F8 / F2 walks every problem, not only the config check**: the open tab's own entries come
