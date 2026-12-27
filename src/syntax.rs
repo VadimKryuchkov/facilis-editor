@@ -63,10 +63,13 @@ const MAX_ERRORS: usize = 5;
 fn yaml_error(text: &str) -> Option<serde_yaml_ng::Error> {
     // serde treats duplicate keys as an error, PyYAML (what Home Assistant parses with) does not:
     // the last one wins. So we walk the documents ourselves: catch structural errors, skip duplicates.
+    // A nested duplicate comes with the path in front ("frontend: duplicate entry with key ..."),
+    // and its position points at the FIRST key, so matching only at the start of the message let
+    // it through and reported the wrong lines.
     let mut first_err: Option<serde_yaml_ng::Error> = None;
     for doc in serde_yaml_ng::Deserializer::from_str(text) {
         if let Err(e) = serde_yaml_ng::Value::deserialize(doc) {
-            if !e.to_string().starts_with("duplicate entry") {
+            if !e.to_string().contains("duplicate entry") {
                 first_err = Some(e);
                 break;
             }
@@ -175,6 +178,19 @@ mod tests {
         assert!(check("x.yaml", "a: 1\n---\nb: 2\n").unwrap().is_empty(), "multidoc parses");
         // a structural error inside a duplicate is still caught
         assert_eq!(check("x.yaml", "a: 1\na: [1, 2\n").unwrap()[0].code, "bad_flow");
+    }
+
+    #[test]
+    fn nested_duplicate_keys_are_allowed_too() {
+        // serde prefixes a nested duplicate with its path ("frontend: duplicate entry ...") and
+        // points at the first key: it must be skipped, not reported on the wrong lines
+        assert!(check("x.yaml", "frontend:\n  enabled: true\n  port: 8099\n  port:\n").unwrap().is_empty(),
+            "nested duplicate is not an error: {:?}", check("x.yaml", "frontend:\n  enabled: true\n  port: 8099\n  port:\n").unwrap());
+        assert!(check("x.yaml", "x:\n  a: 1\n  a: 2\n").unwrap().is_empty(), "nested duplicate plain");
+        // a real error under the same parent is still reported at its own line
+        let errs = check("x.yaml", "frontend:\n  enabled: true\n  port: [1, 2\n").unwrap();
+        assert_eq!(errs.len(), 1, "{errs:?}");
+        assert_eq!(errs[0].code, "bad_flow");
     }
 
     #[test]

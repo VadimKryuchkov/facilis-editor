@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.5
+
+- **Duplicate keys inside a block are no longer reported on the wrong lines**: serde prefixes a
+  nested duplicate with its path (`frontend: duplicate entry with key "port"`) and points at the
+  first key, so the `duplicate entry` check missed it and the editor showed "duplicate key" on
+  the lines above the actual duplicate (`frontend:` with `port:` twice highlighted `enabled` and
+  the first `port`). Duplicates are skipped like Home Assistant's own parser does.
+
 ## 0.16.4
 
 - **Config check errors are clickable**: the popup splits Home Assistant's text into entries
