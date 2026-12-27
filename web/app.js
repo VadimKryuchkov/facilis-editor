@@ -1237,6 +1237,7 @@ function acThumbDrag(e, vertical) {
 }
 
 function acClose() {
+  S.ac.items = [];
   if (!S.ac.on) return;
   S.ac.on = false;
   const box = $("#ac");

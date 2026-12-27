@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0
+
+- **Typed schema dictionary** (`feature/smart-hints`): each key now carries its value kind —
+  `enum`, `bool`, `entity`, `number`, `string`, `array`, `object`. The completion list follows
+  the kind: `mode:` → enum values, `enabled:` → `true`/`false`, `entity_id:` → live entities,
+  `max:`/`alias:` → nothing. Entities no longer appear in boolean or numeric fields.
+- `tools/ha_schema.py` classifies the kinds from the Home Assistant JSON Schema; `web/ha-schema.js`
+  grows to ~20 KB (no new dependency).
+
 ## 0.13.3
 
 - **Suggestions are an experimental setting, off by default**: Settings → "Suggestions

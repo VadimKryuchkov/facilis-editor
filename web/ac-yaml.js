@@ -59,13 +59,16 @@
     return [];
   }
 
-  // values for a known key on this line ("mode: s" -> the mode enum)
+  // values for a known key on this line, chosen by the schema's value kind:
+  // enum -> its values, bool -> true/false, entity -> live entities, anything else -> nothing
   function valueCandidates(key) {
-    if (key === "mode") return H.enums.mode || [];
-    if (key === "max_exceeded") return H.enums.max_exceeded || [];
     if (key === "condition") return H.conditionTypes;
     if (key === "trigger" || key === "platform") return H.triggerTypes;
-    return [];
+    if (H.enums[key]) return H.enums[key];
+    const kind = H.kinds && H.kinds[key];
+    if (kind === "bool") return ["true", "false"];
+    if (kind === "entity") return (S.entities || []).slice(0, 200);
+    return null; // unknown key or a free-form value: no list
   }
 
   function suggest(ta, open) {
@@ -84,23 +87,18 @@
     if (!word && !open) return [];
     const pick = (arr) => arr.filter(x => x.toLowerCase().startsWith(word)).slice(0, 12);
 
-    // a value of a known key on this line: "mode: s" -> single
+    // a value of a known key on this line: "mode: s" -> single, "enabled: t" -> true
     const mVal = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(.*)$/);
     if (mVal) {
       const vals = valueCandidates(mVal[1]);
-      if (vals.length) return pick(vals);
+      if (vals) return pick(vals);
+      return []; // a value position of a free-form key: no suggestions at all
     }
 
     // at the start of a line: keys of the current block
-    if (!mVal) {
-      const keys = keyCandidates(pre, indent);
-      const found = keys.length ? (word ? pick(keys) : keys) : [];
-      if (found.length) return found;
-    }
-    if (!word) return [];
-
-    // everything else: entity_id from Home Assistant
-    return (S.entities || []).filter(e => e.includes(word)).slice(0, 12);
+    const keys = keyCandidates(pre, indent);
+    const found = keys.length ? (word ? pick(keys) : keys) : [];
+    return found;
   }
 
   window.AC_MODULES = window.AC_MODULES || {};

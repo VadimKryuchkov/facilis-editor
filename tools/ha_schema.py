@@ -54,6 +54,68 @@ def describe(node):
     return line or None
 
 
+def kind(node, defs, seen=()):
+    """Value kind of a schema node: enum | bool | entity | number | string | array | object."""
+    if not isinstance(node, dict):
+        return None
+    if "$ref" in node:
+        name = node["$ref"].split("/")[-1]
+        if name == "Entities":
+            return "entity"
+        if name in seen:
+            return "string"
+        return kind(defs.get(name, {}), defs, seen + (name,)) or "string"
+    if "enum" in node:
+        return "enum"
+    if "const" in node:
+        return "const"
+    subs = []
+    for key in ("anyOf", "oneOf", "allOf"):
+        subs += node.get(key) or []
+    if subs:
+        kinds = [k for k in (kind(s, defs, seen) for s in subs) if k]
+        if kinds and all(k == "bool" for k in kinds):
+            return "bool"
+        if kinds and all(k == "number" for k in kinds):
+            return "number"
+        # a numeric threshold that also accepts sensor/input_number entities is a number first
+        if "number" in kinds:
+            return "number"
+        if "entity" in kinds:
+            return "entity"
+        if kinds and all(k in ("string", "enum") for k in kinds):
+            return "string"
+        return None
+    t = node.get("type")
+    if isinstance(t, list):
+        t = [x for x in t if x != "null"]
+        t = t[0] if t else None
+    if t == "boolean":
+        return "bool"
+    if t in ("number", "integer"):
+        return "number"
+    if t == "array":
+        items = node.get("items")
+        if isinstance(items, dict) and kind(items, defs, seen) == "entity":
+            return "entity"
+        return "array"
+    if t == "object":
+        return "object"
+    if t == "string":
+        pat = node.get("pattern", "")
+        # entity_id-ish patterns: the generic "anything with a dot", "zone.<name>", or a pattern
+        # that alternates specific domains (time trigger: input_datetime|sensor plus HH:MM)
+        if "[\\da-z_]+" in pat and "\\." in pat:
+            return "entity"
+        if ".*\\..*" in pat or "zone\\." in pat:
+            return "entity"
+        return "string"
+    # a bare "string" node with a pattern (at: HH:MM or an entity) stays a string
+    if "pattern" in node:
+        return "string"
+    return None
+
+
 def main():
     defs = load()["definitions"]
 
@@ -80,6 +142,23 @@ def main():
         if enum:
             enums[k] = enum
 
+    # value kind per key (enum / bool / entity / number / string / array / object), so the
+    # editor knows what to offer in a value position: entities only where they are accepted
+    kinds = {}
+    kind_nodes = ["ConfigurationRoot", "AutomationItem", "ScriptItem"] + action_nodes + [
+        n for n, node in defs.items()
+        if (node.get("properties", {}).get("trigger") or {}).get("const")
+        or (node.get("properties", {}).get("condition") or {}).get("const")
+    ]
+    for n in kind_nodes:
+        for k, v in defs.get(n, {}).get("properties", {}).items():
+            if k not in kinds:
+                kk = kind(v, defs)
+                if kk:
+                    kinds[k] = kk
+            if k not in enums and isinstance(v, dict) and v.get("enum"):
+                enums[k] = v["enum"]
+
     # short one-line description per key, taken from the schema (no URLs, first line only)
     descs = {}
     nodes = ["ConfigurationRoot", "AutomationItem", "ScriptItem"] + action_nodes + [
@@ -105,6 +184,7 @@ def main():
         "triggerTypes": sorted(triggers),
         "conditionTypes": sorted(conditions),
         "enums": enums,
+        "kinds": kinds,
         "descs": descs,
     }
 

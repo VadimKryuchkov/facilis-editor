@@ -170,10 +170,15 @@ assert(S.ac.items.every(x => x.includes("sensor.temp")), "substring filter");
 curTa = mkTa("entity_id: s", 12);
 acUpdate(true);
 assert(S.ac.on === true && S.ac.items.length === 2, "1 char opens ac: " + JSON.stringify(S.ac.items));
-// empty word (after a space/colon) — do not open
+// empty word in an entity value position still offers the entities
 curTa = mkTa("entity_id: ", 11);
 acUpdate(true);
-assert(S.ac.on === false, "empty word closes ac");
+assert(S.ac.on === true && S.ac.items.length === 3, "empty word in an entity value lists entities: " + JSON.stringify(S.ac.items));
+S.ac.on = false;
+// a free-form value position gives nothing
+curTa = mkTa("alias: ", 7);
+acUpdate(true);
+assert(S.ac.on === false, "free-form value has no suggestions");
 global.document.querySelector = _origQ;
 
 // --- 9. Theme: auto by prefers-color-scheme, explicit dark/light ---
@@ -621,6 +626,15 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   // entity_id still gets entities
   items = at("triggers:\n  - trigger: state\n    entity_id: sensor.");
   assert(items.length === 1 && items[0] === "sensor.temp_living", "entities inside entity_id: " + JSON.stringify(items));
+  // value kinds: a bool key offers true/false (no entities), a number key offers nothing
+  items = at("  enabled: t");
+  assert(items.length === 1 && items[0] === "true", "bool values: " + JSON.stringify(items));
+  items = at("  mode: q");
+  assert(items.includes("queued") && !items.includes("sensor.temp_living"), "enum values only: " + JSON.stringify(items));
+  items = at("  max: 3");
+  assert(items.length === 0, "number key has no list: " + JSON.stringify(items));
+  items = at("  alias: x");
+  assert(items.length === 0, "string key has no list: " + JSON.stringify(items));
   // schema descriptions: a key has a one-line description, entities do not
   const mod = global.window.AC_MODULES.yaml;
   assert(mod.desc("entity_id").length > 5 && mod.desc("mode").length > 5, "key descriptions present: " + mod.desc("mode"));
