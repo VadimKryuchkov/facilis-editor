@@ -1309,12 +1309,10 @@ function acAccept() {
   ta.setSelectionRange(start + ins.length, start + ins.length);
   S.ac.on = false;
   S.ac.justAccepted = false;
+  S.acNoAuto = true;   // the onEdit below must not reopen the list for the inserted word
   const box = $("#ac");
   if (box) box.style.display = "none";
   onEdit();
-  // after a value is picked, Enter in the same value position reopens the list (a fresh line
-  // after a key opens its values by itself)
-  S.acDismissed = !isKey;
   if (isKey) acUpdate(true);
 }
 
@@ -1742,9 +1740,9 @@ function onEdit() {
   clearTimeout(S.undoTimer);
   S.undoTimer = setTimeout(() => { if (t0.text !== undefined) pushUndo(t0); }, 400);
   S.acDismissed = false;
-  // a closed list stays closed while typing; an open one keeps filtering (and stays open even
-  // when the word is erased: open = true as long as the list is showing)
-  acUpdate(S.ac.on);
+  // typing opens the list for the word being typed (and keeps an already open one filtering)
+  if (S.acNoAuto) { S.acNoAuto = false; acClose(); return; }
+  acUpdate(true);
 }
 
 async function boot() {

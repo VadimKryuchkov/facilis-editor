@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.6
+
+- **Typing brings the suggestions back**: a keystroke opens the list for the word being typed
+  again (it only stayed closed after a value was accepted); Enter on a fresh line still opens it.
+
 ## 0.14.5
 
 - **Enter inserts a newline again**: on a complete value (`mode: single`) Enter no longer reopens
