@@ -43,6 +43,9 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 5. **Extras**: template editor with live preview (`POST /api/template` works: `{{ 1 + 2 }}`
    → `3`), folder picker over `/api/tree`, image preview, icon picker (MDI: `@mdi/js`
    2.8 MB — decide between embedding and lazy loading).
+6. **Hotkeys**: a shortcuts list (`?` or a menu entry), the core set already in the editor
+   (Ctrl+S save, Ctrl+F find, Ctrl+W close tab, Ctrl+Z/Y undo/redo, Ctrl+Space hints) plus
+   what is missing: go-to-line, new file, next/previous tab, jump to the config check error.
 
 ## Not possible (verified)
 
