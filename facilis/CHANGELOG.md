@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.8
+
+- The Ctrl+hover underline is dotted, matching the links in the status bar.
+
 ## 0.18.7
 
 - **Ctrl+click understands the Zigbee2MQTT secret form** `password: '!secret.yaml mqtt_password'`
