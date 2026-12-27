@@ -157,8 +157,11 @@
   // enum -> its values, bool -> true/false, entity -> live entities, anything else -> nothing
   function valueCandidates(key) {
     if (H === HA) {
-      if (key === "condition") return H.conditionTypes;
-      if (key === "trigger" || key === "platform") return H.triggerTypes;
+      // live lists from the installed Home Assistant: the new-style platforms (light.turned_on)
+      // are not in the static dictionary at all, and the legacy ones (state, time) are only there
+      if (key === "condition") return uniq((H.conditionTypes || []).concat(S.liveConditions || []));
+      if (key === "trigger" || key === "platform") return uniq((H.triggerTypes || []).concat(S.liveTriggers || []));
+      if (key === "action" || key === "service" || key === "service_template") return (S.services || []).slice(0, 400);
     }
     if (H.enums && H.enums[key]) return H.enums[key];
     const kind = H.kinds && H.kinds[key];

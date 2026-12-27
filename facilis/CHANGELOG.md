@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.2
+
+- **Values from the live Home Assistant**: the add-on opens one WebSocket connection to Core
+  (`/core/api/websocket` through the Supervisor proxy) and answers `GET /api/lists` with the
+  services (`light.turn_on`), the trigger platforms and the condition platforms of the installed
+  version — 283 / 201 / 155 on a stock install.
+  - `action:` / `service:` complete with real service names;
+  - `trigger:` / `platform:` and `condition:` complete with the live platforms, including the
+    new-style ones (`light.turned_on`, `zone.entered`) that the static dictionary never had;
+  - the legacy names (`state`, `time`, `sun`) stay from the static dictionary, the live list is
+    merged in.
+- Dependency: `tungstenite` (blocking WebSocket client, handshake only — the proxy is plain `ws://`).
+
 ## 0.16.1
 
 - **Deeper keys in packages**: the Home Assistant dictionary now goes 4 levels down

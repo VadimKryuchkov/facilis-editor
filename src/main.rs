@@ -52,6 +52,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/api/restore", post(restore))
         .route("/api/check", post(check_ha))
         .route("/api/states", get(ha_states))
+        .route("/api/lists", get(ha_lists))
         .route("/api/custom-schemas", get(custom_schemas))
         .route("/api/apply", post(ha_apply))
         // The axum default limit is 2 MB: a large YAML/JSON file failed to save with a vague error.
@@ -338,6 +339,16 @@ async fn custom_schemas(State(st): State<Arc<AppState>>, info: Peer) -> Response
     Json(schema::custom_components(&root)).into_response()
 }
 
+/// Live lists from the Home Assistant WebSocket API: services, trigger and condition platforms.
+async fn ha_lists(State(st): State<Arc<AppState>>, info: Peer) -> Response {
+    guard!(info);
+    let (base, token) = (st.ha_base.clone(), st.ha_token.clone());
+    match block(move || ha::lists(&base, &token)).await {
+        Ok(l) => Json(l).into_response(),
+        Err(e) => e.into_response(),
+    }
+}
+
 /// The list of entity_id values from Home Assistant (GET /api/states) for autocompletion.
 async fn ha_states(State(st): State<Arc<AppState>>, info: Peer) -> Response {
     guard!(info);
@@ -571,6 +582,14 @@ mod tests {
         assert_eq!(s, 400);
         assert_eq!(v["code"], "bad_request");
         let (s, v) = call(&st, "POST", "/api/apply", Some(serde_json::json!({"mode":"reload"}))).await;
+        assert_eq!(s, 502);
+        assert_eq!(v["code"], "check_unavailable");
+    }
+
+    #[tokio::test]
+    async fn lists_without_token_reports_unavailable() {
+        let (_r, _d, st) = state();
+        let (s, v) = call(&st, "GET", "/api/lists", None).await;
         assert_eq!(s, 502);
         assert_eq!(v["code"], "check_unavailable");
     }

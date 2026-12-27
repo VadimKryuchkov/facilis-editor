@@ -697,6 +697,20 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(items.length === 0, "number key has no list: " + JSON.stringify(items));
   items = at("  alias: x");
   assert(items.length === 0, "string key has no list: " + JSON.stringify(items));
+  // live lists from the installed Home Assistant (WebSocket API): new-style trigger platforms and
+  // services are not in the static dictionary
+  S.liveTriggers = ["light.turned_on", "switch.turned_off"];
+  S.liveConditions = ["light.is_on"];
+  S.services = ["light.turn_on", "switch.turn_off", "notify.mobile_app"];
+  items = at("trigger: light.tu");
+  assert(items.length === 1 && items[0] === "light.turned_on", "live trigger platforms: " + JSON.stringify(items));
+  items = at("  action: light.tu");
+  assert(items.includes("light.turn_on") && !items.includes("notify.mobile_app"), "live services filtered: " + JSON.stringify(items));
+  items = at("  action: ");
+  assert(items.length > 0 && items.includes("light.turn_on"), "services listed on an empty value: " + JSON.stringify(items));
+  items = at("condition: light.i");
+  assert(items.includes("light.is_on"), "live condition platforms: " + JSON.stringify(items));
+  S.liveTriggers = []; S.liveConditions = []; S.services = [];
   // schema descriptions: a key has a one-line description, entities do not
   const mod = global.window.AC_MODULES.yaml;
   assert(mod.desc("entity_id").length > 5 && mod.desc("mode").length > 5, "key descriptions present: " + mod.desc("mode"));

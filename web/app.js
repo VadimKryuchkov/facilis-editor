@@ -12,6 +12,9 @@ const S = {
   syntaxTimer: null,
   undoTimer: null,
   entities: [],    // entity_id values from Home Assistant for autocompletion
+  services: [],    // service names (light.turn_on) from the live WebSocket API
+  liveTriggers: [], // trigger platforms of the installed version (light.turned_on)
+  liveConditions: [],
   ac: { on: false, items: [], idx: 0, start: 0, end: 0, justAccepted: false },
   haCheck: null,   // {result, errors, warnings} of the last config check
   indent: "lines",  // lines | rainbow | off
@@ -435,6 +438,7 @@ async function refreshTree() {
   try { await loadDir(""); } catch (e) { uiAlert(e.message); return; }
   renderTree();
   loadEntities();
+  loadLists();
   // Open tabs: reload the files from disk. Clean tabs get the new text,
   // tabs with unsaved edits are left alone (we ask before reloading and losing the edits).
   const refreshed = [], keptDirty = [], closedMissing = [], dirtyChanged = [];
@@ -1070,6 +1074,17 @@ async function loadEntities() {
     const r = await api("states");
     S.entities = (r.entities || []).map(x => x.toLowerCase());
   } catch (_) { /* Home Assistant unreachable: autocompletion simply does not show up */ }
+}
+
+// Services and trigger/condition platforms of the installed Home Assistant (WS API, one round trip).
+async function loadLists() {
+  if (S.services.length) return;
+  try {
+    const r = await api("lists");
+    S.services = r.services || [];
+    S.liveTriggers = r.triggers || [];
+    S.liveConditions = r.conditions || [];
+  } catch (_) { /* HA unreachable: the static dictionaries stay in charge */ }
 }
 
 function entityWord(ta) {
@@ -1791,6 +1806,7 @@ async function boot() {
   await loadCustomSchemas();   // before the first tab: the dictionary must know them by then
   showEditor();
   loadEntities();
+  loadLists();
   scheduleHaCheck(0); // config check on panel open (immediately, no waiting)
   const hash = location.hash.replace(/^#\//, "");
   if (hash) { openFile(decodeURIComponent(hash)); return; }
