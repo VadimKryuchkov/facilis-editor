@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.6
+
+- **Hovering a reference with Ctrl held** underlines it and switches the cursor to a hand,
+  so Ctrl+click is discoverable without trying it.
+
 ## 0.18.5
 
 - **Ctrl+click is listed among the shortcuts** (Ctrl+Shift+P panel and the Shortcuts tab of

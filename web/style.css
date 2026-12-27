@@ -64,6 +64,7 @@ aside { width: 260px; min-width: 180px; display: flex; flex-direction: column; b
 #highlight, #editor { position: absolute; inset: 0; margin: 0; padding: 10px; font: var(--font-size)/1.5 var(--mono); white-space: pre; overflow: auto; tab-size: 2; border: 0; scrollbar-width: none; -ms-overflow-style: none; }
 #highlight::-webkit-scrollbar, #editor::-webkit-scrollbar { display: none; width: 0; height: 0; }
 #highlight { pointer-events: none; overflow: hidden; color: var(--fg); }
+#refHover { position: absolute; display: none; pointer-events: none; z-index: 2; border-bottom: 1px solid var(--accent); background: rgba(145,167,220,.12); }
 #highlight .errline { background: rgba(255,122,122,.16); display: inline-block; min-width: 100%; }
 #editor { background: transparent; color: transparent; caret-color: var(--fg); resize: none; outline: none; }
 #editor::selection { background: rgba(145,167,220,.35); }

@@ -719,7 +719,9 @@ global.__checkGotoTest = async () => {
 {
   const at = (s, sub) => s.indexOf(sub) + 1;
   const line = "  password: !secret mqtt_pass";
-  assert(JSON.stringify(M.refToken(line, at(line, "mqtt"))) === '{"kind":"secret","value":"mqtt_pass"}', "secret token: " + JSON.stringify(M.refToken(line, at(line, "mqtt"))));
+  const sec = M.refToken(line, at(line, "mqtt"));
+  assert(sec.kind === "secret" && sec.value === "mqtt_pass" && sec.start === at(line, "mqtt") - 1 && sec.end === at(line, "mqtt") - 1 + 9,
+    "secret token: " + JSON.stringify(sec));
   assert(M.refToken(line, at(line, "password")) === null, "no token outside the value");
   const inc = "sensors: !include packages/sensors.yaml";
   assert(M.refToken(inc, at(inc, "packages")).kind === "include" && M.refToken(inc, at(inc, "packages")).value === "packages/sensors.yaml", "include token");

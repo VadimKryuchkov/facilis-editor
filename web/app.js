@@ -1832,13 +1832,45 @@ function refToken(line, col) {
     const a = m.index + m[0].length - lead.length;
     return col >= a && col <= m.index + m[0].length;
   };
+  const mk = (kind, m, lead) => ({
+    kind, value: lead.replace(/^['"]|['"]$/g, ""),
+    start: m.index + m[0].length - lead.length, end: m.index + m[0].length,
+  });
   let m = /!secret[ \t]+([\w.-]+)/.exec(line);
-  if (m && hit(m, m[1])) return { kind: "secret", value: m[1] };
+  if (m && hit(m, m[1])) return mk("secret", m, m[1]);
   m = /!(include(?:_dir_(?:list|named|merge_list|merge_named))?)[ \t]+(\S+)/.exec(line);
-  if (m && hit(m, m[2])) return { kind: m[1] === "include" ? "include" : "dir", value: m[2].replace(/^['"]|['"]$/g, "") };
+  if (m && hit(m, m[2])) return mk(m[1] === "include" ? "include" : "dir", m, m[2]);
   m = /\bfilename:[ \t]+(\S+)/.exec(line);
-  if (m && hit(m, m[1])) return { kind: "file", value: m[1].replace(/^['"]|['"]$/g, "") };
+  if (m && hit(m, m[1])) return mk("file", m, m[1]);
   return null;
+}
+
+// Hover with Ctrl held: underline the reference under the pointer and switch to a hand cursor.
+function refHoverAt(e) {
+  const ta = $("#editor"), box = $("#refHover");
+  if (!ta || !box) return;
+  const tab = S.tabs[S.active];
+  if (!(e.ctrlKey || e.metaKey) || !tab || langOf(tab.path) !== "yaml") { hideRefHover(); return; }
+  const r = ta.getBoundingClientRect();
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 21;
+  const cw = charWidth();
+  const line = Math.floor((e.clientY - r.top + ta.scrollTop - 10) / lh);
+  const col = Math.floor((e.clientX - r.left + ta.scrollLeft - 10) / cw);
+  const lines = ta.value.split("\n");
+  const ref = line >= 0 && line < lines.length ? refToken(lines[line], col) : null;
+  if (!ref) { hideRefHover(); return; }
+  box.style.display = "block";
+  box.style.left = (10 + ref.start * cw - ta.scrollLeft) + "px";
+  box.style.top = (10 + line * lh - ta.scrollTop) + "px";
+  box.style.width = ((ref.end - ref.start) * cw) + "px";
+  box.style.height = lh + "px";
+  ta.style.cursor = "pointer";
+}
+
+function hideRefHover() {
+  const ta = $("#editor"), box = $("#refHover");
+  if (box) box.style.display = "none";
+  if (ta) ta.style.cursor = "";
 }
 
 // Jump to the line of <key>: in a YAML file (secrets.yaml), caret at the line start.
@@ -2266,13 +2298,16 @@ function build() {
     el("div", { id: "gutter" }),
     el("div", { id: "codeArea" },
       el("pre", { id: "highlight", "aria-hidden": "true" }),
+      el("div", { id: "refHover" }),
       el("textarea", { id: "editor", spellcheck: "false", wrap: "off",
         oninput: onEdit,
         onkeydown: e => handleKey($("#editor"), e),
         onkeyup: () => { markActiveError(); noteCaretSoon(); },
         onclick: e => { markActiveError(); noteCaretSoon(); if (e.ctrlKey || e.metaKey) ctrlClickRef(e); },
         onselect: () => { markActiveError(); noteCaretSoon(); },
-        onblur: () => setTimeout(acClose, 150),
+        onmousemove: refHoverAt,
+        onmouseleave: hideRefHover,
+        onblur: () => { setTimeout(acClose, 150); hideRefHover(); },
         onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); drawDocScroll(); noteScroll(); } }),
       el("div", { id: "docV", onmousedown: e => docThumbDrag(e, true) }, el("div", { id: "docVThumb" })),
       el("div", { id: "docH", onmousedown: e => docThumbDrag(e, false) }, el("div", { id: "docHThumb" })),
