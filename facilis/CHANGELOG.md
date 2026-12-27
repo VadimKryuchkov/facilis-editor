@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.17.0
+
+- **The workspace follows the Home Assistant user**: which tabs are open, which one is active
+  and where the caret was in each file are now kept on the server, in `/data/workspace.json`,
+  keyed by `X-Remote-User-Id` (the Supervisor sends it with every ingress request; a request
+  without it uses the `local` bucket). Open the panel on the phone and the same tabs come
+  back at the same lines — `localStorage` stays as the offline copy.
+- API: `GET /api/workspace` → `{tabs: [{path, line, col, scroll}], active, places}`;
+  `POST /api/workspace/place` `{path, line, col, scroll}` merges **one path** into `places`
+  (a delta: two tabs on different files never wipe each other's place);
+  `POST /api/workspace/tabs` `{tabs, active}` replaces the open set. `places` is capped at
+  200 files (the oldest write is dropped first).
+- The editor restores the caret (line and column) when a tab opens again and scrolls to the
+  saved offset; the place is written when the caret moves (debounced 4 s), when a tab is
+  closed, and on `beforeunload` with `keepalive`. A corrupt `workspace.json` falls back to
+  the defaults instead of blocking the editor.
+
 ## 0.16.8
 
 - **Package names inside `homeassistant: packages:` are no longer a dead end for hints**:

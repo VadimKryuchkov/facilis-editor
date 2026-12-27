@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -621,6 +621,38 @@ global.__checkGotoTest = async () => {
   M.renderStatus();
   assert(S.tabs[0].errors.length === 2, "both errors kept on the tab");
   global.document.querySelector = _q;
+}
+
+// --- Workspace: caret memory (server-side, per user) ---
+{
+  // a tab remembers its caret: line and column are taken from the textarea
+  const tab = newTab("packages/a.yaml", "a: 1\nb: 2\nc: 3\n");
+  S.tabs = [tab]; S.active = 0;
+  curTa = mkTa(tab.text, 12); // start of "c: 3" line (a: 1\nb: 2\n = 10 chars + 2)
+  M.noteCaret();
+  assert(tab.line === 3 && tab.col === 2, "noteCaret line/col: " + tab.line + ":" + tab.col);
+  // a new tab with a remembered place starts with that line/col and restores it
+  S.wsPlaces = { "packages/a.yaml": { line: 2, col: 1, scroll: 30 } };
+  const t2 = M.newTab("packages/a.yaml", "a: 1\nb: 2\nc: 3\n");
+  assert(t2.line === 2 && t2.col === 1 && t2.scroll === 30, "newTab picks the place: " + JSON.stringify([t2.line, t2.col, t2.scroll]));
+  // restoreCaret puts the caret at that line/column of the textarea's current text
+  S.tabs = [t2]; S.active = 0;
+  curTa = mkTa(t2.text, 0);
+  M.restoreCaret(t2);
+  assert(curTa.selectionStart === 6, "restoreCaret offset: " + curTa.selectionStart); // line 2 starts at 5, +1 col
+  // a file without a remembered place starts at the top
+  const t3 = M.newTab("packages/other.yaml", "x: 1\n");
+  assert(t3.line === 1 && t3.col === 0 && t3.scroll === 0, "no place: " + JSON.stringify([t3.line, t3.col, t3.scroll]));
+  // persistOpen keeps the place in the localStorage fallback too
+  S.tabs = [tab]; S.active = 0; tab.line = 3; tab.col = 2; tab.scroll = 10;
+  M.persistOpen();
+  const saved = JSON.parse(localStorage.getItem("facilis.open"));
+  assert(saved.places["packages/a.yaml"].line === 3 && saved.active === "packages/a.yaml", "persistOpen places: " + localStorage.getItem("facilis.open"));
+  // restoreCaret clamps a line past the end of the file
+  curTa = mkTa("only one line", 0);
+  const t4 = Object.assign(M.newTab("z.yaml", "only one line"), { line: 99, col: 5 });
+  M.restoreCaret(t4);
+  assert(curTa.selectionStart === 5, "clamped restore: " + curTa.selectionStart);
 }
 
 // --- 40. Autocompletion only in YAML: no module for the language means no suggestions ---

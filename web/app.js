@@ -18,7 +18,11 @@ const S = {
   ac: { on: false, items: [], idx: 0, start: 0, end: 0, justAccepted: false },
   haCheck: null,   // {result, errors, warnings} of the last config check
   indent: "lines",  // lines | rainbow | off
-  hints: false      // experimental YAML suggestions (off by default)
+  hints: false,     // experimental YAML suggestions (off by default)
+  wsPlaces: {},     // server-side caret places: path -> {line, col, scroll}
+  wsTimer: null,    // debounce for saving the open tab set
+  placeTimer: null, // debounce for saving the caret place
+  wsRestoring: false
 };
 
 const $ = (sel, el) => (el || document).querySelector(sel);
@@ -540,8 +544,50 @@ function dirChildren(dir) {
 
 // --- Tabs and editor ---
 function newTab(path, text) {
-  return { path, text, saved: text, errors: [], warn: [], scroll: 0, folded: new Set(), show: [], ranges: new Map(),
+  const p = (S.wsPlaces || {})[path];
+  return { path, text, saved: text, errors: [], warn: [], scroll: p ? p.scroll || 0 : 0,
+    line: p ? p.line || 1 : 1, col: p ? p.col || 0 : 0, fresh: true,
+    folded: new Set(), show: [], ranges: new Map(),
     hist: [{ text, a: 0, b: 0 }], redo: [] };
+}
+
+// Where the caret is right now, as {line, col} (1-based line, 0-based column).
+function noteCaret() {
+  const tab = S.tabs[S.active], ta = $("#editor");
+  if (!tab || !ta) return;
+  const pos = ta.selectionStart;
+  const up = ta.value.slice(0, pos);
+  tab.line = up.split("\n").length;
+  tab.col = pos - up.lastIndexOf("\n") - 1;
+}
+
+// Put the caret back at tab.line/tab.col in the text the textarea holds right now.
+function restoreCaret(tab) {
+  const ta = $("#editor");
+  if (!ta || !tab) return;
+  const lines = ta.value.split("\n");
+  const line = Math.max(1, Math.min(tab.line || 1, lines.length));
+  let off = 0;
+  for (let i = 0; i < line - 1; i++) off += lines[i].length + 1;
+  off += Math.min(tab.col || 0, (lines[line - 1] || "").length);
+  ta.setSelectionRange(off, off);
+}
+
+// The caret moved: remember where, and save the place a few seconds later (not per keystroke).
+function noteCaretSoon() {
+  const tab = S.tabs[S.active];
+  if (!tab) return;
+  noteCaret();
+  clearTimeout(S.placeTimer);
+  S.placeTimer = setTimeout(() => savePlace(tab), 4000);
+}
+
+// One file's place goes to the server as a delta: other files are untouched.
+async function savePlace(tab) {
+  if (!tab) return;
+  const rec = { path: tab.path, line: tab.line || 1, col: tab.col || 0, scroll: Math.round(tab.scroll || 0) };
+  (S.wsPlaces = S.wsPlaces || {})[tab.path] = rec;
+  try { await api("workspace/place", { method: "POST", body: JSON.stringify(rec) }); } catch (_) {}
 }
 
 async function openFile(path) {
@@ -573,7 +619,7 @@ function renderTabs() {
     const n = el("div", { class: "tab" + (i === S.active ? " active" : "") + (dirty ? " dirty" : ""), title: tab.path },
       el("span", { class: "name" }, tab.path.split("/").pop()),
       el("span", { class: "x", title: t("close"), onclick: e => { e.stopPropagation(); closeTab(i); } }, "×"));
-    n.addEventListener("click", () => { S.active = i; renderTabs(); showEditor(); renderTree(); persistOpen(); });
+    n.addEventListener("click", () => { noteCaret(); S.active = i; renderTabs(); showEditor(); renderTree(); persistOpen(); });
     return n;
   };
   // render all tabs at once, then measure the real widths (a character estimate is off)
@@ -621,7 +667,7 @@ function toggleTabMenu(btn, hidden) {
       el("span", { class: "name" }, t2.path.split("/").pop()),
       el("span", { class: "x", title: t("close"), onclick: e => { e.stopPropagation(); menu.remove(); closeTab(i); } }, "×"));
     row.title = t2.path;
-    row.addEventListener("click", () => { menu.remove(); S.active = i; renderTabs(); showEditor(); renderTree(); persistOpen(); });
+    row.addEventListener("click", () => { noteCaret(); menu.remove(); S.active = i; renderTabs(); showEditor(); renderTree(); persistOpen(); });
     menu.append(row);
   }
   const r = btn.getBoundingClientRect();
@@ -652,6 +698,8 @@ async function closeTab(i) {
   const tab = S.tabs[i];
   if (!tab) return;
   if (tab.text !== tab.saved && !(await uiConfirm(t("confirm_close")))) return;
+  if (i === S.active) noteCaret();
+  await savePlace(tab);   // a closed file keeps its place for the next open
   removeTabAt(i);
   renderTabs();
   showEditor();
@@ -659,14 +707,34 @@ async function closeTab(i) {
   persistOpen();
 }
 
-// Last open tabs are kept in localStorage so the panel opens where it was.
+// Last open tabs are kept so the panel opens where it was. The server keeps them per Home
+// Assistant user (it follows the account between devices); localStorage is the offline copy.
 function persistOpen() {
+  const tabs = S.tabs.map(t2 => ({
+    path: t2.path, line: t2.line || 1, col: t2.col || 0, scroll: Math.round(t2.scroll || 0)
+  }));
+  const active = S.tabs[S.active] ? S.tabs[S.active].path : "";
   try {
     localStorage.setItem("facilis.open", JSON.stringify({
-      tabs: S.tabs.map(t2 => t2.path),
-      active: S.tabs[S.active] ? S.tabs[S.active].path : ""
+      tabs: S.tabs.map(t2 => t2.path), active,
+      places: Object.fromEntries(S.tabs.map(t2 => [t2.path, { line: t2.line || 1, col: t2.col || 0, scroll: Math.round(t2.scroll || 0) }]))
     }));
   } catch (_) {}
+  if (S.wsRestoring) return;
+  clearTimeout(S.wsTimer);
+  S.wsTimer = setTimeout(() => {
+    api("workspace/tabs", { method: "POST", body: JSON.stringify({ tabs, active }) }).catch(() => {});
+  }, 1000);
+}
+
+// Load this user's workspace from the server; on failure the localStorage copy is used.
+async function loadWorkspace() {
+  try {
+    const r = await api("workspace");
+    if (!r) return null;
+    S.wsPlaces = r.places || {};
+    return r;
+  } catch (_) { return null; }
 }
 
 function showEditor() {
@@ -690,6 +758,9 @@ function showEditor() {
   ta.disabled = false;
   ta.value = rebuildShow(tab);
   ta.scrollTop = tab.scroll || 0;
+  // the caret goes back to the line/column the tab remembers (tab.line/tab.col are kept up to
+  // date on every caret move; a config-check jump updates them through the select event)
+  restoreCaret(tab);
   paintHighlight();
   renderGutter();
   drawDocScroll();
@@ -1828,9 +1899,9 @@ function build() {
       el("textarea", { id: "editor", spellcheck: "false", wrap: "off",
         oninput: onEdit,
         onkeydown: e => handleKey($("#editor"), e),
-        onkeyup: markActiveError,
-        onclick: markActiveError,
-        onselect: markActiveError,
+        onkeyup: () => { markActiveError(); noteCaretSoon(); },
+        onclick: () => { markActiveError(); noteCaretSoon(); },
+        onselect: () => { markActiveError(); noteCaretSoon(); },
         onblur: () => setTimeout(acClose, 150),
         onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); drawDocScroll(); } }),
       el("div", { id: "docV", onmousedown: e => docThumbDrag(e, true) }, el("div", { id: "docVThumb" })),
@@ -1858,6 +1929,18 @@ function build() {
   window.addEventListener("focus", reloadLive);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) reloadLive(); });
 
+  // Leaving the page: flush the debounced workspace write with keepalive (a normal fetch is
+  // dropped when the page goes away).
+  window.addEventListener("beforeunload", () => {
+    if (!S.tabs.length) return;
+    const tabs = S.tabs.map(t2 => ({ path: t2.path, line: t2.line || 1, col: t2.col || 0, scroll: Math.round(t2.scroll || 0) }));
+    const active = S.tabs[S.active] ? S.tabs[S.active].path : "";
+    try {
+      fetch("api/workspace/tabs", { method: "POST", keepalive: true,
+        headers: { "content-type": "application/json" }, body: JSON.stringify({ tabs, active }) });
+    } catch (_) {}
+  });
+
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
@@ -1882,6 +1965,7 @@ function onEdit() {
   if (!tab) return;
   const ta = $("#editor");
   applyEditToModel(tab, ta.value.split("\n"));
+  noteCaret();
   // a stale error disappears at once, a fresh one comes with the check in 300 ms
   tab.errors = [];
   const rebuilt = rebuildShow(tab);
@@ -1921,15 +2005,37 @@ async function boot() {
   scheduleHaCheck(0); // config check on panel open (immediately, no waiting)
   const hash = location.hash.replace(/^#\//, "");
   if (hash) { openFile(decodeURIComponent(hash)); return; }
-  // last open tabs
+  // last open tabs: the server copy per Home Assistant user first, then the localStorage one
+  S.wsRestoring = true;
   try {
-    const saved = JSON.parse(localStorage.getItem("facilis.open") || "null");
+    const ws = await loadWorkspace();
+    let saved = ws && Array.isArray(ws.tabs) && ws.tabs.length ? ws : null;
+    if (!saved) {
+      saved = JSON.parse(localStorage.getItem("facilis.open") || "null");
+      // older localStorage copies hold plain paths, newer ones hold {path, line, col, scroll}
+      if (saved && Array.isArray(saved.tabs) && typeof saved.tabs[0] === "string") {
+        saved.tabs = saved.tabs.map(p => Object.assign({ path: p }, (saved.places || {})[p] || {}));
+      }
+      if (saved && Array.isArray(saved.tabs) && saved.places) {
+        S.wsPlaces = Object.assign({}, saved.places, S.wsPlaces || {});
+      }
+    }
     if (saved && Array.isArray(saved.tabs)) {
-      for (const p of saved.tabs) await openFile(p);
+      for (const p of saved.tabs) {
+        const path = typeof p === "string" ? p : p.path;
+        if (!path) continue;
+        // the tab list is written on switch/open (its line may be stale): the per-file place
+        // from the server wins, the tab entry only fills a file that has no place yet
+        if (typeof p === "object" && !(S.wsPlaces || {})[path]) {
+          S.wsPlaces[path] = { line: p.line || 1, col: p.col || 0, scroll: p.scroll || 0 };
+        }
+        await openFile(path);
+      }
       const ai = S.tabs.findIndex(t2 => t2.path === saved.active);
       if (ai >= 0) { S.active = ai; renderTabs(); showEditor(); renderTree(); }
     }
   } catch (_) {}
+  S.wsRestoring = false;
 }
 
 boot();

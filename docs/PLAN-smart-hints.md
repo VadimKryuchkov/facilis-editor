@@ -36,7 +36,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 5 Extras (template preview, folder picker, icon picker) | not started | — |
 | 6 Hotkeys (`?` list, go-to-line, new file, tab switch, jump to error) | not started | — |
 | 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | not started | — |
-| 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `PUT /api/workspace/tabs`) | not started | — |
+| 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `POST /api/workspace/tabs`) | done | 0.17.0 |
 
 Added beyond the original plan, in this branch:
 

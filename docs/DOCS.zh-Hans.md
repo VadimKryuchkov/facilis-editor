@@ -15,6 +15,7 @@
 - 保存后自动检查 Home Assistant 配置；点击 **HA config: invalid** 查看错误，点击徽标可重新检查。
 - 智能提示（**设置**中的实验性选项）：光标处会列出此处允许的键——Home Assistant、zigbee2mqtt 以及已安装的自定义集成——并给出布尔字段、枚举值和实体的可选值；服务和触发/条件平台来自正在运行的 Home Assistant。Ctrl+Space 打开列表。在词典完整的地方（zigbee2mqtt、自定义集成），模式中不存在的键会显示为警告。
 - 从你的 Home Assistant 补全实体（`entity_id`）、撤销/重做（Ctrl+Z / Ctrl+Shift+Z）、缩进参考线、跟随应用的主题、恢复上次打开的标签页。
+- 工作区跟随你的 Home Assistant 用户：打开的标签页、当前标签页以及每个文件中的光标位置保存在服务器（`/data/workspace.json`），因此在另一台设备上打开面板会回到相同的标签页和行。
 - 版本历史：git 仓库位于 `/data/config.git`，每次保存都是一个提交。点击状态栏中的“已保存/已修改”徽标可查看历史、diff 并恢复旧版本。
 - 应用配置：**重新加载**（`homeassistant.reload_all`）或**重启** —— 只有在配置检查通过且没有未保存的修改时才可用。
 - Python 文件（`.py`）：图标、高亮、折叠、4 空格缩进、编辑和保存。

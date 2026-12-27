@@ -16,6 +16,7 @@ mod git;
 mod ha;
 mod schema;
 mod syntax;
+mod workspace;
 
 use crate::fs::ApiError;
 use crate::git::Git;
@@ -30,12 +31,15 @@ pub struct AppState {
     pub lock: Mutex<()>,
     pub ha_base: String,
     pub ha_token: String,
+    pub workspace: workspace::Store,
 }
 
 pub fn build_state(root: PathBuf, git_dir: PathBuf, ha_base: String, ha_token: String) -> Arc<AppState> {
     let git = Git::new(git_dir, root.clone());
     let _ = git.ensure_repo();
-    Arc::new(AppState { root, git, lock: Mutex::new(()), ha_base, ha_token })
+    // the workspace lives next to the git history: /data/config.git → /data/workspace.json
+    let ws_path = git.dir.parent().map(|p| p.join("workspace.json")).unwrap_or_else(|| PathBuf::from("/data/workspace.json"));
+    Arc::new(AppState { root, git, lock: Mutex::new(()), ha_base, ha_token, workspace: workspace::Store::new(ws_path) })
 }
 
 pub fn app(state: Arc<AppState>) -> Router {
@@ -55,6 +59,9 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/api/lists", get(ha_lists))
         .route("/api/custom-schemas", get(custom_schemas))
         .route("/api/apply", post(ha_apply))
+        .route("/api/workspace", get(workspace_get))
+        .route("/api/workspace/place", post(workspace_place))
+        .route("/api/workspace/tabs", post(workspace_tabs))
         // The axum default limit is 2 MB: a large YAML/JSON file failed to save with a vague error.
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))
         .fallback(static_asset)
@@ -359,6 +366,67 @@ async fn ha_states(State(st): State<Arc<AppState>>, info: Peer) -> Response {
     }
 }
 
+/// The workspace owner: the Home Assistant user id the Supervisor adds to every ingress
+/// request. Without the header (a direct call, a test) it falls back to `local`.
+fn ws_user(headers: &axum::http::HeaderMap) -> String {
+    headers
+        .get("x-remote-user-id")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && s.len() <= 128)
+        .unwrap_or_else(|| "local".to_string())
+}
+
+/// GET /api/workspace — this user's open tabs, active tab and per-file caret places.
+async fn workspace_get(State(st): State<Arc<AppState>>, info: Peer, headers: axum::http::HeaderMap) -> Response {
+    guard!(info);
+    let user = ws_user(&headers);
+    let store = st.workspace.path.clone();
+    block(move || Json(workspace::Store::new(store).get(&user))).await.into_response()
+}
+
+/// POST /api/workspace/place — merge one file's caret place; other paths are untouched.
+async fn workspace_place(
+    State(st): State<Arc<AppState>>,
+    info: Peer,
+    headers: axum::http::HeaderMap,
+    body: Result<Json<serde_json::Value>, axum::extract::rejection::JsonRejection>,
+) -> Response {
+    guard!(info);
+    let user = ws_user(&headers);
+    let b = match body {
+        Ok(Json(b)) => b,
+        Err(_) => return ApiError::new("bad_request").into_response(),
+    };
+    let _g = st.lock.lock().await;
+    let store = st.workspace.path.clone();
+    match block(move || workspace::Store::new(store).set_place(&user, &b)).await {
+        Ok(v) => Json(v).into_response(),
+        Err(_) => ApiError::new("bad_request").into_response(),
+    }
+}
+
+/// POST /api/workspace/tabs — replace the open set and the active tab.
+async fn workspace_tabs(
+    State(st): State<Arc<AppState>>,
+    info: Peer,
+    headers: axum::http::HeaderMap,
+    body: Result<Json<serde_json::Value>, axum::extract::rejection::JsonRejection>,
+) -> Response {
+    guard!(info);
+    let user = ws_user(&headers);
+    let b = match body {
+        Ok(Json(b)) => b,
+        Err(_) => return ApiError::new("bad_request").into_response(),
+    };
+    let _g = st.lock.lock().await;
+    let store = st.workspace.path.clone();
+    match block(move || workspace::Store::new(store).set_tabs(&user, &b)).await {
+        Ok(v) => Json(v).into_response(),
+        Err(_) => ApiError::new("workspace_failed").into_response(),
+    }
+}
+
 async fn static_asset(uri: axum::http::Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
     let path = if path.is_empty() { "index.html" } else { path };
@@ -440,7 +508,13 @@ mod tests {
     }
 
     async fn call(st: &Arc<AppState>, method: &str, uri: &str, body: Option<serde_json::Value>) -> (StatusCode, serde_json::Value) {
-        let req = Request::builder().method(method).uri(uri).header("content-type", "application/json").body(match body {
+        call_as(st, method, uri, body, None).await
+    }
+
+    async fn call_as(st: &Arc<AppState>, method: &str, uri: &str, body: Option<serde_json::Value>, user: Option<&str>) -> (StatusCode, serde_json::Value) {
+        let mut rb = Request::builder().method(method).uri(uri).header("content-type", "application/json");
+        if let Some(u) = user { rb = rb.header("x-remote-user-id", u); }
+        let req = rb.body(match body {
             Some(b) => Body::from(b.to_string()),
             None => Body::empty(),
         }).unwrap();
@@ -465,6 +539,37 @@ mod tests {
         assert_eq!(v["committed"], true);
         let (_s, v) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
         assert_eq!(v["text"], "a: 9\n");
+    }
+
+    #[tokio::test]
+    async fn workspace_per_user_and_deltas() {
+        let (_r, _d, st) = state();
+        // nothing yet: defaults
+        let (s, v) = call_as(&st, "GET", "/api/workspace", None, Some("u1")).await;
+        assert_eq!(s, 200);
+        assert_eq!(v["tabs"], serde_json::json!([]));
+        // tabs for one user
+        let (s, _) = call_as(&st, "POST", "/api/workspace/tabs", Some(serde_json::json!({
+            "tabs": [{"path": "configuration.yaml", "line": 2, "col": 1, "scroll": 0}], "active": "configuration.yaml"
+        })), Some("u1")).await;
+        assert_eq!(s, 200);
+        // a place for another file does not drop the first
+        let (s, _) = call_as(&st, "POST", "/api/workspace/place", Some(serde_json::json!({
+            "path": "packages/x.yaml", "line": 7, "col": 3, "scroll": 50
+        })), Some("u1")).await;
+        assert_eq!(s, 200);
+        let (_, v) = call_as(&st, "GET", "/api/workspace", None, Some("u1")).await;
+        assert_eq!(v["tabs"][0]["path"], "configuration.yaml");
+        assert_eq!(v["places"]["packages/x.yaml"]["line"], 7);
+        // another user sees none of it
+        let (_, v2) = call_as(&st, "GET", "/api/workspace", None, Some("u2")).await;
+        assert_eq!(v2["tabs"], serde_json::json!([]));
+        // no header: the local bucket
+        let (_, v3) = call_as(&st, "GET", "/api/workspace", None, None).await;
+        assert_eq!(v3["places"], serde_json::json!({}));
+        // a place without a path is a bad request
+        let (s, _) = call_as(&st, "POST", "/api/workspace/place", Some(serde_json::json!({"line": 1})), Some("u1")).await;
+        assert_eq!(s, 400);
     }
 
     #[tokio::test]
