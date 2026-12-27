@@ -25,6 +25,38 @@
   };
   const uniq = (arr) => [...new Set(arr)].sort();
 
+  // ancestor chain of a line: [{key, value, indent}] from the document root down
+  function ancestors(pre) {
+    const chain = [];
+    let indent = Infinity;
+    for (let i = pre.length - 1; i >= 0; i--) {
+      const l = pre[i];
+      if (!l.trim() || l.trim().startsWith("#")) continue;
+      const ind = indentOf(l);
+      if (ind < indent) {
+        chain.unshift({ key: keyOf(l), value: valueOf(l), indent: ind, line: l });
+        indent = ind;
+      }
+    }
+    return chain;
+  }
+
+  // keys of an integration path ("mqtt.sensor") from the generated tree
+  function treeKeys(chain) {
+    if (!H.tree) return null;
+    let path = "";
+    let keys = null;
+    for (const a of chain) {
+      if (!a.key) continue;
+      // a list item ("- platform: state") does not extend the path by itself
+      path = path ? path + "." + a.key : a.key;
+      const hit = H.tree[path];
+      if (!hit) break;
+      keys = hit;
+    }
+    return keys;
+  }
+
   // keys allowed at the caret's position in the document
   function keyCandidates(pre, indent) {
     // nearest ancestor with a smaller indent
@@ -35,6 +67,11 @@
       if (indentOf(l) < indent) { parent = l; break; }
     }
     if (!parent) return indent === 0 ? H.root : [];
+    // generic path lookup first: an integration block ("mqtt:" -> "sensor:" -> item keys) has its
+    // own key set in the generated tree, independent of automation/script shapes
+    const chain = ancestors(pre);
+    const fromTree = treeKeys(chain);
+    if (fromTree && fromTree.length) return fromTree;
     // an item of a list ("- platform: state") inherits the block of the key above it:
     // the keys are those of the trigger/condition/action type from platform:/trigger:/condition:
     if (/^\s*-\s/.test(parent)) {

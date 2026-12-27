@@ -631,6 +631,13 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(items.includes("entity_id") && !items.includes("actions"), "trigger list item keys: " + JSON.stringify(items));
   items = at("  actions:\n    - ");
   assert(items.includes("action") && items.includes("choose"), "action list item keys: " + JSON.stringify(items));
+  // integration blocks have their own keys from the generated tree (mqtt.sensor ...)
+  items = at("mqtt:\n  sensor:\n    st");
+  assert(items.includes("state_topic") && items.includes("state_class"), "mqtt sensor keys: " + JSON.stringify(items));
+  items = at("mqtt:\n  se");
+  assert(items.includes("sensor") && items.includes("select"), "mqtt platforms: " + JSON.stringify(items));
+  items = at("template:\n  sensor:\n    ");
+  assert(items.includes("state") && !items.includes("state_topic"), "template sensor keys: " + JSON.stringify(items));
   // value kinds: a bool key offers true/false (no entities), a number key offers nothing
   items = at("  enabled: t");
   assert(items.length === 1 && items[0] === "true", "bool values: " + JSON.stringify(items));

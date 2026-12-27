@@ -172,6 +172,43 @@ def main():
             if text:
                 descs.setdefault(k, text)
 
+    # key tree of every integration by path: "mqtt" -> its keys, "mqtt.sensor" -> the keys of
+    # an mqtt sensor item, up to three levels deep (only object-ish nodes, small enough to keep)
+    tree = {}
+
+    def deref(node, depth=0):
+        while isinstance(node, dict) and "$ref" in node and depth < 6:
+            node = defs.get(node["$ref"].split("/")[-1], {})
+            depth += 1
+        return node
+
+    def object_props(node):
+        node = deref(node)
+        if not isinstance(node, dict):
+            return None
+        if "properties" in node:
+            return node["properties"]
+        for key in ("anyOf", "oneOf", "allOf"):
+            for sub in node.get(key) or []:
+                props = object_props(sub)
+                if props:
+                    return props
+        if "items" in node:
+            return object_props(node["items"])
+        return None
+
+    def walk(path, props, depth):
+        if depth > 3 or len(props) > 80 or len(props) < 2:
+            return
+        if path:
+            tree[path] = sorted(props)[:80]
+        for k, v in props.items():
+            sub = object_props(v)
+            if sub and sub is not props:
+                walk((path + "." if path else "") + k, sub, depth + 1)
+
+    walk("", defs["ConfigurationRoot"]["properties"], 0)
+
     data = {
         "root": keys(defs["ConfigurationRoot"]),
         "automation": keys(defs["AutomationItem"]),
@@ -186,6 +223,7 @@ def main():
         "enums": enums,
         "kinds": kinds,
         "descs": descs,
+        "tree": tree,
     }
 
     js = (

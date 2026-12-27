@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.8
+
+- **Integration blocks get their own keys**: the schema now carries a key tree of the whole
+  configuration (245 paths, up to three levels deep), so inside `mqtt:` you get the MQTT
+  platforms (`sensor`, `climate`, `light`…), inside `mqtt: → sensor:` the 30 MQTT sensor keys
+  (`state_topic`, `value_template`, `device_class`…), inside `template: → sensor:` the template
+  keys, and so on. `web/ha-schema.js` grows to 60 KB.
+- Only list/automation contexts keep the built-in automation, trigger and condition key sets.
+
 ## 0.14.7
 
 - **Enter is a newline again after the list appeared by itself**: a list that opened from typing
