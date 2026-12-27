@@ -41,17 +41,25 @@
     return chain;
   }
 
-  // keys of an integration path ("mqtt.sensor") from the generated tree
+  // keys of an integration path ("mqtt.sensor") from the generated tree; a "*" segment stands
+  // for a user-chosen name ("input_boolean: my_flag:")
   function treeKeys(chain) {
     if (!H.tree) return null;
     let path = "";
     let keys = null;
     for (const a of chain) {
       if (!a.key) continue;
-      // a list item ("- platform: state") does not extend the path by itself
-      path = path ? path + "." + a.key : a.key;
-      const hit = H.tree[path];
+      const next = path ? path + "." + a.key : a.key;
+      // exact path first, then a named entry ("input_boolean: my_flag:" -> "input_boolean.*")
+      let hit = H.tree[next];
+      let stored = next;
+      if (!hit) {
+        const star = path ? path + ".*" : next + ".*";
+        hit = H.tree[star];
+        stored = star;
+      }
       if (!hit) break;
+      path = stored;
       keys = hit;
     }
     return keys;

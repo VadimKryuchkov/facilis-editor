@@ -197,6 +197,24 @@ def main():
             return object_props(node["items"])
         return None
 
+    def map_props(node):
+        """An object keyed by user-chosen names ("input_boolean: <name>: {...}"): the keys of
+        one entry. The path segment is "*" so any name matches."""
+        node = deref(node)
+        if not isinstance(node, dict):
+            return None
+        extra = node.get("additionalProperties")
+        if isinstance(extra, dict):
+            props = object_props(extra)
+            if props:
+                return props
+        for key in ("anyOf", "oneOf", "allOf"):
+            for sub in node.get(key) or []:
+                props = map_props(sub)
+                if props:
+                    return props
+        return None
+
     def walk(path, props, depth):
         if depth > 3 or len(props) > 80 or len(props) < 2:
             return
@@ -206,6 +224,10 @@ def main():
             sub = object_props(v)
             if sub and sub is not props:
                 walk((path + "." if path else "") + k, sub, depth + 1)
+                continue
+            named = map_props(v)
+            if named and named is not props:
+                walk((path + "." if path else "") + k + ".*", named, depth + 1)
 
     walk("", defs["ConfigurationRoot"]["properties"], 0)
 

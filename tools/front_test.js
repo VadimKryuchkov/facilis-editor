@@ -638,6 +638,11 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(items.includes("sensor") && items.includes("select"), "mqtt platforms: " + JSON.stringify(items));
   items = at("template:\n  sensor:\n    ");
   assert(items.includes("state") && !items.includes("state_topic"), "template sensor keys: " + JSON.stringify(items));
+  // named entries ("input_boolean: my_flag:") use the "*" path in the tree
+  items = at("input_boolean:\n  my_flag:\n    ");
+  assert(items.includes("icon") && items.includes("initial") && items.includes("name"), "input_boolean entry keys: " + JSON.stringify(items));
+  items = at("timer:\n  tm:\n    ");
+  assert(items.includes("duration") && items.includes("restore"), "timer entry keys: " + JSON.stringify(items));
   // value kinds: a bool key offers true/false (no entities), a number key offers nothing
   items = at("  enabled: t");
   assert(items.length === 1 && items[0] === "true", "bool values: " + JSON.stringify(items));

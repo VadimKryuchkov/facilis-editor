@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.9
+
+- **Named-entry blocks** (`input_boolean:`, `input_number:`, `input_text:`, `counter:`, `timer:`,
+  `group:`, `script:`, `alert:`, `compensation:`, `panel_iframe:` …): the schema tree now stores
+  their entry keys under the `*` segment, so inside `input_boolean: → my_flag:` you get `icon`,
+  `initial`, `name`, and inside `timer: → my_timer:` `duration`, `restore`, `icon`, `name`.
+  329 tree paths (was 245), `web/ha-schema.js` 69 KB.
+
 ## 0.14.8
 
 - **Integration blocks get their own keys**: the schema now carries a key tree of the whole
