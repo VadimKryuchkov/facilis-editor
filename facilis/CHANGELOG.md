@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.9
+
+- **A tooltip next to the pointer** on Ctrl+hover over a reference: "Ctrl+click opens the file
+  for viewing and editing". It follows the mouse while the pointer stays on the reference and
+  stays inside the code area.
+
 ## 0.18.8
 
 - The Ctrl+hover underline is dotted, matching the links in the status bar.

@@ -1871,11 +1871,22 @@ function refHoverAt(e) {
   box.style.width = ((ref.end - ref.start) * cw) + "px";
   box.style.height = lh + "px";
   ta.style.cursor = "pointer";
+  // the tip follows the pointer, kept inside the code area
+  const tip = $("#tip");
+  if (!tip) return;
+  const area = $("#codeArea").getBoundingClientRect();
+  tip.textContent = t("ref_tip");
+  tip.style.display = "block";
+  // follows the pointer, clamped so it never leaves the code area
+  const x = e.clientX - area.left + 14, y = e.clientY - area.top + 18;
+  tip.style.left = Math.max(0, Math.min(x, area.width - tip.offsetWidth - 4)) + "px";
+  tip.style.top = Math.max(0, Math.min(y, area.height - tip.offsetHeight - 4)) + "px";
 }
 
 function hideRefHover() {
-  const ta = $("#editor"), box = $("#refHover");
+  const ta = $("#editor"), box = $("#refHover"), tip = $("#tip");
   if (box) box.style.display = "none";
+  if (tip) tip.style.display = "none";
   if (ta) ta.style.cursor = "";
 }
 
@@ -2326,6 +2337,7 @@ function build() {
     el("div", { id: "codeArea" },
       el("pre", { id: "highlight", "aria-hidden": "true" }),
       el("div", { id: "refHover" }),
+      el("div", { id: "tip" }),
       el("textarea", { id: "editor", spellcheck: "false", wrap: "off",
         oninput: onEdit,
         onkeydown: e => handleKey($("#editor"), e),
