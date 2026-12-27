@@ -89,6 +89,17 @@ Added beyond the original plan, in this branch:
      accepted), completion of `mdi:*` values, and a preview on hover in the popup. Source:
      `@mdi/js` (2.8 MB) — decide between embedding into the binary and lazy-loading the
      glyph map on first use. The app already ships its own mark module, not MDI.
+   - **5f List values with an auto `- ` on Enter.** Keys whose value is a list
+     (`extra_module_url` under `frontend:` first; same shape: `trusted_proxies`,
+     `allowlist_external_dirs`, ...) get their item hints instead of a blind newline: Enter on
+     an empty value of such a key inserts `- ` at the right indent (`  - `) and the caret lands
+     after it, where the normal value hints already appear for that key. Enter on a
+     non-empty existing `- ` item continues the list the same way (already auto-indented
+     today). Fact: `extra_module_url` is **not** in the HA JSON schema we generate from
+     (0 occurrences, `frontend` is absent from it entirely) — this key's list and its item
+     kind must be added by hand in `tools/ha_schema.py` (`frontend.extra_module_url`), and
+     the list-item value hints come from the item's `kind` (string path → `/local/...` files
+     from the tree, or plain strings). Not a YAML tag: pure completion + Enter behaviour.
    - **5e Remaining extras**: template editor with live preview (`POST /api/template` works:
      `{{ 1 + 2 }}` → `3`), folder picker over `/api/tree`, image preview.
 6. **Hotkeys**: a shortcuts list (`?` or a menu entry), the core set already in the editor
