@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1
+
+- `web/index.html`: script tags tidied (stray `<` characters introduced while adding the
+  schema tables).
+
 ## 0.15.0
 
 - **Other apps' config files get their own dictionary**: `zigbee2mqtt/configuration.yaml` (and any
