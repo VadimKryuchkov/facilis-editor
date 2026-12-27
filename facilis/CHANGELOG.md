@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.3
+
+- **The suggestion list stays open after the typed word is erased** — an open list keeps filtering
+  with an empty word instead of closing; Enter opens it again as before.
+
 ## 0.14.2
 
 - **The suggestion list no longer vanishes while typing**: a filter that matches nothing keeps the

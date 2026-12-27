@@ -697,6 +697,20 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   acUpdate(true);
   handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
   assert(curTa.value === "  enabled: true", "enter inserts a value plain: " + JSON.stringify(curTa.value));
+  // a list that is showing stays on screen when the typed word is erased
+  curTa = mkTa("triggers:\n  - trigger: state\n    ", 30);
+  S.tabs = [newTab("a.yaml", curTa.value)]; S.active = 0; rebuildShow(S.tabs[0]);
+  S.ac.on = false; S.ac.justAccepted = false;
+  assert(acUpdate(true) === true && S.ac.on === true, "list opens on a fresh line");
+  curTa.value = "triggers:\n  - trigger: state\n    en"; curTa.selectionStart = curTa.selectionEnd = curTa.value.length;
+  S.tabs[0].text = curTa.value; rebuildShow(S.tabs[0]);
+  acUpdate(S.ac.on);
+  assert(S.ac.on === true && S.ac.items.includes("enabled"), "typing narrows the list");
+  curTa.value = "triggers:\n  - trigger: state\n    "; curTa.selectionStart = curTa.selectionEnd = curTa.value.length;
+  S.tabs[0].text = curTa.value; rebuildShow(S.tabs[0]);
+  acUpdate(S.ac.on);
+  assert(S.ac.on === true && S.ac.items.length > 3, "erasing the word keeps the list: " + JSON.stringify(S.ac.items.slice(0,5)));
+  S.ac.on = false;
   // Enter in a value position of an enum key opens the value list instead of a newline
   curTa = mkTa("  mode: ", 8);
   S.tabs = [newTab("a.yaml", "  mode: ")]; S.active = 0; rebuildShow(S.tabs[0]);

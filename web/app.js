@@ -1728,8 +1728,9 @@ function onEdit() {
   const t0 = tab;
   clearTimeout(S.undoTimer);
   S.undoTimer = setTimeout(() => { if (t0.text !== undefined) pushUndo(t0); }, 400);
-  // a closed list stays closed while typing; an open one keeps filtering
-  acUpdate();
+  // a closed list stays closed while typing; an open one keeps filtering (and stays open even
+  // when the word is erased: open = true as long as the list is showing)
+  acUpdate(S.ac.on);
 }
 
 async function boot() {

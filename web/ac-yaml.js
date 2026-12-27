@@ -101,7 +101,7 @@
     // the word being typed right before the caret
     const wm = line.match(/[A-Za-z0-9_.-]*$/);
     const word = wm ? wm[0].toLowerCase() : "";
-    // open = the caret is on a fresh line after Enter: offer the keys of the block
+    // open = the caret is on a fresh line after Enter or the list is already showing
     if (!word && !open) return [];
     // filtered list; when nothing matches, keep the whole list so the popup does not vanish
     // under the user's hands while typing
