@@ -35,7 +35,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
 | 5 Extras (template preview, folder picker, icon picker) | not started | — |
 | 6 Hotkeys (`?` list, go-to-line, new file, tab switch, jump to error) | not started | — |
-| 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET/PUT /api/workspace`) | not started | — |
+| 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `PUT /api/workspace/tabs`) | not started | — |
 
 Added beyond the original plan, in this branch:
 
@@ -90,14 +90,23 @@ Added beyond the original plan, in this branch:
      header must not let one user read another's data — but it also cannot be trusted as "no
      user", so an unauthenticated request only ever writes the `"local"` bucket and the app is
      ingress-only by design (only 172.30.32.2 gets in, see `allowed()`).
-   - API: `GET /api/workspace` → this user's blob; `PUT /api/workspace` with the blob → merged
-     write (whole-blob replace is fine: it is one client's view). Small file, write off the
-     tokio worker like the other blocking handlers, one `Mutex` guard around read-modify-write.
+   - API: `GET /api/workspace` → this user's record (`{tabs, active, places}`); the two writes
+     are **deltas**, not whole-blob replaces, so two tabs cannot wipe each other's entries:
+     - `POST /api/workspace/place` with `{path, line, col, scroll}` → server merges **only that
+       one path** into `places` (read-modify-write under the `Mutex`). Sending one file's place
+       never touches another file's, and two tabs on different files never collide.
+     - `PUT /api/workspace/tabs` with `{tabs: [{path, line, col, scroll}], active}` → replaces
+       the open set and `active`. This is live session state, last-write-wins is expected: it
+       describes what one editor window shows right now.
+     Small file, both writes off the tokio worker like the other blocking handlers.
    - The front end stops using `localStorage["facilis.open"]` for the tab list and calls the
      API instead: load at boot before restoring tabs, save debounced (~1 s) on open/close/switch
-     and on `beforeunload` (fetch with `keepalive` — the page is going away). If the API fails
-     (offline, old server), fall back to the current `localStorage` copy so nothing regresses.
-   - `places` map capped at ~200 files; stale paths are harmless.
+     and on `beforeunload` (fetch with `keepalive` — the page is going away). On tab close it
+     also sends the closed tab's `place`. If the API fails (offline, old server), fall back to
+     the current `localStorage` copy so nothing regresses.
+   - `places` map capped at ~200 files (the server drops the oldest entry when the map is
+     over the cap); stale paths are harmless. Same path from two tabs: the last write wins,
+     which is not a loss — it is the same file and the newer caret.
    Both parts are still pure view state: no config file is touched, and a corrupt
    `workspace.json` must fall back to the defaults rather than block the editor.
 
