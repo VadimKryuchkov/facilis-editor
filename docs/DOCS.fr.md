@@ -18,6 +18,7 @@ Autres langues : [English](https://github.com/VadimKryuchkov/facilis-editor/blob
 - L’espace de travail suit votre utilisateur Home Assistant : les onglets ouverts, l’onglet actif et la position du curseur et du défilement dans chaque fichier sont conservés sur le serveur (`/data/workspace.json`), si bien que le panneau ouvert sur un autre appareil retrouve les mêmes onglets aux mêmes lignes.
 - Historique des versions : un dépôt git dans `/data/config.git`, chaque enregistrement est un commit. Cliquez sur le badge « enregistré »/« modifié » de la barre d’état pour voir l’historique, le diff et revenir à une version précédente.
 - Appliquer la configuration : **Recharger** (`homeassistant.reload_all`) ou **Redémarrer** — uniquement si la vérification de la configuration a réussi et qu’aucune modification n’est en attente.
+- Raccourcis clavier en trois jeux : **VS Code** (par défaut), **IntelliJ IDEA** et le vôtre (copie de la liste par défaut, une combinaison par action). `Ctrl+G` va à une ligne, `F8`/`F2` passe à l’erreur de vérification suivante, `Ctrl+Shift+P` (ou `?`) affiche la liste.
 - Fichiers Python (`.py`) : icône, coloration, pliage, indentation de 4 espaces, modification et enregistrement.
 - Langue de l’interface : 23 langues (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh) — dans les paramètres ou via l’option `language`.
 

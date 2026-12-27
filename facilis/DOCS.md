@@ -18,6 +18,7 @@ Translations: [Русский](https://github.com/VadimKryuchkov/facilis-editor/
 - The workspace follows your Home Assistant user: the open tabs, the active tab and where the caret and the scroll position were in each file are kept on the server (`/data/workspace.json`), so opening the panel on another device brings the same tabs back at the same lines.
 - Version history: a git repository in `/data/config.git`, every save is a commit. Click the "saved"/"modified" badge in the status bar to see the history, a diff, and to restore an earlier version.
 - Apply the configuration: **Reload** (`homeassistant.reload_all`) or **Restart** — only when the configuration check passed and there are no unsaved changes.
+- Keyboard shortcuts with three sets: **VS Code** (default), **IntelliJ IDEA** and your own (a copy of the default list, one combination per action). `Ctrl+G` goes to a line, `F8`/`F2` jumps to the next config check error, `Ctrl+Shift+P` (or `?`) shows the list.
 - Python files (`.py`): icon, highlighting, folding, 4-space indent, editing and saving.
 - Interface language: 23 locales (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh) — a selector in Settings or the `language` app option.
 

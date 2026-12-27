@@ -1722,6 +1722,40 @@ function showSettings() {
   const hintsCb = el("input", { type: "checkbox" });
   hintsCb.checked = S.hints;
   hintsCb.addEventListener("change", () => { S.hints = hintsCb.checked; localStorage.setItem("facilis.hints", S.hints ? "1" : "0"); if (!S.hints) acClose(); });
+  const kmSel = el("select", {},
+    el("option", { value: "vscode" }, t("keymap_vscode")),
+    el("option", { value: "idea" }, t("keymap_idea")),
+    el("option", { value: "custom" }, t("keymap_custom")));
+  kmSel.value = localStorage.getItem("facilis.keymap") || "vscode";
+  const keysBox = el("div", { class: "keys-editor" });
+  // the custom list: one row per action, press a combination to bind it, ✕ to clear it
+  const drawKeys = () => {
+    keysBox.innerHTML = "";
+    if (kmSel.value !== "custom") return;
+    const map = keymap();
+    for (const a of KEY_ACTIONS) {
+      const btn = el("button", { class: "key-cell", title: t("press_keys") },
+        map[a] && map[a] !== "none" ? prettyKey(map[a]) : "—");
+      btn.addEventListener("click", () => {
+        btn.textContent = "…";
+        btn.classList.add("listening");
+        const onKey = ev => {
+          if (ev.key === "Escape") { document.removeEventListener("keydown", onKey, true); btn.classList.remove("listening"); drawKeys(); return; }
+          ev.preventDefault(); ev.stopPropagation();
+          document.removeEventListener("keydown", onKey, true);
+          const cur = keymap();
+          cur[a] = keyId(ev);
+          localStorage.setItem("facilis.keys", JSON.stringify(cur));
+          btn.classList.remove("listening");
+          drawKeys();
+        };
+        document.addEventListener("keydown", onKey, true);
+      });
+      keysBox.append(el("div", { class: "shortcut-row" },
+        el("span", { class: "shortcut-name" }, t("key_" + a)), btn));
+    }
+  };
+  kmSel.addEventListener("change", () => { setKeymap(kmSel.value); drawKeys(); });
   const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } },
     el("div", { class: "panel" },
       el("h3", {}, t("settings")),
@@ -1730,7 +1764,10 @@ function showSettings() {
       el("label", {}, t("font_size")), fontSel,
       el("label", {}, t("language")), langSel,
       el("label", {}, t("hints")), hintsCb,
+      el("label", {}, t("keymap")), kmSel,
+      keysBox,
       el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close")))));
+  drawKeys();
   document.body.append(overlay);
 }
 
@@ -1866,6 +1903,185 @@ function iconButton(kind, label, onclick, id) {
   return b;
 }
 
+// --- Keymaps: actions, profiles (VS Code default, IntelliJ IDEA), a custom set ---
+// Each action is one command. Profiles list a key per action; the custom profile starts as a
+// copy of the default so the user sees the whole list, not only what was changed.
+const KEY_ACTIONS = [
+  "save", "find", "closeTab", "undo", "redo", "hints", "gotoLine",
+  "nextError", "prevError", "nextTab", "prevTab", "showShortcuts",
+];
+// A key written as "ctrl+shift+p" (lowercase, modifiers first). "none" = not bound.
+const KEYMAPS = {
+  vscode: {
+    save: "ctrl+s", find: "ctrl+f", closeTab: "ctrl+w", undo: "ctrl+z", redo: "ctrl+y",
+    hints: "ctrl+space", gotoLine: "ctrl+g", nextError: "f8", prevError: "shift+f8",
+    nextTab: "ctrl+pagedown", prevTab: "ctrl+pageup", showShortcuts: "ctrl+shift+p",
+  },
+  idea: {
+    save: "ctrl+s", find: "ctrl+f", closeTab: "ctrl+w", undo: "ctrl+z", redo: "ctrl+shift+z",
+    hints: "ctrl+space", gotoLine: "ctrl+g", nextError: "f2", prevError: "shift+f2",
+    nextTab: "alt+arrowright", prevTab: "alt+arrowleft", showShortcuts: "ctrl+shift+p",
+  },
+};
+
+// Normalize a keydown event into "ctrl+shift+p" (modifiers in a fixed order, then the code).
+function keyId(e) {
+  const parts = [];
+  if (e.ctrlKey || e.metaKey) parts.push("ctrl");
+  if (e.altKey) parts.push("alt");
+  if (e.shiftKey) parts.push("shift");
+  let k = (e.code || "").toLowerCase();
+  if (!k) k = String(e.key || "").toLowerCase();
+  // "KeyS" -> "s", "Digit1" -> "1": the same names the profiles are written with
+  if (k.length === 4 && k.startsWith("key")) k = k.slice(3);
+  if (k.startsWith("digit")) k = k.slice(5);
+  if (k === "escape") return "escape";
+  parts.push(k);
+  return parts.join("+");
+}
+
+// The binding table in effect: the profile copy, with the user's overrides on top.
+function keymap() {
+  const profile = localStorage.getItem("facilis.keymap") || "vscode";
+  let base;
+  if (profile === "custom") {
+    try { base = JSON.parse(localStorage.getItem("facilis.keys") || "null") || Object.assign({}, KEYMAPS.vscode); }
+    catch (_) { base = Object.assign({}, KEYMAPS.vscode); }
+  } else {
+    base = Object.assign({}, KEYMAPS[profile] || KEYMAPS.vscode);
+  }
+  return base;
+}
+
+function setKeymap(profile) {
+  if (profile === "custom" && !localStorage.getItem("facilis.keys")) {
+    // first switch to the custom set: the whole default list is loaded, so nothing is lost
+    localStorage.setItem("facilis.keys", JSON.stringify(KEYMAPS.vscode));
+  }
+  localStorage.setItem("facilis.keymap", profile);
+}
+
+// The action bound to this event, or null.
+function actionForKey(e) {
+  const id = keyId(e);
+  const map = keymap();
+  for (const a of KEY_ACTIONS) if (map[a] === id) return a;
+  return null;
+}
+
+// Run one action by name.
+function runAction(a) {
+  switch (a) {
+    case "save": saveActive(); break;
+    case "find": toggleFind(true); break;
+    case "closeTab": if (S.active >= 0) closeTab(S.active); break;
+    case "undo": undo(); break;
+    case "redo": redo(); break;
+    case "hints": acUpdate(true, true); break;
+    case "gotoLine": gotoLinePrompt(); break;
+    case "nextError": nextCheckError(1); break;
+    case "prevError": nextCheckError(-1); break;
+    case "nextTab": switchTab(1); break;
+    case "prevTab": switchTab(-1); break;
+    case "showShortcuts": showShortcuts(); break;
+  }
+}
+
+// Ctrl+G: ask for a line (or line:column) and put the caret there.
+function gotoLinePrompt() {
+  const tab = S.tabs[S.active];
+  if (!tab) return;
+  const ta = $("#editor");
+  const cur = ta.value.slice(0, ta.selectionStart).split("\n").length;
+  uiPrompt(t("prompt_goto_line"), String(cur)).then(v => {
+    if (!v) return;
+    const m = String(v).trim().match(/^(\d+)(?::(\d+))?$/);
+    if (!m) return;
+    const total = ta.value.split("\n").length;
+    const line = Math.max(1, Math.min(parseInt(m[1], 10), total));
+    const col = m[2] ? Math.max(0, parseInt(m[2], 10) - 1) : 0;
+    const lines = ta.value.split("\n");
+    let off = 0;
+    for (let i = 0; i < line - 1; i++) off += lines[i].length + 1;
+    off += Math.min(col, (lines[line - 1] || "").length);
+    ta.focus();
+    ta.setSelectionRange(off, off);
+    const lh = parseFloat(getComputedStyle(ta).lineHeight) || 21;
+    ta.scrollTop = Math.max(0, (line - 1) * lh - ta.clientHeight / 3);
+    paintHighlight();
+    syncGutter();
+    drawDocScroll();
+    noteCaret();
+  });
+}
+
+// F8 / F2: jump to the next (dir 1) or previous (dir -1) config check entry, wrapping around.
+// Entries without a file are skipped; a jump opens the file when it is not open yet.
+function nextCheckError(dir) {
+  const all = checkErrors().filter(e => e.file && e.line > 0);
+  if (!all.length) { uiAlert(t("no_check_errors")); return; }
+  const ta = $("#editor"), tab = S.tabs[S.active];
+  const curLine = ta ? ta.value.slice(0, ta.selectionStart).split("\n").length : 0;
+  const curPath = tab ? tab.path : "";
+  const idx = all.findIndex(e => e.file === curPath && e.line >= curLine);
+  let next;
+  if (idx < 0) next = dir > 0 ? 0 : all.length - 1;
+  else if (dir > 0) next = (idx + 1) % all.length;
+  else next = (idx - 1 + all.length) % all.length;
+  // when the caret is already past the last error on this file, wrap to the first/last
+  const e = all[next];
+  gotoCheckError(e);
+}
+
+// Ctrl+PageDown / Alt+→: switch to the next (dir 1) or previous (dir -1) open tab.
+function switchTab(dir) {
+  if (S.tabs.length < 2) return;
+  noteCaret();
+  S.active = (S.active + dir + S.tabs.length) % S.tabs.length;
+  renderTabs();
+  showEditor();
+  renderTree();
+  persistOpen();
+}
+
+// Ctrl+Shift+P: the list of working shortcuts, from the keymap in effect.
+function showShortcuts() {
+  const map = keymap();
+  const overlay = el("div", { class: "overlay", onclick: e => { if (e.target === overlay) overlay.remove(); } });
+  const rows = KEY_ACTIONS.map(a => {
+    const k = map[a];
+    const label = t("key_" + a);
+    return el("div", { class: "shortcut-row" },
+      el("span", { class: "shortcut-name" }, label),
+      el("span", { class: "shortcut-key" }, k && k !== "none" ? prettyKey(k) : "—"));
+  });
+  const panel = el("div", { class: "panel shortcuts" },
+    el("h3", {}, t("shortcuts")),
+    el("div", { class: "shortcut-list" }, ...rows),
+    el("p", {}, el("button", { onclick: () => overlay.remove() }, t("close"))));
+  overlay.append(panel);
+  document.body.append(overlay);
+}
+
+// "ctrl+shift+p" -> "Ctrl+Shift+P" for the list
+function prettyKey(k) {
+  return k.split("+").map(p => {
+    if (p === "ctrl") return "Ctrl";
+    if (p === "shift") return "Shift";
+    if (p === "alt") return "Alt";
+    if (p === "arrowright") return "→";
+    if (p === "arrowleft") return "←";
+    if (p === "arrowup") return "↑";
+    if (p === "arrowdown") return "↓";
+    if (p === "space") return "Space";
+    if (p === "pagedown") return "PageDown";
+    if (p === "pageup") return "PageUp";
+    if (p.startsWith("key")) return p.slice(3).toUpperCase();
+    if (p.startsWith("digit")) return p.slice(5);
+    return p.charAt(0).toUpperCase() + p.slice(1);
+  }).join("+");
+}
+
 // --- UI assembly ---
 function build() {
   applyTheme();
@@ -1885,6 +2101,7 @@ function build() {
   const toolbar = el("div", { id: "toolbar" },
     el("button", { id: "saveBtn", onclick: saveActive, title: "Ctrl+S" }, t("save")),
     el("span", { class: "spacer" }),
+    el("button", { id: "shortcutsBtn", title: "Ctrl+Shift+P", onclick: showShortcuts }, "?"),
     iconButton("gear", t("settings"), showSettings, "settings"));
 
   const findBar = el("div", { id: "findBar" },
@@ -1960,16 +2177,20 @@ function build() {
     resizeTimer = setTimeout(() => { renderTabs(); drawDocScroll(); }, 120);
   });
 
-  // Ctrl+Z in the Russian layout gives e.key = "я", so look at e.code (physical key).
+  // Keys are looked up by e.code, not e.key: in the Russian layout Ctrl+Z gives e.key = "я".
   document.addEventListener("keydown", e => {
-    const mod = e.ctrlKey || e.metaKey;
-    if (!mod) { if (e.key === "Escape" && document.activeElement !== $("#findInput")) toggleFind(false); return; }
-    const code = e.code || "";
-    if (code === "KeyS" || e.key.toLowerCase() === "s") { e.preventDefault(); saveActive(); }
-    else if (code === "KeyF" || e.key.toLowerCase() === "f") { e.preventDefault(); toggleFind(true); }
-    else if (code === "KeyW" || e.key.toLowerCase() === "w") { e.preventDefault(); if (S.active >= 0) closeTab(S.active); }
-    else if (code === "KeyZ" || e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
-    else if (code === "KeyY" || e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+    if (e.key === "Escape" && document.activeElement !== $("#findInput")) { toggleFind(false); return; }
+    // typing into a dialog or a field: leave its keys alone (except Escape handled above)
+    const tag = (document.activeElement && document.activeElement.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "select" || tag === "textarea") {
+      // the editor is a textarea: its own keys (save, find, ...) must still work
+      if (document.activeElement !== $("#editor")) return;
+    }
+    if (e.defaultPrevented) return; // the editor already handled it (Ctrl+Space hints)
+    const act = actionForKey(e);
+    if (!act) return;
+    e.preventDefault();
+    runAction(act);
   });
 }
 

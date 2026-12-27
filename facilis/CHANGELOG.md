@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.18.0
+
+- **Keyboard shortcut sets**: `VS Code` (default), `IntelliJ IDEA`, and a **custom** set that
+  starts as a full copy of the default list, so every action is visible and editable — the
+  editor rebinds one combination per action and never touches the built-in sets.
+- New actions with keys: **go to line** (`Ctrl+G`, `line` or `line:column`), **next/previous
+  config check error** (`F8`/`Shift+F8` in VS Code, `F2`/`Shift+F2` in IDEA), **next/previous
+  tab** (`Ctrl+PageDown`/`Ctrl+PageUp`, or `Alt+→`/`Alt+←` in IDEA), and **shortcut list**
+  (`Ctrl+Shift+P`). Redo is `Ctrl+Y` in VS Code and `Ctrl+Shift+Z` in IDEA.
+- The shortcut list (`Ctrl+Shift+P` or the `?` button in the toolbar) shows the combinations
+  of the keymap in effect; the settings dialog has the set selector and the custom key editor
+  (press a combination to bind it).
+- Keys are read by physical code, so they work in any keyboard layout.
+
 ## 0.17.1
 
 - **Scrolling without moving the caret is now remembered too.** 0.17.0 saved the place on

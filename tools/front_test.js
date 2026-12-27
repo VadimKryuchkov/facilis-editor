@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -435,8 +435,15 @@ global.__checkGotoTest = async () => {
   const used = [...appSrc.matchAll(/\bt\("([a-z0-9_]+)"/g)].map(m => m[1]);
   for (const k of new Set(used)) {
     if (k === "err_") continue; // t("err_" + code) — built dynamically
+    if (k === "key_") continue; // t("key_" + action) — built dynamically
     const n = i18nSrc.split("\n").filter(l => l.trim().startsWith(k + ":")).length;
     assert(n === langs.length, "key in all locales: " + k + " (" + n + "/" + langs.length + ")");
+  }
+  // every shortcut action has its label in every locale
+  const acts = new Function("return " + appSrc.match(/const KEY_ACTIONS = (\[[\s\S]*?\]);/)[1])();
+  for (const a of acts) {
+    const n = i18nSrc.split("\n").filter(l => l.trim().startsWith("key_" + a + ":")).length;
+    assert(n === langs.length, "key_" + a + " in all locales (" + n + "/" + langs.length + ")");
   }
   assert(appSrc.includes("function histMsg") && appSrc.includes('t("hist_edit"') && appSrc.includes('t("hist_baseline"'), "commit messages localized");
   assert(/histMsg\(c\.message\)/.test(appSrc), "history uses histMsg");
@@ -662,6 +669,50 @@ global.__checkGotoTest = async () => {
   const t4 = Object.assign(M.newTab("z.yaml", "only one line"), { line: 99, col: 5 });
   M.restoreCaret(t4);
   assert(curTa.selectionStart === 5, "clamped restore: " + curTa.selectionStart);
+}
+
+// --- Keymaps: profiles (VS Code default, IDEA) and a custom set ---
+{
+  const ev = (o) => Object.assign({ ctrlKey:false, shiftKey:false, altKey:false, metaKey:false, key:"", code:"" }, o);
+  // keyId: modifiers in a fixed order, physical code (works in the Russian layout)
+  assert(M.keyId(ev({ ctrlKey:true, code:"KeyS", key:"ы" })) === "ctrl+s", "keyId ctrl+s: " + M.keyId(ev({ ctrlKey:true, code:"KeyS" })));
+  assert(M.keyId(ev({ ctrlKey:true, shiftKey:true, code:"KeyP" })) === "ctrl+shift+p", "keyId ctrl+shift+p");
+  assert(M.keyId(ev({ altKey:true, code:"ArrowRight" })) === "alt+arrowright", "keyId alt+right");
+  assert(M.keyId(ev({ code:"F8" })) === "f8", "keyId f8");
+  // default profile is VS Code
+  localStorage.setItem("facilis.keymap", "");
+  assert(M.actionForKey(ev({ ctrlKey:true, code:"KeyS" })) === "save", "vscode ctrl+s = save");
+  assert(M.actionForKey(ev({ ctrlKey:true, code:"KeyY" })) === "redo", "vscode ctrl+y = redo");
+  assert(M.actionForKey(ev({ code:"F8" })) === "nextError", "vscode F8 = next error");
+  assert(M.actionForKey(ev({ ctrlKey:true, code:"PageDown" })) === "nextTab", "vscode ctrl+pagedown = next tab");
+  assert(M.actionForKey(ev({ ctrlKey:true, shiftKey:true, code:"KeyP" })) === "showShortcuts", "vscode ctrl+shift+p = shortcuts");
+  // IDEA profile: F2 next error, Shift+F2 previous, Alt+arrows tabs, Ctrl+Shift+Z redo
+  localStorage.setItem("facilis.keymap", "idea");
+  assert(M.actionForKey(ev({ code:"F2" })) === "nextError", "idea F2 = next error");
+  assert(M.actionForKey(ev({ shiftKey:true, code:"F2" })) === "prevError", "idea shift+F2 = prev error");
+  assert(M.actionForKey(ev({ altKey:true, code:"ArrowRight" })) === "nextTab", "idea alt+right = next tab");
+  assert(M.actionForKey(ev({ altKey:true, code:"ArrowLeft" })) === "prevTab", "idea alt+left = prev tab");
+  assert(M.actionForKey(ev({ ctrlKey:true, shiftKey:true, code:"KeyZ" })) === "redo", "idea ctrl+shift+z = redo");
+  assert(M.actionForKey(ev({ ctrlKey:true, code:"KeyY" })) === null, "idea ctrl+y is not redo");
+  // custom: first switch loads the whole default list, so every action has a key
+  localStorage.setItem("facilis.keymap", "vscode");
+  localStorage.setItem("facilis.keys", "");
+  M.setKeymap("custom");
+  const custom = JSON.parse(localStorage.getItem("facilis.keys"));
+  for (const a of M.KEY_ACTIONS) assert(typeof custom[a] === "string" && custom[a].length > 0, "custom starts from the full default list: " + a);
+  // rebind one action: the others keep their keys
+  custom.save = "ctrl+alt+e";
+  localStorage.setItem("facilis.keys", JSON.stringify(custom));
+  assert(M.actionForKey(ev({ ctrlKey:true, altKey:true, code:"KeyE" })) === "save", "custom rebind");
+  assert(M.actionForKey(ev({ ctrlKey:true, code:"KeyS" })) === null, "custom old key is gone");
+  assert(M.actionForKey(ev({ ctrlKey:true, code:"KeyF" })) === "find", "custom untouched key stays");
+  // pretty keys for the list
+  assert(M.prettyKey("ctrl+shift+p") === "Ctrl+Shift+P", "prettyKey ctrl+shift+p: " + M.prettyKey("ctrl+shift+p"));
+  assert(M.prettyKey("ctrl+space") === "Ctrl+Space", "prettyKey space");
+  assert(M.prettyKey("alt+arrowright") === "Alt+→", "prettyKey arrow");
+  assert(M.prettyKey("f8") === "F8", "prettyKey f8");
+  // back to the default profile
+  localStorage.setItem("facilis.keymap", "vscode");
 }
 
 // --- 40. Autocompletion only in YAML: no module for the language means no suggestions ---

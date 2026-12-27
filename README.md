@@ -31,6 +31,7 @@ Facilis Editor is a Home Assistant app (add-on) that opens a panel in the sideba
 - **Version history in git** — every save is a commit; click the saved/modified badge for the history, a diff of any commit and restore of an earlier version.
 - **The workspace follows your Home Assistant user**: open tabs, the active tab and the caret and scroll position in every file are kept on the server (`/data/workspace.json`), so another device opens the same tabs at the same lines.
 - **Entity autocompletion** from your Home Assistant, by substring of `entity_id`.
+- **Keyboard shortcuts** in three sets — VS Code (default), IntelliJ IDEA, and your own (a copy of the default list, one combination per action): `Ctrl+G` go to line, `F8`/`F2` next config check error, `Ctrl+Shift+P` the shortcut list; keys are read by physical code, so they work in any layout.
 - **Undo/redo** (Ctrl+Z / Ctrl+Shift+Z, works in the Russian keyboard layout), **find** in the file (Ctrl+F), **refresh** that reloads open clean tabs and asks before dropping unsaved edits.
 - **Python files** (`.py`): highlighting, folding, 4-space indent, editing and saving.
 - **Themes**: dark, light or follow the app; font size 12–20 px; the last open tabs come back after a reload.

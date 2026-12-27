@@ -34,7 +34,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 3 Descriptions | done | 0.16.x (descriptions in `descs`) |
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
 | 5 Extras (template preview, folder picker, icon picker) | not started | — |
-| 6 Hotkeys (`?` list, go-to-line, new file, tab switch, jump to error) | not started | — |
+| 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b new editing commands | done (6a) | 0.18.0 |
 | 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | not started | — |
 | 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `POST /api/workspace/tabs`) | done | 0.17.0 |
 
@@ -103,9 +103,15 @@ Added beyond the original plan, in this branch:
      from the tree, or plain strings). Not a YAML tag: pure completion + Enter behaviour.
    - **5e Remaining extras**: template editor with live preview (`POST /api/template` works:
      `{{ 1 + 2 }}` → `3`), folder picker over `/api/tree`, image preview.
-6. **Hotkeys**: a shortcuts list (`?` or a menu entry), the core set already in the editor
-   (Ctrl+S save, Ctrl+F find, Ctrl+W close tab, Ctrl+Z/Y undo/redo, Ctrl+Space hints) plus
-   what is missing: go-to-line, new file, next/previous tab, jump to the config check error.
+6. **Hotkeys**: a shortcuts list, the core set already in the editor (Ctrl+S save, Ctrl+F
+   find, Ctrl+W close tab, Ctrl+Z/Y undo/redo, Ctrl+Space hints) plus what was missing:
+   go-to-line, next/previous tab, jump to the config check error.
+   **Done (0.18.0)** with three key sets — VS Code (default), IntelliJ IDEA, custom (starts as
+   a copy of the default list, one combination per action). The list opens on `Ctrl+Shift+P`
+   or the `?` toolbar button. `Ctrl+N` is not offered: the browser keeps it (new window) and
+   `preventDefault` does not work on it.
+   **6b (next step)**: editing commands that have no keys yet — delete line, duplicate line,
+   toggle comment, format, find in files — implement the commands first, then bind them.
 7. **Caret and scroll memory** (server-side state). Today only the list of open tabs and the
    active one survive a session (`localStorage["facilis.open"]` = `{tabs: [path], active: path}`),
    and every file opens at line 1. Two things to add:

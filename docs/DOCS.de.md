@@ -18,6 +18,7 @@ Andere Sprachen: [English](https://github.com/VadimKryuchkov/facilis-editor/blob
 - Der Arbeitsplatz folgt deinem Home-Assistant-Benutzer: offene Tabs, der aktive Tab und die Schreibmarke und die Scrollposition in jeder Datei liegen auf dem Server (`/data/workspace.json`), sodass die Leiste auf einem anderen Gerät dieselben Tabs an denselben Zeilen öffnet.
 - Versionsgeschichte: ein Git-Repository in `/data/config.git`, jedes Speichern ist ein Commit. Klicke auf das Abzeichen „gespeichert“/„geändert“ in der Statusleiste, um Verlauf, Diff zu sehen und eine frühere Version zurückzuholen.
 - Konfiguration anwenden: **Neu laden** (`homeassistant.reload_all`) oder **Neu starten** — nur wenn die Konfigurationsprüfung bestanden ist und keine ungespeicherten Änderungen offen sind.
+- Tastenkürzel in drei Sätzen: **VS Code** (Standard), **IntelliJ IDEA** und ein eigener (Kopie der Standardliste, eine Kombination pro Aktion). `Ctrl+G` springt zur Zeile, `F8`/`F2` zur nächsten Prüfungsfehlermeldung, `Ctrl+Shift+P` (oder `?`) zeigt die Liste.
 - Python-Dateien (`.py`): Symbol, Hervorhebung, Faltung, 4 Leerzeichen Einrückung, Bearbeiten und Speichern.
 - Oberflächensprache: 23 Sprachen (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh) — Auswahl in den Einstellungen oder App-Option `language`.
 

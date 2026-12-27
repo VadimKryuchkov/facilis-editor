@@ -205,3 +205,12 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 #histVThumb:hover { opacity: .9; }
 .dialog-foot { flex: none; padding: 10px 14px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
 .hist-body .diff { margin-bottom: 10px; }
+
+/* --- Shortcut list and the custom key editor --- */
+.panel.shortcuts { width: min(520px, 94vw); }
+.shortcut-list, .keys-editor { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; max-height: 52vh; overflow: auto; }
+.shortcut-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 2px; font-size: 13px; }
+.shortcut-name { color: var(--foreground); }
+.shortcut-key { font-family: ui-monospace, monospace; color: var(--muted); white-space: nowrap; }
+.key-cell { min-width: 128px; padding: 2px 8px; font-family: ui-monospace, monospace; font-size: 12px; }
+.key-cell.listening { outline: 2px solid var(--accent); }

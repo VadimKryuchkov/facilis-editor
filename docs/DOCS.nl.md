@@ -18,6 +18,7 @@ Andere talen: [English](https://github.com/VadimKryuchkov/facilis-editor/blob/ma
 - De werkplek volgt je Home Assistant-gebruiker: open tabbladen, het actieve tabblad en de cursorpositie en de scrollpositie in elk bestand staan op de server (`/data/workspace.json`), zodat de panel op een ander apparaat dezelfde tabbladen op dezelfde regels opent.
 - Versiegeschiedenis: een git-repository in `/data/config.git`, elke opslag is een commit. Klik op de badge „opgeslagen“/„gewijzigd“ in de statusbalk om de geschiedenis en de diff te zien en een eerdere versie terug te zetten.
 - Configuratie toepassen: **Herladen** (`homeassistant.reload_all`) of **Herstarten** — alleen als de configuratiecontrole geslaagd is en er geen niet-opgeslagen wijzigingen zijn.
+- Sneltoetsen in drie sets: **VS Code** (standaard), **IntelliJ IDEA** en een eigen set (kopie van de standaardlijst, één combinatie per actie). `Ctrl+G` gaat naar een regel, `F8`/`F2` naar de volgende configuratiecontrolefout, `Ctrl+Shift+P` (of `?`) toont de lijst.
 - Python-bestanden (`.py`): pictogram, markering, vouwing, inspringing van 4 spaties, bewerken en opslaan.
 - Taal van de interface: 23 talen (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh) — te kiezen in de instellingen of met de app-optie `language`.
 

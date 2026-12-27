@@ -18,6 +18,7 @@
 - 工作区跟随你的 Home Assistant 用户：打开的标签页、当前标签页以及每个文件中的光标位置和滚动位置保存在服务器（`/data/workspace.json`），因此在另一台设备上打开面板会回到相同的标签页和行。
 - 版本历史：git 仓库位于 `/data/config.git`，每次保存都是一个提交。点击状态栏中的“已保存/已修改”徽标可查看历史、diff 并恢复旧版本。
 - 应用配置：**重新加载**（`homeassistant.reload_all`）或**重启** —— 只有在配置检查通过且没有未保存的修改时才可用。
+- 三套快捷键：**VS Code**（默认）、**IntelliJ IDEA** 和自定义（默认列表的副本，每个操作一个组合键）。`Ctrl+G` 转到行，`F8`/`F2` 跳到下一个配置检查错误，`Ctrl+Shift+P`（或 `?`）显示列表。
 - Python 文件（`.py`）：图标、高亮、折叠、4 空格缩进、编辑和保存。
 - 界面语言：23 种语言（ru、en、de、nl、fr、es、it、pl、pt、pt-BR、sv、cs、da、nb、ro、uk、hu、fi、zh-Hans、zh-Hant、ja、ko、tlh）—— 在设置中选择，或用 `language` 选项。
 
