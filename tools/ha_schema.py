@@ -216,7 +216,9 @@ def main():
         return None
 
     def walk(path, props, depth):
-        if depth > 3 or len(props) > 80 or len(props) < 2:
+        # 4 levels: homeassistant.packages.mqtt.sensor is the last useful one;
+        # depth 5 only repeats the packages tree inside itself
+        if depth > 4 or len(props) > 80 or len(props) < 2:
             return
         if path:
             tree[path] = sorted(props)[:80]

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.1
+
+- **Deeper keys in packages**: the Home Assistant dictionary now goes 4 levels down
+  (`homeassistant.packages.mqtt.sensor` → `availability_topic`, `device_class`…), and a named
+  entry inside a package resolves (`homeassistant.packages.input_boolean.my_flag` →
+  `icon`, `initial`, `name`). The Zigbee2MQTT dictionary goes 4 levels deep too.
+- The `*` lookup used the parent path instead of the key's own path, so `input_boolean: my_flag:`
+  under `packages:` fell back to the package keys.
+
 ## 0.16.0
 
 - **Custom integrations get a dictionary too**: the server reads

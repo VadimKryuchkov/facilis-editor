@@ -74,7 +74,8 @@
       let hit = H.tree[next];
       let stored = next;
       if (!hit) {
-        const star = path ? path + ".*" : next + ".*";
+        // a named entry of THIS key: "homeassistant.packages.input_boolean" -> "...input_boolean.*"
+        const star = next + ".*";
         hit = H.tree[star];
         stored = star;
       }

@@ -682,6 +682,12 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   assert(items.includes("icon") && items.includes("initial") && items.includes("name"), "input_boolean entry keys: " + JSON.stringify(items));
   items = at("timer:\n  tm:\n    ");
   assert(items.includes("duration") && items.includes("restore"), "timer entry keys: " + JSON.stringify(items));
+  // a named entry inside a package: homeassistant.packages.input_boolean.<name>
+  items = at("homeassistant:\n  packages:\n    input_boolean:\n      my_flag:\n        ");
+  assert(items.includes("icon") && items.includes("name"), "package input_boolean entry: " + JSON.stringify(items));
+  // the 4th level is the last one: mqtt sensor keys inside a package
+  items = at("homeassistant:\n  packages:\n    mqtt:\n      sensor:\n        state_topic: a/b\n        ");
+  assert(items.includes("availability") && items.includes("device_class") && items.includes("expire_after"), "package mqtt sensor: " + JSON.stringify(items));
   // value kinds: a bool key offers true/false (no entities), a number key offers nothing
   items = at("  enabled: t");
   assert(items.length === 1 && items[0] === "true", "bool values: " + JSON.stringify(items));

@@ -61,7 +61,8 @@ def build(src):
     tree, kinds, enums, descs = {}, {}, {}, {}
 
     def walk(path, ps, depth):
-        if depth > 3:
+        # 4 levels, the same as the Home Assistant dictionary (it saturates there)
+        if depth > 4:
             return
         if path:
             tree[path] = sorted(ps)[:80]
