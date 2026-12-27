@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.1
+
+- **Accepting a key now writes `key: `** (with the colon and a space) and immediately opens the
+  value list for that key — Enter again picks a value.
+- **Values are reachable again**: Enter with the caret in the value of a key that has a fixed set
+  (`mode:`, `enabled:`, `entity_id:`, `trigger:`…) opens the value list instead of adding a newline.
+  When the typed value is already a valid one, Enter is a newline as usual.
+
 ## 0.14.0
 
 - **Typed schema dictionary** (`feature/smart-hints`): each key now carries its value kind —

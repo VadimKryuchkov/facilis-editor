@@ -679,8 +679,26 @@ assert(appSrc.includes("n.scrollWidth <= n.clientWidth") && appSrc.includes("fun
   S.ac.on = false; S.ac.justAccepted = false;
   assert(acUpdate(true) === true, "list opens for a word");
   const first = S.ac.items[0];
+  assert(first === "enabled", "enabled comes first: " + first);
+  // a key is inserted as "key: " and its value list opens at once
   handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
-  assert(S.ac.on === false && curTa.value === "triggers:\n  - trigger: state\n    " + first, "enter accepts: " + JSON.stringify(curTa.value));
+  assert(curTa.value === "triggers:\n  - trigger: state\n    enabled: ", "enter inserts key with colon: " + JSON.stringify(curTa.value));
+  assert(S.ac.on === true && S.ac.items.includes("true") && S.ac.items.includes("false"), "value list opens after the key: " + JSON.stringify(S.ac.items));
+  S.ac.on = false;
+  // a value item is inserted as is, without a colon
+  curTa = mkTa("  enabled: t", 12);
+  S.tabs = [newTab("a.yaml", "  enabled: t")]; S.active = 0; rebuildShow(S.tabs[0]);
+  S.ac.on = false; S.ac.justAccepted = false;
+  acUpdate(true);
+  handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(curTa.value === "  enabled: true", "enter inserts a value plain: " + JSON.stringify(curTa.value));
+  // Enter in a value position of an enum key opens the value list instead of a newline
+  curTa = mkTa("  mode: ", 8);
+  S.tabs = [newTab("a.yaml", "  mode: ")]; S.active = 0; rebuildShow(S.tabs[0]);
+  S.ac.on = false; S.ac.justAccepted = false;
+  const h2 = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(h2 && curTa.value === "  mode: " && S.ac.on === true && S.ac.items.includes("queued"), "enter in an enum value opens values: " + JSON.stringify(S.ac.items));
+  S.ac.on = false;
   // inside an unclosed quote there is no list
   S.tabs = [newTab("a.yaml", 'message: "sensor.')]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa('message: "sensor.', 18);

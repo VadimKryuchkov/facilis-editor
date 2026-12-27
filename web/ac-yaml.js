@@ -101,9 +101,32 @@
     return found;
   }
 
+  // true when the caret sits in the value of a key that has a fixed set of values and the
+  // value is not one of them yet (so Enter lists the values instead of adding a newline)
+  function valuePosition(ta) {
+    const up = ta.value.slice(0, ta.selectionStart);
+    const line = up.slice(up.lastIndexOf("\n") + 1);
+    if ((line.match(/"/g) || []).length % 2 || (line.match(/'/g) || []).length % 2) return false;
+    const m = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(.*)$/);
+    if (!m) return false;
+    const vals = valueCandidates(m[1]);
+    if (!vals) return false;
+    const typed = m[2].trim().toLowerCase();
+    return !(typed && vals.some(v => v.toLowerCase() === typed));
+  }
+
+  // is this item a schema key (then the editor adds ": " and opens its value list)?
+  const KEY_SET = new Set([
+    ...H.root, ...H.automation, ...H.script, ...H.actions, ...H.triggerCommon, ...H.conditionCommon,
+    ...H.triggerTypes, ...H.conditionTypes,
+    ...Object.values(H.triggers).flat(), ...Object.values(H.conditions).flat(),
+  ]);
+
   window.AC_MODULES = window.AC_MODULES || {};
   window.AC_MODULES.yaml = {
     suggest,
+    valuePosition,
+    isKey: (item) => KEY_SET.has(item),
     // one-line description for an item (schema descriptions, keys only)
     desc: (item) => (H.descs && H.descs[item]) || "",
   };

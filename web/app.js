@@ -1297,14 +1297,19 @@ function acAccept() {
   const { items, idx, start, end } = S.ac;
   const ta = $("#editor");
   if (!items[idx]) return;
-  const ins = items[idx];
+  const tab = S.tabs[S.active];
+  const mod = tab && acModule(langOf(tab.path));
+  const isKey = !!(mod && mod.isKey && mod.isKey(items[idx]));
+  // a key is inserted as "key: " and its value list opens at once (if the key has one)
+  const ins = isKey ? items[idx] + ": " : items[idx];
   ta.value = ta.value.slice(0, start) + ins + ta.value.slice(end);
   ta.setSelectionRange(start + ins.length, start + ins.length);
   S.ac.on = false;
-  S.ac.justAccepted = true;
+  S.ac.justAccepted = false;
   const box = $("#ac");
   if (box) box.style.display = "none";
   onEdit();
+  if (isKey) acUpdate(true);
 }
 
 // --- File operations ---
@@ -1564,6 +1569,11 @@ function handleKey(ta, e) {
       replaceRange(ta, a, b, sp, a + unit);
     }
     return true;
+  }
+  if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && lang === "yaml") {
+    // caret inside the value of a key that has a fixed value set: Enter lists the values
+    const mod = acModule("yaml");
+    if (mod && mod.valuePosition && mod.valuePosition(ta) && acUpdate(true)) { e.preventDefault(); return true; }
   }
   if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && (lang === "yaml" || lang === "json" || lang === "py")) {
     const ls = v.lastIndexOf("\n", a - 1) + 1;
