@@ -1766,6 +1766,10 @@ function acUpdate(open, force) {
   const lang = langOf(tab.path);
   const mod = acModule(lang);
   if (!mod) { acClose(); return; }
+  // an open picker tree keeps its selected row: opening or closing a folder rebuilds the
+  // list, and the selection must not jump back to the first row
+  const prevRow = S.ac.on && S.ac.tree ? S.ac.items[S.ac.idx] : null;
+  const prevWord = S.ac.on ? S.ac.word : null;
   const ew = entityWord(ta);
   const { word, end } = ew;
   let { start } = ew;
@@ -1794,8 +1798,14 @@ function acUpdate(open, force) {
   // nothing to offer when the only candidate is exactly what is already typed (a value
   // position still lists its values: Enter there must reopen a list closed with Esc)
   if (!force && !value && word && items.length === 1 && !tree && items[0].toLowerCase() === word.toLowerCase()) { acClose(); return false; }
+  // the same row stays selected after the tree was rebuilt (the word did not change)
+  let idx = 0;
+  if (tree && prevRow && prevWord === word) {
+    const same = items.findIndex(r => r.path === prevRow.path);
+    if (same >= 0) idx = same;
+  }
   // explicit = the user asked for the list (Enter / Ctrl+Space); "auto" comes from typing
-  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, word, value, tree, explicit: !!force || open !== "auto", desc: mod.desc || null };
+  S.ac = { on: true, items, idx, start, end, justAccepted: false, word, value, tree, explicit: !!force || open !== "auto", desc: mod.desc || null };
   acRender();
   return true;
 }

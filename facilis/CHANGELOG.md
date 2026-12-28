@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.4
+
+- **The picker keeps its selected row** when a folder is opened or closed with the arrows:
+  the list is rebuilt on every toggle, and the selection no longer jumps back to the first
+  row. A different typed word still starts from the top.
+
 ## 0.23.3
 
 - **`!include_dir_*` accepts a folder**: the folder is the value there, so Enter or Tab now

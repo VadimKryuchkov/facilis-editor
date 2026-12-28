@@ -1554,6 +1554,26 @@ const __conflictTest = async () => {
   h = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
   assert(h && curTa.value === "packages: !include_dir_named sub", "Enter inserts the folder for a dir tag: " + JSON.stringify(curTa.value));
 
+  // the selected row survives opening/closing a folder (it must not jump to the first row)
+  M.pickState().open.clear();
+  S.tabs = [newTab("packages/main.yaml", "sensor: !include ")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("sensor: !include ", 17);
+  acUpdate(true);
+  const pickRow = (text) => { S.ac.idx = S.ac.items.findIndex(r => r.text === text); };
+  pickRow("one.yaml");
+  handleKey(curTa, ev({ key: "ArrowRight", shiftKey: false, ctrlKey: false, metaKey: false }));  // nothing: not a folder
+  assert(S.ac.idx === S.ac.items.findIndex(r => r.text === "one.yaml"), "selection stays on the file: " + S.ac.idx);
+  pickRow("sub");
+  handleKey(curTa, ev({ key: "ArrowRight", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(S.ac.items[S.ac.idx] && S.ac.items[S.ac.idx].path === "packages/sub" && S.ac.items[S.ac.idx].open, "selection stays on the opened folder: " + JSON.stringify(S.ac.items[S.ac.idx]));
+  handleKey(curTa, ev({ key: "ArrowLeft", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(S.ac.items[S.ac.idx] && S.ac.items[S.ac.idx].path === "packages/sub" && !S.ac.items[S.ac.idx].open, "selection stays on the closed folder: " + JSON.stringify(S.ac.items[S.ac.idx]));
+  // typing a different word still starts from the top
+  curTa = mkTa("sensor: !include o", 18);
+  S.tabs = [newTab("packages/main.yaml", "sensor: !include o")]; S.active = 0; rebuildShow(S.tabs[0]);
+  acUpdate("auto");
+  assert(S.ac.idx === 0, "a new word starts at the first row: " + S.ac.idx);
+
   // the argument may be a path: the whole one is replaced, not its last segment
   S.tabs = [newTab("packages/main.yaml", "sensor: !include a.yaml")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("sensor: !include a.yaml", 23);
