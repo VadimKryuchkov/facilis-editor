@@ -1105,7 +1105,8 @@ global.__checkGotoTest = async () => {
   assert(items.length === 0, "unknown key has no tags: " + JSON.stringify(items));
   // after a complete tag the tag list is gone and the key's own values come back
   items = at("sensor: !include ");
-  assert(!items.some(x => x.startsWith("!")), "no tag list after the argument: " + JSON.stringify(items));
+  // after the tag the rows are picker rows (objects), never tag names
+  assert(!items.some(x => (typeof x === "string" ? x : x.text).startsWith("!")), "no tag list after the argument: " + JSON.stringify(items));
   // the word must not cut the "!": entityWord keeps it so the filter sees the whole tag
   S.tabs = [newTab("a.yaml", "sensor: !inc")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("sensor: !inc", 13);
@@ -1554,6 +1555,18 @@ const __conflictTest = async () => {
   S.ac.idx = 0;
   h = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
   assert(h && curTa.value === "packages: !include_dir_named sub", "Enter inserts the folder for a dir tag: " + JSON.stringify(curTa.value));
+
+  // nothing to pick (a folder with no subfolders for a dir tag): a placeholder row keeps the
+  // list open instead of closing it, which looked like the picker stopped working
+  S.dirCache.set("packages/sub2", [{ name: "only.yaml", is_dir: false }]);
+  S.tabs = [newTab("packages/sub2/main.yaml", "packages: !include_dir_merge_named ")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("packages: !include_dir_merge_named ", 35);
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items.length === 1 && S.ac.items[0].placeholder && S.ac.items[0].text === M.t("no_subfolders"),
+    "placeholder when a folder has no subfolders: " + JSON.stringify(S.ac.items));
+  const phValue = curTa.value;
+  M.acceptForTest();
+  assert(curTa.value === phValue, "the placeholder is not inserted: " + JSON.stringify(curTa.value));
 
   // the argument may be a path: the whole one is replaced, not its last segment
   S.tabs = [newTab("packages/main.yaml", "sensor: !include a.yaml")]; S.active = 0; rebuildShow(S.tabs[0]);

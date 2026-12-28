@@ -163,6 +163,9 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .ac-item { padding: 3px 8px; font: 12px/1.4 var(--mono); cursor: pointer; white-space: nowrap; }
 .ac-item:hover { background: var(--panel-2); }
 .ac-item.sel { background: var(--accent); color: #fff; }
+.ac-item.placeholder { color: var(--muted); cursor: default; }
+.ac-item.placeholder:hover { background: transparent; }
+.ac-item.placeholder.sel { background: transparent; color: var(--muted); }
 .ac-desc { padding: 4px 8px; border-top: 1px solid var(--border); font: 11px/1.35 var(--font); color: var(--muted); white-space: normal; max-width: 420px; }
 #acThumb { display: none; position: absolute; right: 2px; width: 6px; border-radius: 3px; background: var(--muted); opacity: .6; cursor: pointer; }
 #acThumb:hover, #acHThumb:hover { opacity: 1; }

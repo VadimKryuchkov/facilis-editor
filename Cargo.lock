@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "facilis"
-version = "0.24.0"
+version = "0.24.1"
 dependencies = [
  "axum",
  "http-body-util",

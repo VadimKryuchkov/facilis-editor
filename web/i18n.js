@@ -152,6 +152,7 @@ const STR = {
     tip_changed: "changed {when}",
     tip_card: "Ctrl+click — show description",
     ac_tree_keys: "↑↓ move · → enter folder · ← up · Enter/Tab insert",
+    no_subfolders: "nothing to pick here",
   },
   ru: {
     title: "Facilis",
@@ -302,6 +303,7 @@ const STR = {
     tip_changed: "изменено {when}",
     tip_card: "Ctrl+клик — показать описание",
     ac_tree_keys: "↑↓ выбор · → войти в папку · ← вверх · Enter/Tab вставить",
+    no_subfolders: "здесь нечего выбрать",
   },
   de: {
     title: "Facilis",
@@ -452,6 +454,7 @@ const STR = {
     tip_changed: "geändert {when}",
     tip_card: "Strg+Klick — Beschreibung anzeigen",
     ac_tree_keys: "↑↓ wählen · → Ordner öffnen · ← hoch · Enter/Tab einfügen",
+    no_subfolders: "hier gibt es nichts zu wählen",
   },
   nl: {
     title: "Facilis",
@@ -602,6 +605,7 @@ const STR = {
     tip_changed: "gewijzigd {when}",
     tip_card: "Ctrl+klik — beschrijving tonen",
     ac_tree_keys: "↑↓ kiezen · → map in · ← omhoog · Enter/Tab invoegen",
+    no_subfolders: "niets te kiezen hier",
   },
   fr: {
     title: "Facilis",
@@ -752,6 +756,7 @@ const STR = {
     tip_changed: "modifié {when}",
     tip_card: "Ctrl+clic — afficher la description",
     ac_tree_keys: "↑↓ choisir · → entrer · ← remonter · Entrée/Tab insérer",
+    no_subfolders: "rien à choisir ici",
   },
   es: {
     title: "Facilis",
@@ -902,6 +907,7 @@ const STR = {
     tip_changed: "cambiado {when}",
     tip_card: "Ctrl+clic — mostrar la descripción",
     ac_tree_keys: "↑↓ mover · → entrar · ← subir · Enter/Tab insertar",
+    no_subfolders: "nada que elegir aquí",
   },
   it: {
     title: "Facilis",
@@ -1052,6 +1058,7 @@ const STR = {
     tip_changed: "cambiato {when}",
     tip_card: "Ctrl+clic — mostra la descrizione",
     ac_tree_keys: "↑↓ sposta · → entra · ← su · Invio/Tab inserisci",
+    no_subfolders: "niente da scegliere qui",
   },
   pl: {
     title: "Facilis",
@@ -1202,6 +1209,7 @@ const STR = {
     tip_changed: "zmieniono {when}",
     tip_card: "Ctrl+klik — pokaż opis",
     ac_tree_keys: "↑↓ wybór · → wejdź · ← w górę · Enter/Tab wstaw",
+    no_subfolders: "nie ma tu nic do wyboru",
   },
   pt: {
     title: "Facilis",
@@ -1352,6 +1360,7 @@ const STR = {
     tip_changed: "alterado {when}",
     tip_card: "Ctrl+clique — mostrar descrição",
     ac_tree_keys: "↑↓ mover · → entrar · ← subir · Enter/Tab inserir",
+    no_subfolders: "nada para escolher aqui",
   },
   "pt-BR": {
     title: "Facilis",
@@ -1502,6 +1511,7 @@ const STR = {
     tip_changed: "alterado {when}",
     tip_card: "Ctrl+clique — mostrar descrição",
     ac_tree_keys: "↑↓ mover · → entrar · ← subir · Enter/Tab inserir",
+    no_subfolders: "nada para escolher aqui",
   },
   sv: {
     title: "Facilis",
@@ -1652,6 +1662,7 @@ const STR = {
     tip_changed: "ändrat {when}",
     tip_card: "Ctrl+klick — visa beskrivning",
     ac_tree_keys: "↑↓ välj · → gå in · ← upp · Enter/Tab infoga",
+    no_subfolders: "inget att välja här",
   },
   cs: {
     title: "Facilis",
@@ -1802,6 +1813,7 @@ const STR = {
     tip_changed: "změněno {when}",
     tip_card: "Ctrl+kliknutí — zobrazit popis",
     ac_tree_keys: "↑↓ výběr · → vstoupit · ← nahoru · Enter/Tab vložit",
+    no_subfolders: "není z čeho vybírat",
   },
   da: {
     title: "Facilis",
@@ -1952,6 +1964,7 @@ const STR = {
     tip_changed: "ændret {when}",
     tip_card: "Ctrl+klik — vis beskrivelse",
     ac_tree_keys: "↑↓ vælg · → gå ind · ← op · Enter/Tab indsæt",
+    no_subfolders: "intet at vælge her",
   },
   nb: {
     title: "Facilis",
@@ -2102,6 +2115,7 @@ const STR = {
     tip_changed: "endret {when}",
     tip_card: "Ctrl+klikk — vis beskrivelse",
     ac_tree_keys: "↑↓ velg · → gå inn · ← opp · Enter/Tab sett inn",
+    no_subfolders: "ingenting å velge her",
   },
   ro: {
     title: "Facilis",
@@ -2252,6 +2266,7 @@ const STR = {
     tip_changed: "modificat {when}",
     tip_card: "Ctrl+clic — afișează descrierea",
     ac_tree_keys: "↑↓ mișcă · → intră · ← sus · Enter/Tab inserează",
+    no_subfolders: "nimic de ales aici",
   },
   uk: {
     title: "Facilis",
@@ -2402,6 +2417,7 @@ const STR = {
     tip_changed: "змінено {when}",
     tip_card: "Ctrl+клік — показати опис",
     ac_tree_keys: "↑↓ вибір · → увійти · ← вгору · Enter/Tab вставити",
+    no_subfolders: "тут нічого вибрати",
   },
   hu: {
     title: "Facilis",
@@ -2552,6 +2568,7 @@ const STR = {
     tip_changed: "módosítva {when}",
     tip_card: "Ctrl+kattintás — leírás megjelenítése",
     ac_tree_keys: "↑↓ mozgás · → belép · ← fel · Enter/Tab beszúrás",
+    no_subfolders: "nincs mit választani",
   },
   fi: {
     title: "Facilis",
@@ -2702,6 +2719,7 @@ const STR = {
     tip_changed: "muutettu {when}",
     tip_card: "Ctrl+napsautus — näytä kuvaus",
     ac_tree_keys: "↑↓ valitse · → sisään · ← ylös · Enter/Tab lisää",
+    no_subfolders: "ei valittavaa tässä",
   },
   "zh-Hans": {
     title: "Facilis",
@@ -2852,6 +2870,7 @@ const STR = {
     tip_changed: "更改于 {when}",
     tip_card: "Ctrl+单击 — 显示描述",
     ac_tree_keys: "↑↓ 移动 · → 进入 · ← 上级 · Enter/Tab 插入",
+    no_subfolders: "此处无可选项",
   },
   "zh-Hant": {
     title: "Facilis",
@@ -3002,6 +3021,7 @@ const STR = {
     tip_changed: "變更於 {when}",
     tip_card: "Ctrl+按一下 — 顯示說明",
     ac_tree_keys: "↑↓ 移動 · → 進入 · ← 上層 · Enter/Tab 插入",
+    no_subfolders: "此處無可選項",
   },
   ja: {
     title: "Facilis",
@@ -3152,6 +3172,7 @@ const STR = {
     tip_changed: "{when} に変更",
     tip_card: "Ctrl+クリック — 説明を表示",
     ac_tree_keys: "↑↓ 移動 · → 入る · ← 上へ · Enter/Tab 挿入",
+    no_subfolders: "ここに選択肢はありません",
   },
   ko: {
     title: "Facilis",
@@ -3302,6 +3323,7 @@ const STR = {
     tip_changed: "{when} 에 변경됨",
     tip_card: "Ctrl+클릭 — 설명 표시",
     ac_tree_keys: "↑↓ 이동 · → 들어가기 · ← 위로 · Enter/Tab 삽입",
+    no_subfolders: "여기에 선택할 항목이 없습니다",
   },
   tlh: {
     title: "Facilis",
@@ -3452,6 +3474,7 @@ const STR = {
     tip_changed: "lIng {when}",
     tip_card: "Ctrl+click — DelwI' 'ang",
     ac_tree_keys: "↑↓ yIt · → 'el · ← vam · Enter/Tab lan",
+    no_subfolders: "naDev wIv pagh",
   }
 };
 

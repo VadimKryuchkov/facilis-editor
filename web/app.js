@@ -648,6 +648,9 @@ function pickRows(tag, typed) {
   // ".." walks back up, shown only while inside a subfolder and only when nothing is typed
   if (pickState.dir && !typed) rows.unshift({ text: "..", path: "..", isDir: true, up: true });
   if (typed) rows = rows.filter(r => r.text.toLowerCase().startsWith(typed.toLowerCase()));
+  // nothing to pick here (a folder with no subfolders, or a prefix that matches nothing): say
+  // so instead of closing the list, which looks like the picker stopped working
+  if (!rows.length) rows.push({ text: t("no_subfolders"), placeholder: true });
   return rows;
 }
 
@@ -1509,7 +1512,7 @@ function acRender() {
   ac.items.forEach((it, i) => {
     const isRow = typeof it === "object";
     const label = isRow ? (it.isDir && !it.up ? (it.pickAsValue ? "" : "▸ ") + it.text : it.text) : it;
-    const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, label);
+    const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : "") + (isRow && it.placeholder ? " placeholder" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, label);
     list.append(row);
   });
   // one line under the list: what the selected key does (schema description, if any); the
@@ -1829,6 +1832,7 @@ function acAccept() {
   // a folder in the tag-argument tree opens or closes in place; only a file or a secret key
   // is inserted
   if (typeof items[idx] === "object") {
+    if (items[idx].placeholder) return;
     if (items[idx].isDir && !items[idx].pickAsValue) { pickEnter(items[idx].path); return; }
     // HA resolves !include against the folder of the file being read, so the argument is the
     // path without the base folder

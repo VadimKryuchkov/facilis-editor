@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.1
+
+- **`!include_dir_*` no longer closes its list when the folder has no subfolders.** The dir
+  tags list folders only, so a folder with just files gave an empty list and the picker
+  looked broken. A muted `nothing to pick here` row now shows instead, and the same happens
+  when a typed prefix matches nothing.
+
 ## 0.24.0
 
 - **The tag picker walks folder by folder instead of expanding a tree.** Enter (or Right)
