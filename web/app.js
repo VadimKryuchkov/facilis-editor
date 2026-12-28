@@ -1519,7 +1519,10 @@ function acRender() {
   ac.items.forEach((it, i) => {
     const isRow = typeof it === "object";
     const label = isRow ? (it.isDir && !it.up ? (it.pickAsValue ? "" : "▸ ") + it.text : it.text) : it;
-    const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : "") + (isRow && it.placeholder ? " placeholder" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, label);
+    // the click must not bubble to the document: a folder row rebuilds the list, and
+    // acCloseOnOutside would then see a detached target, decide the click was outside and
+    // close the picker right after ".." or a folder was opened
+    const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : "") + (isRow && it.placeholder ? " placeholder" : ""), onmousedown: e => { e.preventDefault(); e.stopPropagation(); ac.idx = i; acAccept(); } }, label);
     list.append(row);
   });
   // one line under the list: what the selected key does (schema description, if any); the

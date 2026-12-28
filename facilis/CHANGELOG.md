@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.5
+
+- **A click on `..` (or on a folder) keeps the picker open.** The row's mousedown bubbled to the
+  document; by then the row was already detached by the list rebuild, so the
+  outside-click handler took it for a click elsewhere and closed the list. The row handler
+  now stops propagation.
+
 ## 0.24.4
 
 - **`..` no longer closes the picker when the edited file sits in the config root.** With an
