@@ -600,7 +600,13 @@ function pickupRows(dir, exts, expanded) {
       const rel = d ? d + "/" + it.name : it.name;
       if (it.is_dir) {
         rows.push({ text: it.name, path: rel, isDir: true, depth, open: !!(expanded && expanded.has(rel)) });
-        if (expanded && expanded.has(rel)) walk(rel, depth + 1);
+        if (expanded && expanded.has(rel)) {
+          const before = rows.length;
+          walk(rel, depth + 1);
+          // an open folder with nothing to show under it still gets a row, or opening it
+          // looks like nothing happened
+          if (rows.length === before) rows.push({ text: t("empty_dir"), placeholder: true, depth: depth + 1 });
+        }
       } else if (exts && exts.includes((it.name.split(".").pop() || "").toLowerCase())) {
         rows.push({ text: it.name, path: rel, isDir: false, depth });
       }
@@ -643,7 +649,9 @@ function pickRows(tag, typed) {
   }
   const ext = /^include_dir_/.test(tag) ? null : PICK_EXT;
   let rows = pickupRows(base, ext, pickState.open);
-  if (typed) rows = rows.filter(r => r.text.toLowerCase().startsWith(typed.toLowerCase()));
+  // !include_dir_* takes a folder as its value: Enter inserts it, right-arrow opens it
+  if (ext === null) rows = rows.map(r => r.placeholder ? r : Object.assign(r, { pickAsValue: true }));
+  if (typed) rows = rows.filter(r => !r.placeholder && r.text.toLowerCase().startsWith(typed.toLowerCase()));
   return rows;
 }
 
@@ -1498,13 +1506,14 @@ function acRender() {
   list.innerHTML = "";
   ac.items.forEach((it, i) => {
     const isRow = typeof it === "object";
-    const label = isRow ? "  ".repeat(it.depth) + (it.isDir ? (it.open ? "▾ " : "▸ ") : "") + it.text : it;
+    const label = isRow ? (it.placeholder ? "  ".repeat(it.depth) + it.text : "  ".repeat(it.depth) + (it.isDir ? (it.open ? "▾ " : "▸ ") : "") + it.text) : it;
     const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, label);
     list.append(row);
   });
-  // one line under the list: what the selected key does (schema description, if any)
+  // one line under the list: what the selected key does (schema description, if any); the
+  // picker tree instead says which keys work on it
   if (descEl) {
-    const text = ac.desc ? (ac.desc(ac.items[ac.idx]) || "") : "";
+    const text = ac.tree ? t("ac_tree_keys") : (ac.desc ? (ac.desc(ac.items[ac.idx]) || "") : "");
     descEl.textContent = text;
     descEl.style.display = text ? "block" : "none";
   }
@@ -1808,7 +1817,8 @@ function acAccept() {
   // a folder in the tag-argument tree opens or closes in place; only a file or a secret key
   // is inserted
   if (typeof items[idx] === "object") {
-    if (items[idx].isDir) { pickToggle(items[idx].path); return; }
+    if (items[idx].placeholder) return;
+    if (items[idx].isDir && !items[idx].pickAsValue) { pickToggle(items[idx].path); return; }
     // HA resolves !include against the folder of the file being read, so the argument is the
     // path without the base folder
     const b = pickState.base || "";
@@ -2458,6 +2468,16 @@ function handleKey(ta, e) {
     // the highlighted row (Tab is the usual "accept" in editors, Enter the other one)
     if (S.ac.tree && (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey))) { e.preventDefault(); acAccept(); return true; }
     if (S.ac.tree && e.key === "Tab" && e.shiftKey) { acClose(); return false; }
+    // Left/Right open and close a folder in place, the way an IDE file tree does
+    if (S.ac.tree && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+      e.preventDefault();
+      const row = S.ac.items[S.ac.idx];
+      if (row && row.isDir) {
+        if (e.key === "ArrowRight" && !row.open) pickToggle(row.path, true);
+        else if (e.key === "ArrowLeft" && row.open) pickToggle(row.path, false);
+      }
+      return true;
+    }
     // Enter accepts the highlighted item only when the list was opened on purpose (Enter /
     // Ctrl+Space) or a word is being typed; an auto-opened list never steals the newline
     if (e.key === "Enter" && (S.ac.explicit || S.ac.word)) { e.preventDefault(); acAccept(); return true; }

@@ -1537,6 +1537,23 @@ const __conflictTest = async () => {
   h = handleKey(curTa, ev({ key: "Tab", shiftKey: true, ctrlKey: false, metaKey: false }));
   assert(curTa.value === "sensor: !include ", "Shift+Tab does not accept: " + JSON.stringify(curTa.value));
 
+  // !include_dir_*: a folder IS the value — Enter inserts it, Right opens it in place
+  M.pickState().open.clear();
+  S.tabs = [newTab("packages/main.yaml", "packages: !include_dir_named ")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("packages: !include_dir_named ", 29);
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items[0].isDir && S.ac.items[0].pickAsValue, "dir tag rows are folders with pickAsValue: " + JSON.stringify(S.ac.items[0]));
+  // Right opens the folder without inserting
+  h = handleKey(curTa, ev({ key: "ArrowRight", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(h && curTa.value === "packages: !include_dir_named " && S.ac.items[0].open === true && M.pickState().open.has("packages/sub"), "ArrowRight opens the folder in place: " + JSON.stringify(S.ac.items.map(r => [r.path, r.open])));
+  // Left closes it again
+  S.ac.idx = 0;
+  h = handleKey(curTa, ev({ key: "ArrowLeft", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(h && S.ac.items[0].open === false && !M.pickState().open.has("packages/sub"), "ArrowLeft closes the folder: " + JSON.stringify(S.ac.items.map(r => [r.path, r.open])));
+  // Enter on the folder inserts it (relative to the file folder)
+  h = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(h && curTa.value === "packages: !include_dir_named sub", "Enter inserts the folder for a dir tag: " + JSON.stringify(curTa.value));
+
   // the argument may be a path: the whole one is replaced, not its last segment
   S.tabs = [newTab("packages/main.yaml", "sensor: !include a.yaml")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("sensor: !include a.yaml", 23);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.3
+
+- **`!include_dir_*` accepts a folder**: the folder is the value there, so Enter or Tab now
+  inserts it (a plain `!include` still opens the folder in place, since its value is a file).
+- **Arrows drive the picker tree**: Right opens a folder, Left closes it — the usual IDE
+  behaviour — and a line under the list says so. An open folder with nothing inside shows an
+  `folder is empty` row instead of looking like nothing happened.
+
 ## 0.23.2
 
 - **Enter on a `!secret` key inserts it.** The secret rows were plain strings, not picker

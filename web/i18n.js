@@ -151,6 +151,7 @@ const STR = {
     tip_not_found: "{path} not found",
     tip_changed: "changed {when}",
     tip_card: "Ctrl+click — show description",
+    ac_tree_keys: "↑↓ move · → ← open/close · Enter/Tab insert",
   },
   ru: {
     title: "Facilis",
@@ -300,6 +301,7 @@ const STR = {
     tip_not_found: "{path} не найден",
     tip_changed: "изменено {when}",
     tip_card: "Ctrl+клик — показать описание",
+    ac_tree_keys: "↑↓ выбор · → ← раскрыть/свернуть · Enter/Tab вставить",
   },
   de: {
     title: "Facilis",
@@ -449,6 +451,7 @@ const STR = {
     tip_not_found: "{path} nicht gefunden",
     tip_changed: "geändert {when}",
     tip_card: "Strg+Klick — Beschreibung anzeigen",
+    ac_tree_keys: "↑↓ wählen · → ← öffnen/schließen · Enter/Tab einfügen",
   },
   nl: {
     title: "Facilis",
@@ -598,6 +601,7 @@ const STR = {
     tip_not_found: "{path} niet gevonden",
     tip_changed: "gewijzigd {when}",
     tip_card: "Ctrl+klik — beschrijving tonen",
+    ac_tree_keys: "↑↓ kiezen · → ← openen/sluiten · Enter/Tab invoegen",
   },
   fr: {
     title: "Facilis",
@@ -747,6 +751,7 @@ const STR = {
     tip_not_found: "{path} introuvable",
     tip_changed: "modifié {when}",
     tip_card: "Ctrl+clic — afficher la description",
+    ac_tree_keys: "↑↓ choisir · → ← ouvrir/fermer · Entrée/Tab insérer",
   },
   es: {
     title: "Facilis",
@@ -896,6 +901,7 @@ const STR = {
     tip_not_found: "{path} no encontrado",
     tip_changed: "cambiado {when}",
     tip_card: "Ctrl+clic — mostrar la descripción",
+    ac_tree_keys: "↑↓ mover · → ← abrir/cerrar · Enter/Tab insertar",
   },
   it: {
     title: "Facilis",
@@ -1045,6 +1051,7 @@ const STR = {
     tip_not_found: "{path} non trovato",
     tip_changed: "cambiato {when}",
     tip_card: "Ctrl+clic — mostra la descrizione",
+    ac_tree_keys: "↑↓ sposta · → ← apri/chiudi · Invio/Tab inserisci",
   },
   pl: {
     title: "Facilis",
@@ -1194,6 +1201,7 @@ const STR = {
     tip_not_found: "{path} nie znaleziono",
     tip_changed: "zmieniono {when}",
     tip_card: "Ctrl+klik — pokaż opis",
+    ac_tree_keys: "↑↓ wybór · → ← otwórz/zamknij · Enter/Tab wstaw",
   },
   pt: {
     title: "Facilis",
@@ -1343,6 +1351,7 @@ const STR = {
     tip_not_found: "{path} não encontrado",
     tip_changed: "alterado {when}",
     tip_card: "Ctrl+clique — mostrar descrição",
+    ac_tree_keys: "↑↓ mover · → ← abrir/fechar · Enter/Tab inserir",
   },
   "pt-BR": {
     title: "Facilis",
@@ -1492,6 +1501,7 @@ const STR = {
     tip_not_found: "{path} não encontrado",
     tip_changed: "alterado {when}",
     tip_card: "Ctrl+clique — mostrar descrição",
+    ac_tree_keys: "↑↓ mover · → ← abrir/fechar · Enter/Tab inserir",
   },
   sv: {
     title: "Facilis",
@@ -1641,6 +1651,7 @@ const STR = {
     tip_not_found: "{path} hittades inte",
     tip_changed: "ändrat {when}",
     tip_card: "Ctrl+klick — visa beskrivning",
+    ac_tree_keys: "↑↓ välj · → ← öppna/stäng · Enter/Tab infoga",
   },
   cs: {
     title: "Facilis",
@@ -1790,6 +1801,7 @@ const STR = {
     tip_not_found: "{path} nenalezeno",
     tip_changed: "změněno {when}",
     tip_card: "Ctrl+kliknutí — zobrazit popis",
+    ac_tree_keys: "↑↓ výběr · → ← otevřít/zavřít · Enter/Tab vložit",
   },
   da: {
     title: "Facilis",
@@ -1939,6 +1951,7 @@ const STR = {
     tip_not_found: "{path} ikke fundet",
     tip_changed: "ændret {when}",
     tip_card: "Ctrl+klik — vis beskrivelse",
+    ac_tree_keys: "↑↓ vælg · → ← åbn/luk · Enter/Tab indsæt",
   },
   nb: {
     title: "Facilis",
@@ -2088,6 +2101,7 @@ const STR = {
     tip_not_found: "{path} ikke funnet",
     tip_changed: "endret {when}",
     tip_card: "Ctrl+klikk — vis beskrivelse",
+    ac_tree_keys: "↑↓ velg · → ← åpne/lukk · Enter/Tab sett inn",
   },
   ro: {
     title: "Facilis",
@@ -2237,6 +2251,7 @@ const STR = {
     tip_not_found: "{path} nu a fost găsit",
     tip_changed: "modificat {when}",
     tip_card: "Ctrl+clic — afișează descrierea",
+    ac_tree_keys: "↑↓ mișcă · → ← deschide/închide · Enter/Tab inserează",
   },
   uk: {
     title: "Facilis",
@@ -2386,6 +2401,7 @@ const STR = {
     tip_not_found: "{path} не знайдено",
     tip_changed: "змінено {when}",
     tip_card: "Ctrl+клік — показати опис",
+    ac_tree_keys: "↑↓ вибір · → ← розкрити/згорнути · Enter/Tab вставити",
   },
   hu: {
     title: "Facilis",
@@ -2535,6 +2551,7 @@ const STR = {
     tip_not_found: "{path} nem található",
     tip_changed: "módosítva {when}",
     tip_card: "Ctrl+kattintás — leírás megjelenítése",
+    ac_tree_keys: "↑↓ mozgás · → ← nyit/zár · Enter/Tab beszúrás",
   },
   fi: {
     title: "Facilis",
@@ -2684,6 +2701,7 @@ const STR = {
     tip_not_found: "{path} ei löytynyt",
     tip_changed: "muutettu {when}",
     tip_card: "Ctrl+napsautus — näytä kuvaus",
+    ac_tree_keys: "↑↓ valitse · → ← avaa/sulje · Enter/Tab lisää",
   },
   "zh-Hans": {
     title: "Facilis",
@@ -2833,6 +2851,7 @@ const STR = {
     tip_not_found: "找不到 {path}",
     tip_changed: "更改于 {when}",
     tip_card: "Ctrl+单击 — 显示描述",
+    ac_tree_keys: "↑↓ 移动 · → ← 展开/折叠 · Enter/Tab 插入",
   },
   "zh-Hant": {
     title: "Facilis",
@@ -2982,6 +3001,7 @@ const STR = {
     tip_not_found: "找不到 {path}",
     tip_changed: "變更於 {when}",
     tip_card: "Ctrl+按一下 — 顯示說明",
+    ac_tree_keys: "↑↓ 移動 · → ← 展開/摺疊 · Enter/Tab 插入",
   },
   ja: {
     title: "Facilis",
@@ -3131,6 +3151,7 @@ const STR = {
     tip_not_found: "{path} が見つかりません",
     tip_changed: "{when} に変更",
     tip_card: "Ctrl+クリック — 説明を表示",
+    ac_tree_keys: "↑↓ 移動 · → ← 開閉 · Enter/Tab 挿入",
   },
   ko: {
     title: "Facilis",
@@ -3280,6 +3301,7 @@ const STR = {
     tip_not_found: "{path} 을(를) 찾을 수 없음",
     tip_changed: "{when} 에 변경됨",
     tip_card: "Ctrl+클릭 — 설명 표시",
+    ac_tree_keys: "↑↓ 이동 · → ← 열기/닫기 · Enter/Tab 삽입",
   },
   tlh: {
     title: "Facilis",
@@ -3429,6 +3451,7 @@ const STR = {
     tip_not_found: "{path} tu'lu'be'",
     tip_changed: "lIng {when}",
     tip_card: "Ctrl+click — DelwI' 'ang",
+    ac_tree_keys: "↑↓ yIt · → ← poSmoH/SoQmoH · Enter/Tab lan",
   }
 };
 
