@@ -201,6 +201,17 @@
       return tags ? pick(tags) : [];
     }
 
+    // 5b: the argument of a tag that is already written — the folder tree for !include and
+    // !include_dir_*, the key names of the secrets file for !secret. Rows come from
+    // window.AC_PICK (app.js), which reads the config folder on the server.
+    const mArg = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(!\S+)[ \t]+([^\s'"]*)$/);
+    if (mArg && window.AC_PICK) {
+      const allowed = (H.tags && H.tags[mArg[1]]) || [];
+      if (allowed.includes(mArg[2])) return window.AC_PICK(mArg[2].slice(1), mArg[3]);
+      return [];
+    }
+    ;
+
     // a value of a known key on this line: "mode: s" -> single, "enabled: t" -> true
     const mVal = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(.*)$/);
     if (mVal) {

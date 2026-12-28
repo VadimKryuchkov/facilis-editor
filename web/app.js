@@ -577,7 +577,8 @@ async function refreshTree() {
 
 async function loadDir(dir) {
   const data = await api("tree?path=" + encodeURIComponent(dir));
-  S.dirCache.set(dir, data);
+  // a broken or unexpected answer must not poison the tree cache (dirChildren iterates it)
+  if (Array.isArray(data)) S.dirCache.set(dir, data);
   return data;
 }
 
@@ -588,6 +589,72 @@ function renderTree() {
   box.append(dirChildren(""));
   drawTreeScroll();
 }
+
+// Universal folder picker: a folder with its subfolders, files filtered by extension
+// (null = folders only), rows shaped {text, path, isDir, depth}. The caller owns the set of
+// open folders. Used by the YAML tag arguments; another picker can reuse it as is.
+function pickupRows(dir, exts, expanded) {
+  const rows = [];
+  const walk = (d, depth) => {
+    for (const it of S.dirCache.get(d) || []) {
+      const rel = d ? d + "/" + it.name : it.name;
+      if (it.is_dir) {
+        rows.push({ text: it.name, path: rel, isDir: true, depth, open: !!(expanded && expanded.has(rel)) });
+        if (expanded && expanded.has(rel)) walk(rel, depth + 1);
+      } else if (exts && exts.includes((it.name.split(".").pop() || "").toLowerCase())) {
+        rows.push({ text: it.name, path: rel, isDir: false, depth });
+      }
+    }
+  };
+  walk(dir, 0);
+  return rows;
+}
+
+// The tag-argument picker (5b): base folder of the open file, open subfolders, extension filter.
+let pickState = { base: null, open: new Set() };
+const PICK_EXT = ["yaml", "yml"];
+
+function tabDir() {
+  const tab = S.tabs[S.active];
+  return tab && tab.path.includes("/") ? tab.path.slice(0, tab.path.lastIndexOf("/")) : "";
+}
+
+function pickRows(tag, typed) {
+  const file = tag.startsWith("secret") && tag.length > 6 ? tag : "secrets.yaml";
+  if (tag.startsWith("secret")) {
+    if (!S.secretKeys[file]) {
+      api("stat", { method: "POST", body: JSON.stringify({ secrets: [file] }) })
+        .then(r => { Object.assign(S.secretKeys, r.secretKeys || {}); acUpdate("auto"); })
+        .catch(() => {});
+      return [];
+    }
+    const keys = S.secretKeys[file] || [];
+    const hit = typed ? keys.filter(k => k.startsWith(typed)) : keys;
+    return hit.slice(0, 200);
+  }
+  const base = tabDir();
+  if (pickState.base !== base) pickState = { base, open: new Set() };
+  // the root is loaded at boot; a subfolder is fetched on first use
+  if (!S.dirCache.has(base) && base) {
+    loadDir(base).then(() => acUpdate("auto")).catch(() => {});
+    return [];
+  }
+  const ext = /^include_dir_/.test(tag) ? null : PICK_EXT;
+  let rows = pickupRows(base, ext, pickState.open);
+  if (typed) rows = rows.filter(r => r.text.toLowerCase().startsWith(typed.toLowerCase()));
+  return rows;
+}
+
+function pickToggle(path, open) {
+  const was = pickState.open.has(path);
+  if (open === undefined ? was : !open) pickState.open.delete(path);
+  else pickState.open.add(path);
+  const run = () => acUpdate(true);
+  if (!S.dirCache.has(path)) loadDir(path).then(run).catch(run);
+  else run();
+}
+
+window.AC_PICK = pickRows;
 
 function dirChildren(dir) {
   const frag = document.createDocumentFragment();
@@ -1428,7 +1495,9 @@ function acRender() {
   box.style.display = "block";
   list.innerHTML = "";
   ac.items.forEach((it, i) => {
-    const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, it);
+    const isRow = typeof it === "object";
+    const label = isRow ? "  ".repeat(it.depth) + (it.isDir ? (it.open ? "▾ " : "▸ ") : "") + it.text : it;
+    const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, label);
     list.append(row);
   });
   // one line under the list: what the selected key does (schema description, if any)
@@ -1686,7 +1755,9 @@ function acUpdate(open, force) {
   const lang = langOf(tab.path);
   const mod = acModule(lang);
   if (!mod) { acClose(); return; }
-  const { word, start, end } = entityWord(ta);
+  const ew = entityWord(ta);
+  const { word, end } = ew;
+  let { start } = ew;
   // a module can decide the list itself (keys, enum values, entities) and may open on an empty
   // word; otherwise it is a plain substring filter over mod.items() and needs a word
   let items;
@@ -1696,14 +1767,24 @@ function acUpdate(open, force) {
     if (!word) { acClose(); return false; }
     items = (mod.items() || []).filter(e => e.includes(word.toLowerCase()));
   }
-  items = (items || []).slice(0, 12);
+  // rows (the tag-argument tree) are objects {text, path, isDir, depth} and are not capped
+  const tree = !!(items && items.length && typeof items[0] === "object");
+  // the argument may be a path (packages/su): the whole argument is replaced, not its tail
+  if (tree) {
+    let s0 = start;
+    while (s0 > 0 && !/\s/.test(ta.value[s0 - 1])) s0--;
+    start = s0;
+  }
+  items = tree ? items.slice(0, 200) : (items || []).slice(0, 12);
+  // a tag argument with nothing in the folder yet: keep the list closed, but do not wipe a
+  // list that is still loading (pickRows answers [] while the folder is being fetched)
   if (!items.length) { acClose(); return false; }
   const value = !!(mod.valuePosition && mod.valuePosition(ta));
   // nothing to offer when the only candidate is exactly what is already typed (a value
   // position still lists its values: Enter there must reopen a list closed with Esc)
-  if (!force && !value && word && items.length === 1 && items[0].toLowerCase() === word.toLowerCase()) { acClose(); return false; }
+  if (!force && !value && word && items.length === 1 && !tree && items[0].toLowerCase() === word.toLowerCase()) { acClose(); return false; }
   // explicit = the user asked for the list (Enter / Ctrl+Space); "auto" comes from typing
-  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, word, value, explicit: !!force || open !== "auto", desc: mod.desc || null };
+  S.ac = { on: true, items, idx: 0, start, end, justAccepted: false, word, value, tree, explicit: !!force || open !== "auto", desc: mod.desc || null };
   acRender();
   return true;
 }
@@ -1722,6 +1803,23 @@ function acAccept() {
   const { items, idx, start, end } = S.ac;
   const ta = $("#editor");
   if (!items[idx]) return;
+  // a folder in the tag-argument tree opens or closes in place; only a file or a secret key
+  // is inserted
+  if (typeof items[idx] === "object") {
+    if (items[idx].isDir) { pickToggle(items[idx].path); return; }
+    // HA resolves !include against the folder of the file being read, so the argument is the
+    // path without the base folder
+    const b = pickState.base || "";
+    const ins = b && items[idx].path.startsWith(b + "/") ? items[idx].path.slice(b.length + 1) : items[idx].path;
+    ta.value = ta.value.slice(0, start) + ins + ta.value.slice(end);
+    ta.setSelectionRange(start + ins.length, start + ins.length);
+    S.ac.on = false;
+    S.acNoAuto = true;
+    const box = $("#ac");
+    if (box) box.style.display = "none";
+    onEdit();
+    return;
+  }
   const tab = S.tabs[S.active];
   const mod = tab && acModule(langOf(tab.path));
   const isKey = !!(mod && mod.isKey && mod.isKey(items[idx]));
@@ -1736,7 +1834,7 @@ function acAccept() {
   const box = $("#ac");
   if (box) box.style.display = "none";
   onEdit();
-  if (isKey) acUpdate(true);
+  if (isKey || ins.trim().startsWith("!")) acUpdate(true);
 }
 
 // --- File operations ---

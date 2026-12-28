@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, drawTreeScroll, treeThumbDrag, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, editCommand, hoverInfo, wordAt, statRefs, acCloseOnOutside, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, pickupRows, pickRows, acAccept, acRender, acceptForTest: acAccept, drawTreeScroll, treeThumbDrag, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, editCommand, hoverInfo, wordAt, statRefs, acCloseOnOutside, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -1459,6 +1459,74 @@ const __conflictTest = async () => {
   const top = Math.round((300 / (1000 - 400)) * (400 - th)) + "px";
   assert(thumb.style.top === top, "tree thumb position follows scrollTop: " + thumb.style.top);
   assert(tree.style.paddingRight === "16px", "tree gets room for the thumb: " + tree.style.paddingRight);
+}
+
+// --- 45. 5b: the argument of a tag — folder tree for !include, key names for !secret ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
+  S.hints = true;
+  S.dirCache = new Map([
+    ["packages", [
+      { name: "sub", is_dir: true }, { name: "sub2", is_dir: true },
+      { name: "a.yaml", is_dir: false }, { name: "b.yml", is_dir: false },
+      { name: "notes.md", is_dir: false },
+    ]],
+    ["packages/sub", [{ name: "c.yaml", is_dir: false }]],
+  ]);
+  S.secretKeys = { "secrets.yaml": ["mqtt_pass", "mqtt_user", "token"] };
+  S.tabs = [newTab("packages/main.yaml", "sensor: !include \n")]; S.active = 0; rebuildShow(S.tabs[0]);
+
+  // the folder tree: folders always, files only of the asked extensions, nested when open
+  let rows = M.pickupRows("packages", ["yaml", "yml"], new Set());
+  assert(rows.map(r => r.text).join(",") === "sub,sub2,a.yaml,b.yml", "include tree: " + rows.map(r => r.text));
+  assert(rows[0].isDir && rows[0].path === "packages/sub" && rows[0].depth === 0, "row shape: " + JSON.stringify(rows[0]));
+  rows = M.pickupRows("packages", ["yaml", "yml"], new Set(["packages/sub"]));
+  assert(rows.some(r => r.path === "packages/sub/c.yaml" && r.depth === 1), "nested folder opens: " + rows.map(r => r.path));
+  rows = M.pickupRows("packages", null, new Set());
+  assert(rows.every(r => r.isDir) && rows.length === 2, "folders only when no extensions: " + rows.map(r => r.text));
+
+  // !include -> files and folders; !include_dir_* -> folders only
+  curTa = mkTa("sensor: !include ", 17);
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items.map(r => r.text).join(",") === "sub,sub2,a.yaml,b.yml", "include rows: " + JSON.stringify(S.ac.items.map(r => r.text)));
+  const dirLine = "homeassistant: !include_dir_merge_list ";
+  curTa = mkTa(dirLine, dirLine.length);
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items.every(r => r.isDir), "dir tag lists folders only: " + JSON.stringify(S.ac.items));
+
+  // typing narrows the list
+  curTa = mkTa("sensor: !include su", 20);
+  acUpdate(true);
+  assert(S.ac.items.map(r => r.text).join(",") === "sub,sub2", "typed prefix filters: " + JSON.stringify(S.ac.items));
+
+  // a secret key is inserted, a folder only opens in place
+  S.tabs = [newTab("packages/main.yaml", "  mode: !secret mq")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("  mode: !secret mq", 18);
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items.join(",") === "mqtt_pass,mqtt_user", "secret keys: " + JSON.stringify(S.ac.items));
+  M.acceptForTest();
+  assert(curTa.value === "  mode: !secret mqtt_pass", "secret key inserted: " + JSON.stringify(curTa.value));
+
+  curTa = mkTa("sensor: !include sub", 21);
+  S.tabs = [newTab("packages/main.yaml", "sensor: !include sub")]; S.active = 0; rebuildShow(S.tabs[0]);
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items[0].isDir && S.ac.items[0].path === "packages/sub", "folder row: " + JSON.stringify(S.ac.items[0]));
+  const before = curTa.value;
+  M.acceptForTest();
+  assert(curTa.value === before, "a folder is not inserted: " + JSON.stringify(curTa.value));
+
+  // the argument may be a path: the whole one is replaced, not its last segment
+  S.tabs = [newTab("packages/main.yaml", "sensor: !include a.yaml")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("sensor: !include a.yaml", 23);
+  acUpdate(true);
+  M.acceptForTest();
+  // the argument is relative to the folder of the file (HA resolves !include there)
+  assert(curTa.value === "sensor: !include a.yaml", "argument relative to the file folder: " + JSON.stringify(curTa.value));
+
+  global.document.querySelector = _q;
+  S.ac.on = false;
+  S.dirCache = new Map();
 }
 
 global.__racePromise

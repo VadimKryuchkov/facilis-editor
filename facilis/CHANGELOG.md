@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.23.0
+
+- **Phase 5b: the argument of a YAML tag is completed from the config folder.** After
+  `!include ` the list shows the folders and `.yaml`/`.yml` files of the folder the file is
+  in; `!include_dir_* ` lists folders only; `!secret ` lists the key names of `secrets.yaml`
+  (names only, never the values). Folders open in place with Enter/click (the same popup,
+  indented), a file or a key is inserted, the argument is written relative to the file's
+  folder — that is how Home Assistant resolves `!include`. Typing narrows the list; the
+  folder listing comes from the already cached tree, the secrets file from `/api/stat`.
+- The folder picker is a separate helper `pickupRows(dir, exts, expanded)` so another
+  picker can reuse it: the extensions to show are a parameter (`null` = folders only).
+
 ## 0.22.1
 
 - **The file tree gets the same custom scrollbar as the editor**: the native bar is hidden, a

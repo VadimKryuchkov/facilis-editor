@@ -39,7 +39,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 2 Deeper context, list items, caret move | done | 0.14.6–0.14.9 |
 | 3 Descriptions | done | 0.16.x (descriptions in `descs`) |
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
-| 5 Extras — 5a YAML tags, 5c Ctrl+click done; 5b (tag argument from the file system), 5d (`mdi:*`), 5f (Enter → `  - `) left | in progress | 0.18.4, 0.19.3 |
+| 5 Extras — 5a YAML tags, 5b tag argument from the files, 5c Ctrl+click done; 5d (`mdi:*`), 5f (Enter → `  - `) left | in progress | 0.18.4, 0.19.3, 0.23.0 |
 | 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b editing commands · 6c object info in tooltips | done | 0.18.0, 0.19.0, 0.20.0, 0.21.x |
 | 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | not started | — |
 | 9 Find in files (replace?) — search across the whole config tree | not started | — |
@@ -100,7 +100,16 @@ Added beyond the original plan, in this branch:
      `!include ` and `!secret ` occur **0** times, so their allowed positions must come from
      our own list of value kinds (`file`/`string` slots: `!include`, and scalar values:
      `!secret`). Needs a `kind` marker in the dictionary so the front end knows.
-   - **5b Tag arguments from the filesystem.** After the tag, complete the argument by
+   - **5b — done (0.23.0).** `pickupRows(dir, exts, expanded)` in `web/app.js` is the reusable
+     folder picker (rows `{text, path, isDir, depth, open}`, extensions are a parameter,
+     `null` = folders only); `pickRows` in `app.js` and the tag-argument branch of
+     `web/ac-yaml.js` drive it: the base is the folder of the file being edited (checked in
+     Home Assistant: `_include_yaml` joins `dirname(loader.get_name)`), `!include` shows
+     folders + `.yaml`/`.yml`, `!include_dir_*` folders only, `!secret` the key names from
+     `/api/stat`. Enter on a folder opens it in place (also on click), a file/secret key is
+     inserted as a path relative to the file's folder, and the whole argument is replaced.
+     No backend change: `/api/tree` already lists the folder and the result is cached in
+     `S.dirCache`. Original note: After the tag, complete the argument by
      reading the config folder on the server: `!include <file>` → files and subdirectories
      from the tree (`GET /api/tree`), `!include_dir_named` / `!include_dir_merge_named` /
      `!include_dir_list` / `!include_dir_merge_list` → directories; `!secret <key>` → keys
