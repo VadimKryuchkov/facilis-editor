@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.5
+
+- **The Ctrl+click hint is on a service and a schema key too, not only on an entity.** Their
+  second line used to repeat the key (`trigger`) and gave no sign the hint opens the full card.
+
 ## 0.21.4
 
 - **`index.html` now loads the scripts and the stylesheet with the version in the query

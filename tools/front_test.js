@@ -826,7 +826,7 @@ global.__checkGotoTest = async () => {
   assert(h.span.start === at(1, "light.kitchen") - 1 && h.span.end === h.span.start + "light.kitchen".length, "entity span: " + JSON.stringify(h.span));
   // a service: its description from get_services
   h = M.hoverInfo(tab, 2, at(2, "light.turn_on"));
-  assert(h && h.main === "Turn on one or more lights" && h.detail === "light.turn_on", "service tip: " + JSON.stringify(h));
+  assert(h && h.main === "Turn on one or more lights" && /Ctrl\+click/.test(h.detail) && h.card.title === "light.turn_on", "service tip: " + JSON.stringify(h));
   // a secret that exists: key name and file, never a value
   h = M.hoverInfo(tab, 3, at(3, "mqtt_pass"));
   assert(h && /mqtt_pass/.test(h.main) && /secrets\.yaml/.test(h.main) && !/v$/.test(h.main), "secret ok tip: " + JSON.stringify(h));
@@ -837,7 +837,7 @@ global.__checkGotoTest = async () => {
   assert(h && /not found/i.test(h.main) || /не найден/i.test(h.main), "missing include tip: " + JSON.stringify(h));
   // a schema key: the dictionary description, not only while typing
   h = M.hoverInfo(tab, 5, at(5, "mode"));
-  assert(h && h.detail === "mode" && h.main.length > 5, "schema key tip: " + JSON.stringify(h));
+  assert(h && /Ctrl\+click/.test(h.detail) && h.card.title === "mode" && h.main.length > 5, "schema key tip: " + JSON.stringify(h));
   // a secret that is not in the file
   S.secretKeys = { "secrets.yaml": ["other"] };
   h = M.hoverInfo(tab, 3, at(3, "mqtt_pass"));
