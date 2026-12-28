@@ -851,6 +851,12 @@ global.__checkGotoTest = async () => {
   assert(h && h.detail === "bogus_key", "warning line tip: " + JSON.stringify(h));
   tab.warn = [];
   // nothing under the pointer: no tip
+  // the full card: an entity carries its title (the friendly name) and the whole body
+  h = M.hoverInfo(tab, 1, at(1, "light.kitchen"));
+  assert(h.card && h.card.title === "Kitchen" && /light\.kitchen/.test(h.card.body) && /^on/.test(h.card.body), "entity card: " + JSON.stringify(h.card));
+  // a schema key card keeps the text the one-line tip had to cut
+  h = M.hoverInfo(tab, 5, at(5, "mode"));
+  assert(h.card && h.card.title === "mode" && h.card.body.length >= h.main.length, "schema key card: " + JSON.stringify(h.card));
   assert(M.hoverInfo(tab, 0, 0) === null || M.hoverInfo(tab, 0, 0).main !== undefined, "plain key line");
   assert(M.hoverInfo(tab, 99, 0) === null, "line out of range");
   // the word under the pointer: dots and dashes are part of it

@@ -330,5 +330,7 @@
     isKey: (item) => (H === HA ? KEY_SET.has(item) : appKeySet().has(item)),
     // one-line description for an item (schema descriptions, keys only)
     desc: (item) => (H.descs && H.descs[item]) || "",
+    // the same description before it was cut to one line, for the full card
+    descFull: (item) => (H.descsFull && H.descsFull[item]) || (H.descs && H.descs[item]) || "",
   };
 })();

@@ -31,8 +31,8 @@ def keys(schema):
     return sorted((schema or {}).get("properties", {}).keys())
 
 
-def describe(node):
-    """First line of a schema description, without URLs, cut to a readable length."""
+def describe(node, limit=140):
+    """First line of a schema description, without URLs, cut to a readable length (limit=0: no cut)."""
     text = None
     if isinstance(node, dict):
         if node.get("description"):
@@ -49,8 +49,8 @@ def describe(node):
         return None
     line = " ".join(text.split("\n")[0].split())
     line = re.sub(r"https?://\S+", "", line).strip()
-    if len(line) > 140:
-        line = line[:137].rstrip() + "..."
+    if limit and len(line) > limit:
+        line = line[: limit - 3].rstrip() + "..."
     return line or None
 
 
@@ -194,6 +194,7 @@ def main():
 
     # short one-line description per key, taken from the schema (no URLs, first line only)
     descs = {}
+    descs_full = {}
     nodes = ["ConfigurationRoot", "AutomationItem", "ScriptItem"] + action_nodes + [
         n for n, node in defs.items()
         if (node.get("properties", {}).get("trigger") or {}).get("const")
@@ -204,6 +205,9 @@ def main():
             text = describe(v)
             if text:
                 descs.setdefault(k, text)
+                full = describe(v, 0)
+                if full and full != text:
+                    descs_full.setdefault(k, full)
 
     # key tree of every integration by path: "mqtt" -> its keys, "mqtt.sensor" -> the keys of
     # an mqtt sensor item, up to three levels deep (only object-ish nodes, small enough to keep)
@@ -281,6 +285,7 @@ def main():
         "kinds": kinds,
         "tags": tags,
         "descs": descs,
+        "descsFull": descs_full,
         "tree": tree,
     }
 

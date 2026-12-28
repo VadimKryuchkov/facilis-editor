@@ -1987,9 +1987,12 @@ function hoverInfo(tab, lineNo, col) {
       const parts = [];
       if (st.name) parts.push(st.name);
       if (st.changed) parts.push(t("tip_changed", { when: new Date(st.changed).toLocaleString() }));
-      return { main: head, detail: parts.join(" · "), span: { start: w.start, end: w.end } };
+      const body = [head, ...(st.name ? [st.name] : []), low, ...(st.changed ? [parts[parts.length - 1]] : [])];
+      return { main: head, detail: parts.join(" · "), span: { start: w.start, end: w.end },
+        card: { title: st.name || low, body: body.join("\n") } };
     }
-    if (S.serviceDesc[low]) return { main: S.serviceDesc[low], detail: low, span: { start: w.start, end: w.end } };
+    if (S.serviceDesc[low]) return { main: S.serviceDesc[low], detail: low, span: { start: w.start, end: w.end },
+      card: { title: low, body: S.serviceDesc[low] } };
   }
   const mod = acModule("yaml");
   const km = /(?:^|\s)(?:-\s+)?([A-Za-z0-9_]+)\s*:/.exec(line);
@@ -1997,7 +2000,8 @@ function hoverInfo(tab, lineNo, col) {
     const kA = km.index + km[0].indexOf(km[1]), kB = kA + km[1].length;
     if (col >= kA && col <= kB) {
       const d = mod.desc(km[1]);
-      if (d) return { main: d, detail: km[1], span: { start: kA, end: kB } };
+      if (d) return { main: d, detail: km[1], span: { start: kA, end: kB },
+        card: { title: km[1], body: mod.descFull ? mod.descFull(km[1]) : d } };
     }
   }
   return null;
@@ -2027,7 +2031,7 @@ function refHoverAt(e) {
     box.style.width = ((info.span.end - info.span.start) * cw) + "px";
     box.style.height = lh + "px";
   } else box.style.display = "none";
-  ta.style.cursor = info.ref ? "pointer" : "";
+  ta.style.cursor = info.ref || info.card ? "pointer" : "";
   const area = $("#codeArea").getBoundingClientRect();
   tip.innerHTML = "";
   tip.append(el("div", {}, info.main));
@@ -2117,6 +2121,17 @@ async function openRef(ref) {
   }
 }
 
+// The full card for a hint whose tooltip is too short to read: title, body (scrolls), Close.
+function showCard(card) {
+  const body = el("div", { class: "dialog-body card-body" }, card.body || "");
+  const panel = el("div", { class: "panel dialog-window" },
+    el("div", { class: "dialog-head" }, el("h3", {}, card.title)),
+    el("div", { class: "hist-wrap" }, el("div", { class: "hist-body" }, body)),
+    el("div", { class: "dialog-foot" },
+      el("button", { "data-primary": "1", onclick: () => panel._finish(null) }, t("close"))));
+  return modal(panel, { dismissValue: null });
+}
+
 async function ctrlClickRef(e) {
   const ta = $("#editor");
   const tab = S.tabs[S.active];
@@ -2126,9 +2141,10 @@ async function ctrlClickRef(e) {
   const le = ta.value.indexOf("\n", pos);
   const line = ta.value.slice(ls, le < 0 ? ta.value.length : le);
   const ref = refToken(line, pos - ls);
-  if (!ref) return;
-  e.preventDefault();
-  await openRef(ref);
+  if (ref) { e.preventDefault(); await openRef(ref); return; }
+  const lineNo = ta.value.slice(0, pos).split("\n").length - 1;
+  const info = hoverInfo(tab, lineNo, pos - ls);
+  if (info && info.card) { e.preventDefault(); showCard(info.card); }
 }
 
 // --- Editing commands (phase 6b): delete line, duplicate line, toggle comment, format ---

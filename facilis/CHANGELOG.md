@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0
+
+- **Ctrl+click opens a full card for a hover tip.** The tooltip is one short line, so a cut or
+  crowded description could not be read. Ctrl+click on an entity, a service or a schema key
+  opens a window: the title (the entity's friendly name or the key), the whole text we have
+  (it scrolls), and Close (Esc or a click outside also close it).
+- The dictionary generator now also keeps the uncut text of the 28 descriptions the one-line
+  `descs` had to trim at 140 characters (`descsFull` in `web/ha-schema.js`).
+
 ## 0.20.1
 
 - **A click outside the suggestion list closes it.** The list used to stay open after a click
