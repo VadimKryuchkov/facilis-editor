@@ -1577,6 +1577,22 @@ const __conflictTest = async () => {
   M.acceptForTest();
   assert(curTa.value === phValue, "the placeholder is not inserted: " + JSON.stringify(curTa.value));
 
+  // a selection is replaced by the chosen item, not only the word before the caret
+  S.tabs = [newTab("a.yaml", "entity_id: sensor.temp_living\nx: 1\n")]; S.active = 0; rebuildShow(S.tabs[0]);
+  S.entities = ["sensor.temp_living", "sensor.temp_other"];
+  curTa = mkTa("entity_id: sensor.temp_living\nx: 1\n", 11, 29);   // the whole value selected (18 chars)
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items.includes("sensor.temp_living"), "selection opens the list: " + JSON.stringify(S.ac.items.slice(0, 3)));
+  S.ac.idx = S.ac.items.indexOf("sensor.temp_other");
+  M.acceptForTest();
+  assert(curTa.value === "entity_id: sensor.temp_other\nx: 1\n", "the selected value is replaced and the rest kept: " + JSON.stringify(curTa.value));
+  // a multi-line selection goes too
+  S.tabs = [newTab("a.yaml", "a: 1\nb: 2\nkeep: 1\n")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("a: 1\nb: 2\nkeep: 1\n", 0, 10);
+  acUpdate(true);
+  if (S.ac.on) { S.ac.idx = 0; M.acceptForTest(); }
+  assert(curTa.value.endsWith("keep: 1\n") && !curTa.value.includes("b: 2"), "multi-line selection replaced: " + JSON.stringify(curTa.value));
+
   // the argument may be a path: the whole one is replaced, not its last segment
   S.tabs = [newTab("packages/main.yaml", "sensor: !include a.yaml")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("sensor: !include a.yaml", 23);

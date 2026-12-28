@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.3
+
+- **A selection is replaced by the chosen suggestion.** The list used to replace only the
+  word before the caret, so selecting a value and picking from the list left the old text
+  under the new one. A selection (one value, a line, several lines) now goes away as a
+  whole; the rest of the file is untouched.
+
 ## 0.24.2
 
 - **`!secret` is offered for every key**, not only for the 54 keys the dictionary happens to

@@ -1777,8 +1777,11 @@ function acUpdate(open, force) {
   const prevRow = S.ac.on && S.ac.tree ? S.ac.items[S.ac.idx] : null;
   const prevWord = S.ac.on ? S.ac.word : null;
   const ew = entityWord(ta);
-  const { word, end } = ew;
-  let { start } = ew;
+  const { word } = ew;
+  let { start, end } = ew;
+  // with a selection the chosen item replaces the whole selected range, not only the word
+  // before the caret (the selection may cover a value, a line or several lines)
+  if (ta.selectionEnd > ta.selectionStart) end = ta.selectionEnd;
   // a module can decide the list itself (keys, enum values, entities) and may open on an empty
   // word; otherwise it is a plain substring filter over mod.items() and needs a word
   let items;
