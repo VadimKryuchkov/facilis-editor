@@ -800,6 +800,8 @@ global.__checkGotoTest = async () => {
   assert(S.ac.on === false && S.ac.items.length === 0, "a click outside closes the list");
   // and the listener is wired on the document at boot
   assert(appSrc.includes('document.addEventListener("mousedown", acCloseOnOutside)'), "outside-click listener registered");
+  // the hover tip goes away when Ctrl is released or the text scrolls under a still pointer
+  assert(appSrc.includes("onwheel: hideRefHover") && /onkeyup: e => \{[^}]*hideRefHover\(\)/.test(appSrc), "tip hidden on wheel and on Ctrl release");
 }
 
 // --- 43. Hover tips (6c): entities, services, references, schema keys, problems ---

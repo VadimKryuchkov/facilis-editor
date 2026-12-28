@@ -2592,11 +2592,14 @@ function build() {
       el("textarea", { id: "editor", spellcheck: "false", wrap: "off",
         oninput: onEdit,
         onkeydown: e => handleKey($("#editor"), e),
-        onkeyup: () => { markActiveError(); noteCaretSoon(); },
+        onkeyup: e => { markActiveError(); noteCaretSoon(); if (S.hover !== "on" && !e.ctrlKey && !e.metaKey) hideRefHover(); },
         onclick: e => { markActiveError(); noteCaretSoon(); if (e.ctrlKey || e.metaKey) ctrlClickRef(e); },
         onselect: () => { markActiveError(); noteCaretSoon(); },
         onmousemove: refHoverAt,
         onmouseleave: hideRefHover,
+        // the wheel moves the text under a still pointer: no mousemove fires, so the tip would
+        // keep pointing at the old word
+        onwheel: hideRefHover,
         onblur: () => { setTimeout(acClose, 150); hideRefHover(); },
         onscroll: () => { $("#highlight").scrollTop = $("#editor").scrollTop; $("#highlight").scrollLeft = $("#editor").scrollLeft; syncGutter(); drawDocScroll(); noteScroll(); } }),
       el("div", { id: "docV", onmousedown: e => docThumbDrag(e, true) }, el("div", { id: "docVThumb" })),

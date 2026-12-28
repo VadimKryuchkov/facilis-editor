@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.1
+
+- **The hover tip no longer stays behind when the text moves under a still pointer.** Releasing
+  Ctrl or scrolling the wheel used to leave the tip, the underline and the highlight hanging
+  over stale text (no `mousemove` fires when only the wheel turns). Both now hide the tip;
+  `On hover` mode keeps it until the pointer moves or the wheel turns.
+
 ## 0.21.0
 
 - **Ctrl+click opens a full card for a hover tip.** The tooltip is one short line, so a cut or
