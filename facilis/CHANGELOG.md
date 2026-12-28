@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.2
+
+- **Docs: the limits of the `www/` hints are written down.** The path-list hints list only
+  the files directly in `www/` (a module in a subfolder is not offered), and the list is read
+  once per panel session (new files appear after a reload). Added to DOCS.md, README.md and
+  docs/DOCS.ru.md.
+
 ## 0.25.1
 
 - **List items of path-list keys complete from `www`.** After `- ` under `extra_module_url` (or

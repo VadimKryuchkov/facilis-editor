@@ -105,6 +105,7 @@ Images are built and published by the **Build image** workflow on every publishe
 - Only the 17 text types listed above are opened (and highlighted with their own icon); syntax checking exists for YAML and JSON only — the rest are highlighted but never rejected on save.
 - Version history lives in the app's data folder (`/data/config.git`). Uninstalling the app deletes it.
 - The configuration check covers what `check_config` reports; a valid check does not guarantee the configuration does what you meant.
+- Hints for `extra_module_url` (and the other path-list keys) list only files directly in `www/` — a module in a `www/` subfolder is not offered; the list is read once per panel session, so new files in `www/` appear after a reload.
 
 ## Help
 

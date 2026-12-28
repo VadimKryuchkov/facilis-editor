@@ -85,6 +85,7 @@ frontend:
 - Version history does not track databases, `.storage`, logs, `www/community`, `deps`, `tts`, `image`, `__pycache__` and tarballs (see the git repository's `info/exclude`).
 - The history is kept in the app's data folder (`/data/config.git`). Uninstalling the app, or removing its data, deletes the history. Back it up if you need it.
 - Python files are edited and syntax-checked, but there is no Python autocompletion.
+- Hints for `extra_module_url` (and the other path-list keys) list only the files directly in `www/`: a module kept in a subfolder of `www/` is not offered. The list is read once per panel session, so files added to `www/` later appear only after the panel is reloaded.
 - The configuration check covers what `check_config` reports; a valid check does not guarantee that the configuration does what you meant.
 
 ## Help and support
