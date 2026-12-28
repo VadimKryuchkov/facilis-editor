@@ -39,11 +39,26 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 2 Deeper context, list items, caret move | done | 0.14.6–0.14.9 |
 | 3 Descriptions | done | 0.16.x (descriptions in `descs`) |
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
-| 5 Extras (5a tags, 5c Ctrl+click done; 5b/5d/5f left) | in progress | 0.18.4, 0.19.3 |
-| 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b editing commands · 6c object info in tooltips | done | 0.18.0, 0.19.0, 0.20.0 |
+| 5 Extras — 5a YAML tags, 5c Ctrl+click done; 5b (tag argument from the file system), 5d (`mdi:*`), 5f (Enter → `  - `) left | in progress | 0.18.4, 0.19.3 |
+| 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b editing commands · 6c object info in tooltips | done | 0.18.0, 0.19.0, 0.20.0, 0.21.x |
 | 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | not started | — |
 | 9 Find in files (replace?) — search across the whole config tree | not started | — |
 | 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `POST /api/workspace/tabs`) | done | 0.17.0 |
+
+Fixes shipped after 0.20.0 (all in 0.21.x):
+
+- **A click outside the suggestion list closes it** (0.20.1): `acCloseOnOutside` on a document
+  `mousedown`; a click on an item still picks it.
+- **Full card for a long tip** (0.21.0): Ctrl+click on an entity, a service or a schema key
+  opens `showCard` — title, scrollable body, Close (Esc / click outside). `descsFull` in
+  `web/ha-schema.js` keeps the uncut text of the 28 descriptions `descs` trims at 140 chars.
+- **The tip no longer hangs after the text moves** (0.21.1): `onwheel` and Ctrl-release hide it.
+- **Second line of a tip** (0.21.2, 0.21.5): `tip_card` — "Ctrl+click — show description" —
+  on an entity, a service and a schema key; the name/key moved to the card title.
+- **Stale front-end after an add-on update** (0.21.3, 0.21.4): static assets send
+  `cache-control: no-cache`, and `index.html` loads every script as `app.js?v=<version>`.
+  Also: HA had two Facilis add-ons installed (`local_facilis` and an old `90a5c2ae_facilis`
+  from GitHub) — the sidebar panel pointed at the old one; the old one is stopped/removed.
 
 Added beyond the original plan, in this branch:
 
