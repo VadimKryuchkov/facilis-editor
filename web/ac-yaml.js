@@ -172,6 +172,16 @@
     return null; // unknown key or a free-form value: no list
   }
 
+  // the key a list item belongs to: the nearest line above with a smaller indent
+  function listOwner(pre, indent) {
+    for (let i = pre.length - 1; i >= 0; i--) {
+      const l = pre[i];
+      if (!l.trim() || l.trim().startsWith("#")) continue;
+      if (indentOf(l) < indent) return keyOf(l);
+    }
+    return null;
+  }
+
   function suggest(ta, open) {
     const v = ta.value, pos = ta.selectionStart;
     const upToCaret = v.slice(0, pos);
@@ -181,8 +191,8 @@
     const indent = indentOf(line);
     // inside an unclosed quoted string there is nothing to suggest
     if ((line.match(/"/g) || []).length % 2 || (line.match(/'/g) || []).length % 2) return [];
-    // the word being typed right before the caret
-    const wm = line.match(/[A-Za-z0-9_.!-]*$/);
+    // the word being typed right before the caret ("/" kept: /local/a.js is one word)
+    const wm = line.match(/[A-Za-z0-9_.!/-]*$/);
     const word = wm ? wm[0].toLowerCase() : "";
     // open = the caret is on a fresh line after Enter or the list is already showing
     if (!word && !open) return [];
@@ -215,6 +225,20 @@
       return [];
     }
     ;
+
+    // 5f: a list item of a list key that holds paths (extra_module_url, extra_html_url...):
+    // offer the /local/... files of the www folder. Rows come from window.AC_LOCAL (app.js).
+    if (window.AC_LOCAL && (word || open)) {
+      const mItem = line.match(/^\s*-\s+(\S*)$/);
+      if (mItem) {
+        const owner = listOwner(pre, indent);
+        if (owner && H.lists && H.lists.includes(owner) && /module|html|url/i.test(owner)) {
+          const files = window.AC_LOCAL(/module/i.test(owner) ? ["js"] : ["html"]);
+          const hit = word ? files.filter(f => f.toLowerCase().startsWith(word)) : files;
+          return (hit.length ? hit : files).slice(0, 12);
+        }
+      }
+    }
 
     // a value of a known key on this line: "mode: s" -> single, "enabled: t" -> true
     const mVal = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(.*)$/);

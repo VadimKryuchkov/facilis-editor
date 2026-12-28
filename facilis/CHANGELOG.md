@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.1
+
+- **List items of path-list keys complete from `www`.** After `- ` under `extra_module_url` (or
+  `extra_html_url`, `extra_js_url_es5`) the list shows the `/local/...` files of the `www`
+  folder (filtered by extension: `.js` for `*_module_url`, `.html` for `*_html_url`). The
+  folder is read once, on first use; the word keeps `/` so a typed prefix replaces the path
+  whole.
+
 ## 0.25.0
 
 - **Phase 5f: Enter on a list key starts its item.** Keys the dictionary marks as lists

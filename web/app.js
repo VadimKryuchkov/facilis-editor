@@ -678,6 +678,22 @@ function pickEnter(path) {
 
 window.AC_PICK = pickRows;
 
+// The /local/... values (extra_module_url, extra_html_url): the files directly under www,
+// cached. The key takes a URL, not a deep tree, so one level is enough.
+let localCache = null;
+function localFiles(exts) {
+  if (!localCache) {
+    localCache = (S.dirCache.get("www") || []).filter(it => !it.is_dir)
+      .map(it => ({ rel: it.name, ext: (it.name.split(".").pop() || "").toLowerCase() }));
+    if (!S.dirCache.has("www")) {
+      // the folder is fetched on first use; the list must reopen once it arrives
+      loadDir("www").then(() => { localCache = null; acUpdate(true); }).catch(() => {});
+    }
+  }
+  return localCache.filter(f => exts.includes(f.ext)).map(f => "/local/" + f.rel);
+}
+window.AC_LOCAL = localFiles;
+
 function dirChildren(dir) {
   const frag = document.createDocumentFragment();
   const items = S.dirCache.get(dir) || [];
@@ -1495,7 +1511,8 @@ async function refreshStat() {
 function entityWord(ta) {
   const v = ta.value, pos = ta.selectionStart;
   let s = pos;
-  while (s > 0 && /[A-Za-z0-9_.!]/.test(v[s - 1])) s--;
+  // "/" is part of the word: /local/a.js and !include paths must be replaced whole
+  while (s > 0 && /[A-Za-z0-9_.!/]/.test(v[s - 1])) s--;
   return { word: v.slice(s, pos), start: s, end: pos };
 }
 

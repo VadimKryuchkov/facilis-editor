@@ -1656,6 +1656,24 @@ const __conflictTest = async () => {
   S.tabs = [newTab("configuration.yaml", "frontend:\n  extra_module_url:")]; S.active = 0; rebuildShow(S.tabs[0]);
   assert(global.window.AC_MODULES.yaml.isListKey("extra_module_url") === true, "isListKey for a list key");
   assert(global.window.AC_MODULES.yaml.isListKey("server_port") === false, "isListKey for a plain key");
+  // a list item of a path-list key offers the /local/... files of www
+  S.dirCache.set("www", [{ name: "facilis-icons.js", is_dir: false }, { name: "img", is_dir: true }]);
+  S.dirCache.set("www/img", [{ name: "logo.png", is_dir: false }]);
+  global.window.AC_LOCAL = (exts) => ["/local/facilis-icons.js"].filter(f => exts.includes(f.split(".").pop()));
+  S.tabs = [newTab("configuration.yaml", "frontend:\n  extra_module_url:\n    - ")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("frontend:\n  extra_module_url:\n    - ", 36);
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items.includes("/local/facilis-icons.js"), "list item offers /local files: " + JSON.stringify(S.ac.items));
+  // a typed prefix filters them, and the whole path is replaced
+  curTa = mkTa("frontend:\n  extra_module_url:\n    - /loc", 40);
+  S.tabs = [newTab("configuration.yaml", "frontend:\n  extra_module_url:\n    - /loc")]; S.active = 0; rebuildShow(S.tabs[0]);
+  const w = entityWord(curTa);
+  assert(w.word === "/loc", "the word keeps the slash: " + JSON.stringify(w));
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items.includes("/local/facilis-icons.js"), "typed prefix filters local files: " + JSON.stringify(S.ac.items));
+  M.acceptForTest();
+  assert(curTa.value === "frontend:\n  extra_module_url:\n    - /local/facilis-icons.js", "the path is replaced whole: " + JSON.stringify(curTa.value));
+  delete global.window.AC_LOCAL;
 
   global.document.querySelector = _q;
   S.ac.on = false;
