@@ -197,8 +197,11 @@
     // tag itself is being typed: "mode: !sec" -> !secret, "sensor: !inc" -> !include / dir_*
     const mTag = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(!\S*)?$/);
     if (mTag && mTag[2] !== undefined) {
-      const tags = H.tags && H.tags[mTag[1]];
-      return tags ? pick(tags) : [];
+      const tags = (H.tags && H.tags[mTag[1]]) || [];
+      if (tags.length) return pick(tags);
+      // !secret is a plain YAML tag Home Assistant resolves in any scalar value, so it is
+      // offered for keys the dictionary does not know (url:, password:, token: ...)
+      return pick(["!secret"]);
     }
 
     // 5b: the argument of a tag that is already written — the folder tree for !include and
@@ -206,8 +209,9 @@
     // window.AC_PICK (app.js), which reads the config folder on the server.
     const mArg = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(!\S+)[ \t]+([^\s'"]*)$/);
     if (mArg && window.AC_PICK) {
+      // !secret works for any key, the rest only where the dictionary allows them
       const allowed = (H.tags && H.tags[mArg[1]]) || [];
-      if (allowed.includes(mArg[2])) return window.AC_PICK(mArg[2].slice(1), mArg[3]);
+      if (mArg[2] === "!secret" || allowed.includes(mArg[2])) return window.AC_PICK(mArg[2].slice(1), mArg[3]);
       return [];
     }
     ;

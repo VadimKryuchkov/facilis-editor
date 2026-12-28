@@ -1100,9 +1100,12 @@ global.__checkGotoTest = async () => {
   // a scalar key gets !secret, never !include_dir_*
   items = at("  mode: !");
   assert(items.includes("!secret") && !items.some(x => x.startsWith("!include")), "mode is !secret only: " + JSON.stringify(items));
-  // a key the dictionary does not tag gets nothing
+  // a key the dictionary does not know still gets !secret: HA resolves that tag in any
+  // scalar value (url:, password:, token: ...)
   items = at("  something_unknown: !");
-  assert(items.length === 0, "unknown key has no tags: " + JSON.stringify(items));
+  assert(items.length === 1 && items[0] === "!secret", "unknown key offers !secret only: " + JSON.stringify(items));
+  items = at("  url: !");
+  assert(items.length === 1 && items[0] === "!secret", "url offers !secret: " + JSON.stringify(items));
   // after a complete tag the tag list is gone and the key's own values come back
   items = at("sensor: !include ");
   // after the tag the rows are picker rows (objects), never tag names
@@ -1498,6 +1501,12 @@ const __conflictTest = async () => {
   curTa = mkTa("sensor: !include su", 20);
   acUpdate(true);
   assert(S.ac.items.map(r => r.text).join(",") === "sub,sub2", "typed prefix filters: " + JSON.stringify(S.ac.items));
+
+  // an unknown key still gets the secret names after !secret
+  S.tabs = [newTab("packages/main.yaml", "  url: !secret ")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("  url: !secret ", 16);
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items.map(r => r.text).join(",") === "mqtt_pass,mqtt_user,token", "url !secret argument: " + JSON.stringify(S.ac.items.map(r => r.text)));
 
   // a secret key is inserted by Enter
   S.tabs = [newTab("packages/main.yaml", "  mode: !secret mq")]; S.active = 0; rebuildShow(S.tabs[0]);

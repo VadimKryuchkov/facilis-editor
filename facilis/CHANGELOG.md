@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.2
+
+- **`!secret` is offered for every key**, not only for the 54 keys the dictionary happens to
+  describe: Home Assistant resolves that tag in any scalar value, and real configs use it on
+  `url:`, `password:`, `token:` and the like, which the schema does not know. The secret
+  names are completed after it as well. A prefix that matches no secret keeps the list open
+  with the muted "nothing to pick here" row.
+
 ## 0.24.1
 
 - **`!include_dir_*` no longer closes its list when the folder has no subfolders.** The dir
