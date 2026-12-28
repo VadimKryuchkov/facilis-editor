@@ -11,7 +11,7 @@ global.document = {
   documentElement: { dataset: {}, style: { setProperty(){} } },
   querySelector: (sel) => {
     if (sel === "#editor") return curTa;
-    if (["#highlight", "#gutter", "#status", "#errbox", "#tabs", "#codeArea", "#ac", "#acList", "#acThumb", "#acHThumb", "#findBar", "#docV", "#docH"].includes(sel)) { const n = (byId[sel] = byId[sel] || node()); if (sel === "#tabs") n.clientWidth = 800; return n; }
+    if (["#highlight", "#gutter", "#status", "#errbox", "#tabs", "#codeArea", "#ac", "#acList", "#acThumb", "#acHThumb", "#findBar", "#docV", "#docH", "#tree", "#treeV", "#treeVThumb"].includes(sel)) { const n = (byId[sel] = byId[sel] || node()); if (sel === "#tabs") n.clientWidth = 800; return n; }
     return null;
   },
   createElement: (tag) => tag === "canvas" ? { getContext: () => ({ measureText: () => ({ width: 8 }), font: "" }) } : node(),
@@ -26,7 +26,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, editCommand, hoverInfo, wordAt, statRefs, acCloseOnOutside, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, drawTreeScroll, treeThumbDrag, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, editCommand, hoverInfo, wordAt, statRefs, acCloseOnOutside, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -1435,7 +1435,33 @@ const __conflictTest = async () => {
   global.document.querySelector = _q;
 };
 
-  global.__racePromise
+  // --- 44. Custom tree scrollbar (thumb, lane click, native one hidden) ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(/#tree \{[^}]*scrollbar-width: none/.test(css) && /#tree::-webkit-scrollbar \{ display: none/.test(css), "native tree scrollbar hidden");
+  assert(/#treeWrap \{[^}]*position: relative/.test(css) && /#treeV \{[^}]*position: absolute/.test(css), "tree thumb lane positioned");
+  assert(/#treeVThumb \{/.test(css) && /#treeVThumb\.drag/.test(css), "tree thumb css + drag state");
+  assert(appSrc.includes("function drawTreeScroll") && appSrc.includes("function treeThumbDrag"), "tree scroll functions");
+  assert(appSrc.includes('id: "treeV"') && appSrc.includes('id: "treeVThumb"'), "tree scrollbar markup");
+  assert(appSrc.includes('id: "tree", onscroll: drawTreeScroll'), "tree scroll redraws the thumb");
+  assert(/function renderTree\(\)[\s\S]{0,300}drawTreeScroll\(\)/.test(appSrc), "renderTree redraws the thumb");
+  assert(/resizeTimer = setTimeout\(\(\) => \{ renderTabs\(\); drawDocScroll\(\); drawTreeScroll\(\); \}, 120\)/.test(appSrc), "resize redraws the tree thumb");
+  assert(appSrc.includes("const TREE_SB = 10"), "tree scrollbar gutter constant");
+
+  const tree = document.querySelector("#tree"), lane = document.querySelector("#treeV"), thumb = document.querySelector("#treeVThumb");
+  tree.scrollHeight = 200; tree.clientHeight = 400; tree.style = {};
+  M.drawTreeScroll();
+  assert(lane.style.display === "none" && !tree.style.paddingRight, "no tree bar when everything fits");
+  tree.scrollHeight = 1000; tree.scrollTop = 300;
+  M.drawTreeScroll();
+  const th = Math.max(24, Math.round(400 * 400 / 1000));
+  assert(lane.style.display === "block" && thumb.style.height === th + "px", "tree thumb height from the ratio: " + thumb.style.height);
+  const top = Math.round((300 / (1000 - 400)) * (400 - th)) + "px";
+  assert(thumb.style.top === top, "tree thumb position follows scrollTop: " + thumb.style.top);
+  assert(tree.style.paddingRight === "16px", "tree gets room for the thumb: " + tree.style.paddingRight);
+}
+
+global.__racePromise
     .then(__closeTest)
     .then(() => global.__restartTest())
     .then(() => global.__checkGotoTest())

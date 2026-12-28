@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.1
+
+- **The file tree gets the same custom scrollbar as the editor**: the native bar is hidden, a
+  thumb sized from `scrollHeight`/`clientHeight` sits in its own lane, dragging it scrolls,
+  clicking the lane pages, the wheel and keyboard still work natively. The list keeps room on
+  the right so labels do not run under the thumb.
+
 ## 0.22.0
 
 - **Every file type the editor opens now has highlighting and its own icon.** The 17 types

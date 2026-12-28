@@ -586,6 +586,7 @@ function renderTree() {
   if (!box) return;
   box.innerHTML = "";
   box.append(dirChildren(""));
+  drawTreeScroll();
 }
 
 function dirChildren(dir) {
@@ -1516,6 +1517,53 @@ function histThumbDrag(e) {
   const up = () => { document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up); };
   document.addEventListener("mousemove", move);
   document.addEventListener("mouseup", up);
+}
+
+// --- Custom tree scrolling: same thumb model as the document, only vertical ---
+const TREE_SB = 10;     // room for the thumb so labels do not run under it
+
+function drawTreeScroll() {
+  const tree = $("#tree"), v = $("#treeV"), thumb = $("#treeVThumb");
+  if (!tree || !v || !thumb) return;
+  const need = tree.scrollHeight > tree.clientHeight + 1;
+  v.style.display = need ? "block" : "none";
+  if (!need) { tree.style.paddingRight = ""; return; }
+  const track = tree.clientHeight;
+  const th = Math.max(DOC_MIN, Math.round(track * track / tree.scrollHeight));
+  thumb.style.height = th + "px";
+  thumb.style.top = (tree.scrollTop / Math.max(1, tree.scrollHeight - track)) * (track - th) + "px";
+  v.style.height = track + "px";
+  tree.style.paddingRight = (6 + TREE_SB) + "px";
+}
+
+// lane click: jump a page, thumb drag: follow the pointer (same arithmetic as the document)
+function treeThumbDrag(e) {
+  const tree = $("#tree"), thumb = $("#treeVThumb");
+  if (!tree || !thumb) return;
+  e.preventDefault();
+  const track = tree.clientHeight, total = tree.scrollHeight, th = thumb.offsetHeight;
+  const startY = e.clientY, sl0 = tree.scrollTop;
+  const onThumb = e.target === thumb;
+  const move = ev => {
+    const d = ev.clientY - startY;
+    tree.scrollTop = Math.max(0, Math.min(total - track, sl0 + d * (total - track) / Math.max(1, track - th)));
+    drawTreeScroll();
+  };
+  const up = () => {
+    thumb.classList.remove("drag");
+    document.removeEventListener("mousemove", move);
+    document.removeEventListener("mouseup", up);
+  };
+  if (onThumb) {
+    thumb.classList.add("drag");
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+  } else {
+    // click on empty lane: page towards the pointer
+    const r = thumb.getBoundingClientRect();
+    tree.scrollTop = Math.max(0, Math.min(total - track, tree.scrollTop + (e.clientY < r.top ? -track : track)));
+    drawTreeScroll();
+  }
 }
 
 // --- Custom document scrolling: thumbs are computed from the real scrollHeight/Width ---
@@ -2656,7 +2704,9 @@ function build() {
       iconButton("newFile", t("new_file"), () => newFile(""), "treeNewFile"),
       iconButton("newDir", t("new_dir"), () => newDir(""), "treeNewDir"),
       iconButton("refresh", t("refresh"), refreshTree, "treeRefresh"),
-      treeToggle)), el("div", { id: "tree" }));
+      treeToggle)), el("div", { id: "treeWrap" },
+        el("div", { id: "tree", onscroll: drawTreeScroll }),
+        el("div", { id: "treeV", onmousedown: treeThumbDrag }, el("div", { id: "treeVThumb" }))));
   const treeShow = el("button", { id: "treeShow", title: t("show_tree"), onclick: () => setTreeHidden(false) }, "»");
   toolbar.insertBefore(treeShow, toolbar.firstChild);
 
@@ -2720,7 +2770,7 @@ function build() {
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { renderTabs(); drawDocScroll(); }, 120);
+    resizeTimer = setTimeout(() => { renderTabs(); drawDocScroll(); drawTreeScroll(); }, 120);
   });
 
   document.addEventListener("mousedown", acCloseOnOutside);
