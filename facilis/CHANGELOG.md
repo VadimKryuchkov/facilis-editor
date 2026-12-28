@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.4
+
+- **`index.html` now loads the scripts and the stylesheet with the version in the query
+  string** (`app.js?v=0.21.4`). Browsers cache an ingress URL hard enough to keep serving an
+  old `app.js` even after the add-on is updated; a new URL per release cannot be served from
+  that cache.
+
 ## 0.21.3
 
 - **Updated front-end files are served fresh.** `web/*.js` and `style.css` went out without

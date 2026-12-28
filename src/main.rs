@@ -485,7 +485,13 @@ async fn static_asset(uri: axum::http::Uri) -> Response {
                 let ok = (2..=10).contains(&lang.len())
                     && lang.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
                 let lang = if ok { lang } else { String::new() };
-                let html = String::from_utf8_lossy(&body).replace("__LANG__", &lang);
+                // The version in the query string makes every release a new URL for the
+                // scripts: a browser that cached the previous ones cannot serve them again.
+                let v = env!("CARGO_PKG_VERSION");
+                let html = String::from_utf8_lossy(&body)
+                    .replace("__LANG__", &lang)
+                    .replace(".js\"", &format!(".js?v={v}\""))
+                    .replace(".css\"", &format!(".css?v={v}\""));
                 body = html.into_bytes();
             }
             // No validators are sent, so a browser would otherwise keep an old i18n.js or app.js
@@ -585,6 +591,12 @@ mod tests {
     async fn assets_are_not_cached_without_revalidation() {
         let r = static_asset(axum::http::Uri::from_static("/app.js")).await;
         assert_eq!(r.headers().get("cache-control").unwrap(), "no-cache");
+        // index.html points at the scripts with the version in the query string
+        let r = static_asset(axum::http::Uri::from_static("/")).await;
+        let body = axum::body::to_bytes(r.into_body(), usize::MAX).await.unwrap();
+        let html = String::from_utf8_lossy(&body);
+        assert!(html.contains(&format!("app.js?v={}", env!("CARGO_PKG_VERSION"))), "versioned script url");
+        assert!(html.contains("style.css?v="), "versioned stylesheet url");
     }
 
     #[tokio::test]
