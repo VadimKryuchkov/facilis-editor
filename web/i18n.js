@@ -150,6 +150,7 @@ const STR = {
     tip_dir: "{path} · {n} files",
     tip_not_found: "{path} not found",
     tip_changed: "changed {when}",
+    tip_card: "Ctrl+click — show description",
   },
   ru: {
     title: "Facilis",
@@ -298,6 +299,7 @@ const STR = {
     tip_dir: "{path} · файлов: {n}",
     tip_not_found: "{path} не найден",
     tip_changed: "изменено {when}",
+    tip_card: "Ctrl+клик — показать описание",
   },
   de: {
     title: "Facilis",
@@ -446,6 +448,7 @@ const STR = {
     tip_dir: "{path} · {n} Dateien",
     tip_not_found: "{path} nicht gefunden",
     tip_changed: "geändert {when}",
+    tip_card: "Strg+Klick — Beschreibung anzeigen",
   },
   nl: {
     title: "Facilis",
@@ -594,6 +597,7 @@ const STR = {
     tip_dir: "{path} · {n} bestanden",
     tip_not_found: "{path} niet gevonden",
     tip_changed: "gewijzigd {when}",
+    tip_card: "Ctrl+klik — beschrijving tonen",
   },
   fr: {
     title: "Facilis",
@@ -742,6 +746,7 @@ const STR = {
     tip_dir: "{path} · {n} fichiers",
     tip_not_found: "{path} introuvable",
     tip_changed: "modifié {when}",
+    tip_card: "Ctrl+clic — afficher la description",
   },
   es: {
     title: "Facilis",
@@ -890,6 +895,7 @@ const STR = {
     tip_dir: "{path} · {n} archivos",
     tip_not_found: "{path} no encontrado",
     tip_changed: "cambiado {when}",
+    tip_card: "Ctrl+clic — mostrar la descripción",
   },
   it: {
     title: "Facilis",
@@ -1038,6 +1044,7 @@ const STR = {
     tip_dir: "{path} · {n} file",
     tip_not_found: "{path} non trovato",
     tip_changed: "cambiato {when}",
+    tip_card: "Ctrl+clic — mostra la descrizione",
   },
   pl: {
     title: "Facilis",
@@ -1186,6 +1193,7 @@ const STR = {
     tip_dir: "{path} · plików: {n}",
     tip_not_found: "{path} nie znaleziono",
     tip_changed: "zmieniono {when}",
+    tip_card: "Ctrl+klik — pokaż opis",
   },
   pt: {
     title: "Facilis",
@@ -1334,6 +1342,7 @@ const STR = {
     tip_dir: "{path} · {n} ficheiros",
     tip_not_found: "{path} não encontrado",
     tip_changed: "alterado {when}",
+    tip_card: "Ctrl+clique — mostrar descrição",
   },
   "pt-BR": {
     title: "Facilis",
@@ -1482,6 +1491,7 @@ const STR = {
     tip_dir: "{path} · {n} arquivos",
     tip_not_found: "{path} não encontrado",
     tip_changed: "alterado {when}",
+    tip_card: "Ctrl+clique — mostrar descrição",
   },
   sv: {
     title: "Facilis",
@@ -1630,6 +1640,7 @@ const STR = {
     tip_dir: "{path} · {n} filer",
     tip_not_found: "{path} hittades inte",
     tip_changed: "ändrat {when}",
+    tip_card: "Ctrl+klick — visa beskrivning",
   },
   cs: {
     title: "Facilis",
@@ -1778,6 +1789,7 @@ const STR = {
     tip_dir: "{path} · souborů: {n}",
     tip_not_found: "{path} nenalezeno",
     tip_changed: "změněno {when}",
+    tip_card: "Ctrl+kliknutí — zobrazit popis",
   },
   da: {
     title: "Facilis",
@@ -1926,6 +1938,7 @@ const STR = {
     tip_dir: "{path} · {n} filer",
     tip_not_found: "{path} ikke fundet",
     tip_changed: "ændret {when}",
+    tip_card: "Ctrl+klik — vis beskrivelse",
   },
   nb: {
     title: "Facilis",
@@ -2074,6 +2087,7 @@ const STR = {
     tip_dir: "{path} · {n} filer",
     tip_not_found: "{path} ikke funnet",
     tip_changed: "endret {when}",
+    tip_card: "Ctrl+klikk — vis beskrivelse",
   },
   ro: {
     title: "Facilis",
@@ -2222,6 +2236,7 @@ const STR = {
     tip_dir: "{path} · {n} fișiere",
     tip_not_found: "{path} nu a fost găsit",
     tip_changed: "modificat {when}",
+    tip_card: "Ctrl+clic — afișează descrierea",
   },
   uk: {
     title: "Facilis",
@@ -2370,6 +2385,7 @@ const STR = {
     tip_dir: "{path} · файлів: {n}",
     tip_not_found: "{path} не знайдено",
     tip_changed: "змінено {when}",
+    tip_card: "Ctrl+клік — показати опис",
   },
   hu: {
     title: "Facilis",
@@ -2518,6 +2534,7 @@ const STR = {
     tip_dir: "{path} · {n} fájl",
     tip_not_found: "{path} nem található",
     tip_changed: "módosítva {when}",
+    tip_card: "Ctrl+kattintás — leírás megjelenítése",
   },
   fi: {
     title: "Facilis",
@@ -2666,6 +2683,7 @@ const STR = {
     tip_dir: "{path} · {n} tiedostoa",
     tip_not_found: "{path} ei löytynyt",
     tip_changed: "muutettu {when}",
+    tip_card: "Ctrl+napsautus — näytä kuvaus",
   },
   "zh-Hans": {
     title: "Facilis",
@@ -2814,6 +2832,7 @@ const STR = {
     tip_dir: "{path} · {n} 个文件",
     tip_not_found: "找不到 {path}",
     tip_changed: "更改于 {when}",
+    tip_card: "Ctrl+单击 — 显示描述",
   },
   "zh-Hant": {
     title: "Facilis",
@@ -2962,6 +2981,7 @@ const STR = {
     tip_dir: "{path} · {n} 個檔案",
     tip_not_found: "找不到 {path}",
     tip_changed: "變更於 {when}",
+    tip_card: "Ctrl+按一下 — 顯示說明",
   },
   ja: {
     title: "Facilis",
@@ -3110,6 +3130,7 @@ const STR = {
     tip_dir: "{path} · {n} ファイル",
     tip_not_found: "{path} が見つかりません",
     tip_changed: "{when} に変更",
+    tip_card: "Ctrl+クリック — 説明を表示",
   },
   ko: {
     title: "Facilis",
@@ -3258,6 +3279,7 @@ const STR = {
     tip_dir: "{path} · {n}개 파일",
     tip_not_found: "{path} 을(를) 찾을 수 없음",
     tip_changed: "{when} 에 변경됨",
+    tip_card: "Ctrl+클릭 — 설명 표시",
   },
   tlh: {
     title: "Facilis",
@@ -3406,6 +3428,7 @@ const STR = {
     tip_dir: "{path} · {n} teywI'",
     tip_not_found: "{path} tu'lu'be'",
     tip_changed: "lIng {when}",
+    tip_card: "Ctrl+click — DelwI' 'ang",
   }
 };
 

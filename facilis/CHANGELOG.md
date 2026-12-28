@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.2
+
+- **The entity hover tip says what Ctrl+click does.** Its second line is now
+  `Ctrl+click — show description` (localized) instead of the friendly name: the name moved to
+  the card title, where it belongs.
+
 ## 0.21.1
 
 - **The hover tip no longer stays behind when the text moves under a still pointer.** Releasing

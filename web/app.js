@@ -1984,10 +1984,10 @@ function hoverInfo(tab, lineNo, col) {
     const st = S.states[low];
     if (st) {
       const head = (st.state === "" ? "—" : st.state) + (st.unit ? " " + st.unit : "");
-      const parts = [];
-      if (st.name) parts.push(st.name);
+      const parts = [t("tip_card")];
       if (st.changed) parts.push(t("tip_changed", { when: new Date(st.changed).toLocaleString() }));
-      const body = [head, ...(st.name ? [st.name] : []), low, ...(st.changed ? [parts[parts.length - 1]] : [])];
+      const changed = st.changed ? t("tip_changed", { when: new Date(st.changed).toLocaleString() }) : "";
+      const body = [head, ...(st.name ? [st.name] : []), low, ...(changed ? [changed] : [])];
       return { main: head, detail: parts.join(" · "), span: { start: w.start, end: w.end },
         card: { title: st.name || low, body: body.join("\n") } };
     }

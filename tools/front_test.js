@@ -821,7 +821,8 @@ global.__checkGotoTest = async () => {
 
   // an entity: its live state as the main line, its name as the detail
   let h = M.hoverInfo(tab, 1, at(1, "light.kitchen"));
-  assert(h && h.main === "on" && /Kitchen/.test(h.detail), "entity tip: " + JSON.stringify(h));
+  assert(h && h.main === "on" && /Ctrl\+click/.test(h.detail) && /description/.test(h.detail), "entity tip: " + JSON.stringify(h));
+  assert(h.card && h.card.title === "Kitchen", "entity card title is the friendly name: " + JSON.stringify(h.card));
   assert(h.span.start === at(1, "light.kitchen") - 1 && h.span.end === h.span.start + "light.kitchen".length, "entity span: " + JSON.stringify(h.span));
   // a service: its description from get_services
   h = M.hoverInfo(tab, 2, at(2, "light.turn_on"));
