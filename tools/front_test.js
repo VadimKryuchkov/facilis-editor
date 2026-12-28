@@ -1577,6 +1577,21 @@ const __conflictTest = async () => {
   M.acceptForTest();
   assert(curTa.value === phValue, "the placeholder is not inserted: " + JSON.stringify(curTa.value));
 
+  // a file at the config root (base = ""): no leading slash in the walked path, so the
+  // cache finds the folder and ".." keeps the list open
+  S.dirCache.set("", [{ name: "packages", is_dir: true }, { name: "configuration.yaml", is_dir: false }]);
+  S.tabs = [newTab("configuration.yaml", "sensor: !include ")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("sensor: !include ", 17);
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items.map(r => r.text).join(",") === "packages,configuration.yaml", "root list: " + JSON.stringify(S.ac.items.map(r => r.text)));
+  S.ac.idx = 0;
+  h = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(S.ac.on && S.ac.items[0].text === ".." && M.pickState().dir === "packages", "entered packages from the root: " + JSON.stringify(M.pickState()));
+  S.ac.idx = 0;   // ".."
+  h = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(S.ac.on && S.ac.items.map(r => r.text).join(",") === "packages,configuration.yaml", ".. from the root subfolder keeps the list: " + JSON.stringify(S.ac.items.map(r => r.text)));
+  assert(M.pickState().dir === "", "back at the root folder: " + JSON.stringify(M.pickState()));
+
   // a selection is replaced by the chosen item, not only the word before the caret
   S.tabs = [newTab("a.yaml", "entity_id: sensor.temp_living\nx: 1\n")]; S.active = 0; rebuildShow(S.tabs[0]);
   S.entities = ["sensor.temp_living", "sensor.temp_other"];

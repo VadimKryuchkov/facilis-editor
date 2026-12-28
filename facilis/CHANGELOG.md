@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.4
+
+- **`..` no longer closes the picker when the edited file sits in the config root.** With an
+  empty base folder the walked path got a leading slash (`/packages/sub`), the folder cache
+  missed it, and the list closed. The path is now joined without that slash.
+
 ## 0.24.3
 
 - **A selection is replaced by the chosen suggestion.** The list used to replace only the

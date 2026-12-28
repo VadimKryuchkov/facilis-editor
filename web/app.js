@@ -610,6 +610,11 @@ function pickupRows(dir, exts) {
 let pickState = { base: null, dir: "" };
 const PICK_EXT = ["yaml", "yml"];
 
+// "config" + "packages/sub" -> "config/packages/sub"; an empty base never adds a slash
+function joinDir(base, sub) {
+  return [base, sub].filter(Boolean).join("/");
+}
+
 function tabDir() {
   const tab = S.tabs[S.active];
   return tab && tab.path.includes("/") ? tab.path.slice(0, tab.path.lastIndexOf("/")) : "";
@@ -635,8 +640,8 @@ function pickRows(tag, typed) {
   // already open list keeps where the user is
   if (pickState.base !== base) pickState = { base, dir: "" };
   else if (!S.ac.on) pickState.dir = "";
-  // the folder being shown: base + the walked subpath
-  const dir = pickState.dir ? base + "/" + pickState.dir : base;
+  // the folder being shown: base + the walked subpath (no leading slash when base is empty)
+  const dir = joinDir(base, pickState.dir);
   if (!S.dirCache.has(dir) && dir) {
     // the retry must reopen the list: "auto" would refuse because it is closed by then
     loadDir(dir).then(() => acUpdate(true)).catch(() => {});
@@ -664,8 +669,9 @@ function pickEnter(path) {
   } else {
     pickState.dir = path === base || path === "" ? "" : (base && path.startsWith(base + "/") ? path.slice(base.length + 1) : path);
   }
+  pickState.dir = pickState.dir.replace(/^\/+/, "");
   const run = () => acUpdate(true);
-  const dir = pickState.dir ? base + "/" + pickState.dir : base;
+  const dir = joinDir(base, pickState.dir);
   if (!S.dirCache.has(dir)) loadDir(dir).then(run).catch(run);
   else run();
 }
