@@ -590,34 +590,24 @@ function renderTree() {
   drawTreeScroll();
 }
 
-// Universal folder picker: a folder with its subfolders, files filtered by extension
-// (null = folders only), rows shaped {text, path, isDir, depth}. The caller owns the set of
-// open folders. Used by the YAML tag arguments; another picker can reuse it as is.
-function pickupRows(dir, exts, expanded) {
+// Universal folder picker: one folder level — its subfolders and the files that match the
+// extensions (null = folders only), rows shaped {text, path, isDir}. A caller that wants to
+// walk down keeps its own current folder and shows a ".." row to step back up.
+function pickupRows(dir, exts) {
   const rows = [];
-  const walk = (d, depth) => {
-    for (const it of S.dirCache.get(d) || []) {
-      const rel = d ? d + "/" + it.name : it.name;
-      if (it.is_dir) {
-        rows.push({ text: it.name, path: rel, isDir: true, depth, open: !!(expanded && expanded.has(rel)) });
-        if (expanded && expanded.has(rel)) {
-          const before = rows.length;
-          walk(rel, depth + 1);
-          // an open folder with nothing to show under it still gets a row, or opening it
-          // looks like nothing happened
-          if (rows.length === before) rows.push({ text: t("empty_dir"), placeholder: true, depth: depth + 1 });
-        }
-      } else if (exts && exts.includes((it.name.split(".").pop() || "").toLowerCase())) {
-        rows.push({ text: it.name, path: rel, isDir: false, depth });
-      }
+  for (const it of S.dirCache.get(dir) || []) {
+    const rel = dir ? dir + "/" + it.name : it.name;
+    if (it.is_dir) rows.push({ text: it.name, path: rel, isDir: true });
+    else if (exts && exts.includes((it.name.split(".").pop() || "").toLowerCase())) {
+      rows.push({ text: it.name, path: rel, isDir: false });
     }
-  };
-  walk(dir, 0);
+  }
   return rows;
 }
 
-// The tag-argument picker (5b): base folder of the open file, open subfolders, extension filter.
-let pickState = { base: null, open: new Set() };
+// The tag-argument picker (5b): the base folder is the folder of the open file; going into a
+// subfolder replaces the list with that folder's content and a ".." row steps back up.
+let pickState = { base: null, dir: "" };
 const PICK_EXT = ["yaml", "yml"];
 
 function tabDir() {
@@ -640,27 +630,39 @@ function pickRows(tag, typed) {
     return hit.slice(0, 200).map(k => ({ text: k, path: k, isDir: false, depth: 0 }));
   }
   const base = tabDir();
-  if (pickState.base !== base) pickState = { base, open: new Set() };
-  // the root is loaded at boot; a subfolder is fetched on first use
-  if (!S.dirCache.has(base) && base) {
+  // a new open (the list was closed) starts from the file's folder again; walking inside an
+  // already open list keeps where the user is
+  if (pickState.base !== base) pickState = { base, dir: "" };
+  else if (!S.ac.on) pickState.dir = "";
+  // the folder being shown: base + the walked subpath
+  const dir = pickState.dir ? base + "/" + pickState.dir : base;
+  if (!S.dirCache.has(dir) && dir) {
     // the retry must reopen the list: "auto" would refuse because it is closed by then
-    loadDir(base).then(() => acUpdate(true)).catch(() => {});
+    loadDir(dir).then(() => acUpdate(true)).catch(() => {});
     return [];
   }
   const ext = /^include_dir_/.test(tag) ? null : PICK_EXT;
-  let rows = pickupRows(base, ext, pickState.open);
+  let rows = pickupRows(dir, ext);
   // !include_dir_* takes a folder as its value: Enter inserts it, right-arrow opens it
-  if (ext === null) rows = rows.map(r => r.placeholder ? r : Object.assign(r, { pickAsValue: true }));
-  if (typed) rows = rows.filter(r => !r.placeholder && r.text.toLowerCase().startsWith(typed.toLowerCase()));
+  if (ext === null) rows = rows.map(r => Object.assign(r, { pickAsValue: true }));
+  // ".." walks back up, shown only while inside a subfolder and only when nothing is typed
+  if (pickState.dir && !typed) rows.unshift({ text: "..", path: "..", isDir: true, up: true });
+  if (typed) rows = rows.filter(r => r.text.toLowerCase().startsWith(typed.toLowerCase()));
   return rows;
 }
 
-function pickToggle(path, open) {
-  const was = pickState.open.has(path);
-  if (open === undefined ? was : !open) pickState.open.delete(path);
-  else pickState.open.add(path);
+// Step into a subfolder (the list is replaced by its content) or back up with "..".
+function pickEnter(path) {
+  const base = pickState.base || "";
+  if (path === "..") {
+    const cut = pickState.dir.lastIndexOf("/");
+    pickState.dir = cut < 0 ? "" : pickState.dir.slice(0, cut);
+  } else {
+    pickState.dir = path === base || path === "" ? "" : (base && path.startsWith(base + "/") ? path.slice(base.length + 1) : path);
+  }
   const run = () => acUpdate(true);
-  if (!S.dirCache.has(path)) loadDir(path).then(run).catch(run);
+  const dir = pickState.dir ? base + "/" + pickState.dir : base;
+  if (!S.dirCache.has(dir)) loadDir(dir).then(run).catch(run);
   else run();
 }
 
@@ -1506,7 +1508,7 @@ function acRender() {
   list.innerHTML = "";
   ac.items.forEach((it, i) => {
     const isRow = typeof it === "object";
-    const label = isRow ? (it.placeholder ? "  ".repeat(it.depth) + it.text : "  ".repeat(it.depth) + (it.isDir ? (it.open ? "▾ " : "▸ ") : "") + it.text) : it;
+    const label = isRow ? (it.isDir && !it.up ? (it.pickAsValue ? "" : "▸ ") + it.text : it.text) : it;
     const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : ""), onmousedown: e => { e.preventDefault(); ac.idx = i; acAccept(); } }, label);
     list.append(row);
   });
@@ -1827,8 +1829,7 @@ function acAccept() {
   // a folder in the tag-argument tree opens or closes in place; only a file or a secret key
   // is inserted
   if (typeof items[idx] === "object") {
-    if (items[idx].placeholder) return;
-    if (items[idx].isDir && !items[idx].pickAsValue) { pickToggle(items[idx].path); return; }
+    if (items[idx].isDir && !items[idx].pickAsValue) { pickEnter(items[idx].path); return; }
     // HA resolves !include against the folder of the file being read, so the argument is the
     // path without the base folder
     const b = pickState.base || "";
@@ -2478,14 +2479,12 @@ function handleKey(ta, e) {
     // the highlighted row (Tab is the usual "accept" in editors, Enter the other one)
     if (S.ac.tree && (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey))) { e.preventDefault(); acAccept(); return true; }
     if (S.ac.tree && e.key === "Tab" && e.shiftKey) { acClose(); return false; }
-    // Left/Right open and close a folder in place, the way an IDE file tree does
+    // Right steps into the highlighted folder, Left steps back up (the way a file tree does)
     if (S.ac.tree && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
       e.preventDefault();
       const row = S.ac.items[S.ac.idx];
-      if (row && row.isDir) {
-        if (e.key === "ArrowRight" && !row.open) pickToggle(row.path, true);
-        else if (e.key === "ArrowLeft" && row.open) pickToggle(row.path, false);
-      }
+      if (e.key === "ArrowRight" && row && row.isDir) pickEnter(row.path);
+      else if (e.key === "ArrowLeft" && pickState.dir) pickEnter("..");
       return true;
     }
     // Enter accepts the highlighted item only when the list was opened on purpose (Enter /

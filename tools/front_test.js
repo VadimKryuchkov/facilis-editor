@@ -1460,8 +1460,7 @@ const __conflictTest = async () => {
   assert(thumb.style.top === top, "tree thumb position follows scrollTop: " + thumb.style.top);
   assert(tree.style.paddingRight === "16px", "tree gets room for the thumb: " + tree.style.paddingRight);
 }
-
-// --- 45. 5b: the argument of a tag — folder tree for !include, key names for !secret ---
+// --- 45. 5b: the argument of a tag — folder navigation for !include, key names for !secret ---
 {
   const _q = global.document.querySelector;
   global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
@@ -1472,18 +1471,17 @@ const __conflictTest = async () => {
       { name: "a.yaml", is_dir: false }, { name: "b.yml", is_dir: false },
       { name: "notes.md", is_dir: false },
     ]],
-    ["packages/sub", [{ name: "c.yaml", is_dir: false }]],
+    ["packages/sub", [{ name: "deep", is_dir: true }, { name: "c.yaml", is_dir: false }]],
+    ["packages/sub/deep", [{ name: "d.yaml", is_dir: false }]],
   ]);
   S.secretKeys = { "secrets.yaml": ["mqtt_pass", "mqtt_user", "token"] };
   S.tabs = [newTab("packages/main.yaml", "sensor: !include \n")]; S.active = 0; rebuildShow(S.tabs[0]);
 
-  // the folder tree: folders always, files only of the asked extensions, nested when open
-  let rows = M.pickupRows("packages", ["yaml", "yml"], new Set());
-  assert(rows.map(r => r.text).join(",") === "sub,sub2,a.yaml,b.yml", "include tree: " + rows.map(r => r.text));
-  assert(rows[0].isDir && rows[0].path === "packages/sub" && rows[0].depth === 0, "row shape: " + JSON.stringify(rows[0]));
-  rows = M.pickupRows("packages", ["yaml", "yml"], new Set(["packages/sub"]));
-  assert(rows.some(r => r.path === "packages/sub/c.yaml" && r.depth === 1), "nested folder opens: " + rows.map(r => r.path));
-  rows = M.pickupRows("packages", null, new Set());
+  // one level at a time: folders always, files only of the asked extensions
+  let rows = M.pickupRows("packages", ["yaml", "yml"]);
+  assert(rows.map(r => r.text).join(",") === "sub,sub2,a.yaml,b.yml", "include level: " + rows.map(r => r.text));
+  assert(rows[0].isDir && rows[0].path === "packages/sub", "row shape: " + JSON.stringify(rows[0]));
+  rows = M.pickupRows("packages", null);
   assert(rows.every(r => r.isDir) && rows.length === 2, "folders only when no extensions: " + rows.map(r => r.text));
 
   // !include -> files and folders; !include_dir_* -> folders only
@@ -1500,92 +1498,75 @@ const __conflictTest = async () => {
   acUpdate(true);
   assert(S.ac.items.map(r => r.text).join(",") === "sub,sub2", "typed prefix filters: " + JSON.stringify(S.ac.items));
 
-  // a secret key is inserted, a folder only opens in place
+  // a secret key is inserted by Enter
   S.tabs = [newTab("packages/main.yaml", "  mode: !secret mq")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("  mode: !secret mq", 18);
   acUpdate(true);
   assert(S.ac.on && S.ac.items.map(r => r.text).join(",") === "mqtt_pass,mqtt_user", "secret keys: " + JSON.stringify(S.ac.items));
-  assert(S.ac.tree === true && S.ac.items.every(r => typeof r === "object"), "secret rows are picker rows too (Enter accepts them): " + JSON.stringify(S.ac.items[0]));
-  // Enter on a secret row inserts it (the bug: rows were plain strings, so Enter was a newline)
+  assert(S.ac.tree === true && S.ac.items.every(r => typeof r === "object"), "secret rows are picker rows too: " + JSON.stringify(S.ac.items[0]));
   let hs = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
   assert(hs && curTa.value === "  mode: !secret mqtt_pass", "Enter accepts a secret row: " + JSON.stringify(curTa.value));
 
-  curTa = mkTa("sensor: !include sub", 21);
-  S.tabs = [newTab("packages/main.yaml", "sensor: !include sub")]; S.active = 0; rebuildShow(S.tabs[0]);
-  acUpdate(true);
-  assert(S.ac.on && S.ac.items[0].isDir && S.ac.items[0].path === "packages/sub", "folder row: " + JSON.stringify(S.ac.items[0]));
-  const before = curTa.value;
-  M.acceptForTest();
-  assert(curTa.value === before, "a folder is not inserted: " + JSON.stringify(curTa.value));
-
-  // keyboard: Enter (or Tab) takes the highlighted row; Enter on a folder opens it in place
-  M.pickState().open.clear();
+  // Enter on a folder walks into it: the list becomes that folder's content plus ".."
   S.tabs = [newTab("packages/main.yaml", "sensor: !include ")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("sensor: !include ", 17);
   acUpdate(true);
-  assert(S.ac.tree === true && S.ac.items[0].path === "packages/sub", "tree rows for the tag: " + JSON.stringify(S.ac.items[0]));
   let h = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
-  assert(h && curTa.value === "sensor: !include " && S.ac.on === true && S.ac.items.some(r => r.path === "packages/sub/c.yaml"), "Enter opens a folder in place: " + JSON.stringify(S.ac.items.map(r => r.path)));
-  // Tab accepts a file row (the usual editor "accept" key)
+  assert(h && curTa.value === "sensor: !include " && S.ac.on === true, "Enter does not insert a folder: " + JSON.stringify(curTa.value));
+  assert(S.ac.items[0].text === ".." && S.ac.items[0].up, "a .. row is first inside a folder: " + JSON.stringify(S.ac.items.map(r => r.text)));
+  assert(S.ac.items.map(r => r.text).join(",") === "..,deep,c.yaml", "inside sub: " + S.ac.items.map(r => r.text));
+
+  // two levels deep still work, and ".." steps back up
+  S.ac.idx = S.ac.items.findIndex(r => r.text === "deep");
+  h = handleKey(curTa, ev({ key: "ArrowRight", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(S.ac.items.map(r => r.text).join(",") === "..,d.yaml", "inside sub/deep: " + S.ac.items.map(r => r.text));
+  h = handleKey(curTa, ev({ key: "ArrowLeft", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(S.ac.items.map(r => r.text).join(",") === "..,deep,c.yaml", "Left goes back up: " + S.ac.items.map(r => r.text));
+  S.ac.idx = 0;   // ".."
+  h = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(S.ac.items.map(r => r.text).join(",") === "sub,sub2,a.yaml,b.yml", ".. returns to the file folder: " + S.ac.items.map(r => r.text));
+
+  // Tab accepts a file row; the path is relative to the file's folder
+  S.ac.idx = S.ac.items.findIndex(r => r.text === "sub");
+  h = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));   // into sub
   S.ac.idx = S.ac.items.findIndex(r => r.text === "c.yaml");
   h = handleKey(curTa, ev({ key: "Tab", shiftKey: false, ctrlKey: false, metaKey: false }));
-  assert(h && curTa.value === "sensor: !include sub/c.yaml" && S.ac.on === false, "Tab inserts the row relative to the file folder: " + JSON.stringify(curTa.value));
-  // Shift+Tab still indents out of the list instead of accepting
+  assert(h && curTa.value === "sensor: !include sub/c.yaml" && S.ac.on === false, "Tab inserts the nested path: " + JSON.stringify(curTa.value));
+
+  // Shift+Tab does not accept
   S.tabs = [newTab("packages/main.yaml", "sensor: !include ")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("sensor: !include ", 17);
   acUpdate(true);
   h = handleKey(curTa, ev({ key: "Tab", shiftKey: true, ctrlKey: false, metaKey: false }));
   assert(curTa.value === "sensor: !include ", "Shift+Tab does not accept: " + JSON.stringify(curTa.value));
 
-  // !include_dir_*: a folder IS the value — Enter inserts it, Right opens it in place
-  M.pickState().open.clear();
+  // !include_dir_*: a folder IS the value — Enter inserts it, Right walks into it
   S.tabs = [newTab("packages/main.yaml", "packages: !include_dir_named ")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("packages: !include_dir_named ", 29);
   acUpdate(true);
   assert(S.ac.on && S.ac.items[0].isDir && S.ac.items[0].pickAsValue, "dir tag rows are folders with pickAsValue: " + JSON.stringify(S.ac.items[0]));
-  // Right opens the folder without inserting
+  S.ac.idx = S.ac.items.findIndex(r => r.text === "sub");
   h = handleKey(curTa, ev({ key: "ArrowRight", shiftKey: false, ctrlKey: false, metaKey: false }));
-  assert(h && curTa.value === "packages: !include_dir_named " && S.ac.items[0].open === true && M.pickState().open.has("packages/sub"), "ArrowRight opens the folder in place: " + JSON.stringify(S.ac.items.map(r => [r.path, r.open])));
-  // Left closes it again
+  assert(h && curTa.value === "packages: !include_dir_named " && S.ac.items.map(r => r.text).join(",") === "..,deep", "Right walks in without inserting: " + S.ac.items.map(r => r.text));
   S.ac.idx = 0;
   h = handleKey(curTa, ev({ key: "ArrowLeft", shiftKey: false, ctrlKey: false, metaKey: false }));
-  assert(h && S.ac.items[0].open === false && !M.pickState().open.has("packages/sub"), "ArrowLeft closes the folder: " + JSON.stringify(S.ac.items.map(r => [r.path, r.open])));
-  // Enter on the folder inserts it (relative to the file folder)
+  assert(S.ac.items.map(r => r.text).join(",") === "sub,sub2", "Left walks back out: " + S.ac.items.map(r => r.text));
+  S.ac.idx = 0;
   h = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
   assert(h && curTa.value === "packages: !include_dir_named sub", "Enter inserts the folder for a dir tag: " + JSON.stringify(curTa.value));
-
-  // the selected row survives opening/closing a folder (it must not jump to the first row)
-  M.pickState().open.clear();
-  S.tabs = [newTab("packages/main.yaml", "sensor: !include ")]; S.active = 0; rebuildShow(S.tabs[0]);
-  curTa = mkTa("sensor: !include ", 17);
-  acUpdate(true);
-  const pickRow = (text) => { S.ac.idx = S.ac.items.findIndex(r => r.text === text); };
-  pickRow("one.yaml");
-  handleKey(curTa, ev({ key: "ArrowRight", shiftKey: false, ctrlKey: false, metaKey: false }));  // nothing: not a folder
-  assert(S.ac.idx === S.ac.items.findIndex(r => r.text === "one.yaml"), "selection stays on the file: " + S.ac.idx);
-  pickRow("sub");
-  handleKey(curTa, ev({ key: "ArrowRight", shiftKey: false, ctrlKey: false, metaKey: false }));
-  assert(S.ac.items[S.ac.idx] && S.ac.items[S.ac.idx].path === "packages/sub" && S.ac.items[S.ac.idx].open, "selection stays on the opened folder: " + JSON.stringify(S.ac.items[S.ac.idx]));
-  handleKey(curTa, ev({ key: "ArrowLeft", shiftKey: false, ctrlKey: false, metaKey: false }));
-  assert(S.ac.items[S.ac.idx] && S.ac.items[S.ac.idx].path === "packages/sub" && !S.ac.items[S.ac.idx].open, "selection stays on the closed folder: " + JSON.stringify(S.ac.items[S.ac.idx]));
-  // typing a different word still starts from the top
-  curTa = mkTa("sensor: !include o", 18);
-  S.tabs = [newTab("packages/main.yaml", "sensor: !include o")]; S.active = 0; rebuildShow(S.tabs[0]);
-  acUpdate("auto");
-  assert(S.ac.idx === 0, "a new word starts at the first row: " + S.ac.idx);
 
   // the argument may be a path: the whole one is replaced, not its last segment
   S.tabs = [newTab("packages/main.yaml", "sensor: !include a.yaml")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("sensor: !include a.yaml", 23);
   acUpdate(true);
   M.acceptForTest();
-  // the argument is relative to the folder of the file (HA resolves !include there)
   assert(curTa.value === "sensor: !include a.yaml", "argument relative to the file folder: " + JSON.stringify(curTa.value));
 
   global.document.querySelector = _q;
   S.ac.on = false;
   S.dirCache = new Map();
 }
+
 
 global.__racePromise
     .then(__closeTest)

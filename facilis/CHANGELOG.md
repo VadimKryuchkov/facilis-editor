@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.24.0
+
+- **The tag picker walks folder by folder instead of expanding a tree.** Enter (or Right)
+  on a folder replaces the list with that folder's content and a `..` row steps back up;
+  Left also goes up. Indentation was not enough to see the nesting, and one level at a time
+  scales to any depth. The picker helper `pickupRows(dir, exts)` is now one folder level.
+- `!include_dir_*` still inserts the folder with Enter; `!include` walks into it.
+- The hint line under the list reads `↑↓ move · → enter folder · ← up · Enter/Tab insert`.
+
 ## 0.23.4
 
 - **The picker keeps its selected row** when a folder is opened or closed with the arrows:
