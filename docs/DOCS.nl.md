@@ -9,7 +9,8 @@ Andere talen: [English](https://github.com/VadimKryuchkov/facilis-editor/blob/ma
 ## Mogelijkheden
 
 - Bestandsboom van de configuratiemap (verborgen bestanden, databases en logs worden verborgen), tabbladen, Ctrl+S, Ctrl+F, Alt+W.
-- Syntaxismarkering voor YAML en JSON; syntaxisfouten met regel en kolom zie je tijdens het typen.
+- Markering voor elk bestandstype dat de editor opent: `.yaml`, `.yml`, `.json`, `.txt`, `.md`, `.py`, `.sh`, `.conf`, `.cfg`, `.ini`, `.env`, `.toml`, `.csv`, `.html`, `.css`, `.js`, `.xml` — elk met een eigen pictogram in de bestandsboom.
+- Syntaxisfouten met regel en kolom zie je tijdens het typen voor YAML en JSON (de twee gecontroleerde typen); de overige worden gemarkeerd maar nooit geweigerd bij opslaan.
 - Regelnummers, codevouwing, Tab/Shift+Tab (2 spaties), automatische inspringing na `key:` en `-`.
 - Ongeldige YAML of JSON wordt nooit opgeslagen; de fout verdwijnt zodra die is opgelost.
 - Na opslaan wordt de Home Assistant-configuratie automatisch gecontroleerd; klik op **HA-config: invalid** om de fouten te zien en op de badge om opnieuw te controleren.

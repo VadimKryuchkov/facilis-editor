@@ -129,6 +129,15 @@ html[data-theme="light"] .tok-k { color: #2a49a8; } html[data-theme="light"] .to
 .node .ico-json { color: #6fc3a0; }
 .node .ico-file { color: var(--muted); }
 .node .ico-py { color: #4b8bbe; }
+.node .ico-md { color: #7aa6e8; }
+.node .ico-sh { color: #8fc98f; }
+.node .ico-conf { color: #c9a26b; }
+.node .ico-csv { color: #6fc3a0; }
+.node .ico-html { color: #e07b5a; }
+.node .ico-css { color: #6aa6e0; }
+.node .ico-js { color: #e8d05a; }
+.node .ico-xml { color: #c08be0; }
+.node .ico-txt { color: #9aa3b2; }
 
 /* --- Indent guides --- */
 .igl { background: linear-gradient(to right, transparent calc(50% - 0.5px), var(--border) calc(50% - 0.5px), var(--border) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }

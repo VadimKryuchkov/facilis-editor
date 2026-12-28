@@ -58,7 +58,30 @@ async function api(path, opts) {
 
 function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 
-// --- Highlighting (YAML/JSON line by line, regex based) ---
+// --- Highlighting (line by line, regex/scanner based) ---
+// Small languages share one scanner: strings, a line comment, keywords, numbers.
+function scanLite(line, quotes, comment, kw) {
+  let out = "", i = 0;
+  const KW = kw ? new RegExp("^(" + kw + ")(?![\\w$])") : null;
+  while (i < line.length) {
+    const ch = line[i], rest = line.slice(i);
+    if (comment && rest.startsWith(comment)) { out += '<span class="tok-c">' + esc(rest) + "</span>"; break; }
+    if (quotes.includes(ch)) {
+      let j = i + 1;
+      while (j < line.length && line[j] !== ch) { if (line[j] === "\\") j++; j++; }
+      if (j < line.length) j++;
+      out += '<span class="tok-s">' + esc(line.slice(i, j)) + "</span>";
+      i = j; continue;
+    }
+    const m = KW && rest.match(KW);
+    if (m && (i === 0 || !/[\w$.-]/.test(line[i - 1]))) { out += '<span class="tok-k">' + m[1] + "</span>"; i += m[1].length; continue; }
+    const mn = rest.match(/^\d+(?:\.\d+)?/);
+    if (mn && (i === 0 || !/[\w.]/.test(line[i - 1]))) { out += '<span class="tok-n">' + mn[0] + "</span>"; i += mn[0].length; continue; }
+    out += esc(ch); i++;
+  }
+  return out;
+}
+
 function hlLine(line, lang) {
   const e = esc(line);
   if (lang === "json") {
@@ -129,6 +152,47 @@ function hlLine(line, lang) {
     });
     return out;
   }
+  if (lang === "md") {
+    return e.replace(/^(\s*)(#{1,6}\s.*)$/, '$1<span class="tok-k">$2</span>')
+      .replace(/(`[^`]*`)/g, '<span class="tok-s">$1</span>')
+      .replace(/^(\s*)([-*+]\s)/, '$1<span class="tok-p">$2</span>')
+      .replace(/^(\s*)(&gt;\s)/, '$1<span class="tok-c">$2</span>');
+  }
+  if (lang === "sh") {
+    return scanLite(line, "\"'", "#", "if|then|else|elif|fi|for|in|do|done|while|case|esac|function|return|export|local|echo|read|set|exit|source");
+  }
+  if (lang === "js") {
+    return scanLite(line, "\"'`", "//", "function|const|let|var|return|if|else|for|while|class|new|this|async|await|try|catch|throw|import|export|from|null|undefined|true|false");
+  }
+  if (lang === "css") {
+    if (/^\s*\/?\*/.test(line)) return '<span class="tok-c">' + e + "</span>";
+    const pr = line.match(/^(\s*)([-a-z]+)(\s*:)(.*)$/);
+    if (pr) return esc(pr[1]) + '<span class="tok-k">' + esc(pr[2]) + "</span>" + esc(pr[3]) + scanLite(pr[4], "\"'", null, "");
+    const sel = line.match(/^(\s*)([^{}]+)(\{.*)$/);
+    if (sel) return esc(sel[1]) + '<span class="tok-p">' + esc(sel[2]) + "</span>" + esc(sel[3]);
+    return e;
+  }
+  if (lang === "conf") {
+    if (/^\s*[#;]/.test(line)) return '<span class="tok-c">' + e + "</span>";
+    const sec = line.match(/^(\s*)(\[[^\]]*\])/);
+    if (sec) return esc(sec[1]) + '<span class="tok-p">' + esc(sec[2]) + "</span>" + scanLite(line.slice(sec[0].length), "\"'", ";", "");
+    const kv = line.match(/^(\s*)([^=:\s][^=:]*?)(\s*[=:])(.*)$/);
+    if (!kv) return scanLite(line, "\"'", ";", "");
+    const cm = kv[4].match(/^(.*?)(\s+[#;].*)?$/);
+    return esc(kv[1]) + '<span class="tok-k">' + esc(kv[2]) + "</span>" + esc(kv[3])
+      + scanLite(cm[1], "\"'", null, "") + (cm[2] ? '<span class="tok-c">' + esc(cm[2]) + "</span>" : "");
+  }
+  if (lang === "csv") {
+    return scanLite(line, '"', null, "");
+  }
+  if (lang === "html" || lang === "xml") {
+    // order matters: attributes first, then comments, then the tag name — each step adds
+    // class="..." text that a later attribute regex would otherwise match again
+    return e
+      .replace(/([\w:.-]+)(=)("[^"]*"|'[^']*')/g, '<span class="tok-k">$1</span>$2<span class="tok-s">$3</span>')
+      .replace(/&lt;!--.*?--&gt;/g, '<span class="tok-c">$&</span>')
+      .replace(/(&lt;\/?)([\w:.-]+)/g, '$1<span class="tok-k">$2</span>');
+  }
   return e;
 }
 
@@ -155,12 +219,19 @@ function syncSchema(path) {
   window.AC_USE_TABLE(table);
 }
 
+// Extensions the editor opens (the same list as TEXT_EXT in src/fs.rs). One table picks the
+// highlighting language and the tree icon; "txt" opens as plain text with its own icon.
+const EXT_LANG = {
+  yaml: "yaml", yml: "yaml", json: "json", py: "py", md: "md", sh: "sh",
+  conf: "conf", cfg: "conf", ini: "conf", env: "conf", toml: "conf",
+  csv: "csv", html: "html", css: "css", js: "js", xml: "xml", txt: "txt",
+};
+// Languages the server checks for syntax errors (src/syntax.rs): only these get errors and
+// dictionary warnings while typing; the rest are highlighted but never rejected.
+const CHECKED = ["yaml", "json"];
 function langOf(path) {
   const ext = (path.split(".").pop() || "").toLowerCase();
-  if (ext === "yaml" || ext === "yml") return "yaml";
-  if (ext === "json") return "json";
-  if (ext === "py") return "py";
-  return "plain";
+  return EXT_LANG[ext] || "plain";
 }
 
 // --- Indent guides (lines or rainbow blocks) ---
@@ -392,14 +463,20 @@ const ICONS = {
   yaml: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M5.5 6.5h5M5.5 9h5M5.5 11.5h3" stroke="currentColor"/></svg>',
   json: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M7 5.5c-1 0-1 .8-1 1.3 0 .5-.4.8-1 .8.6 0 1 .3 1 .8 0 .5 0 1.3 1 1.3M9 5.5c1 0 1 .8 1 1.3 0 .5.4.8 1 .8-.6 0-1 .3-1 .8 0 .5 0 1.3-1 1.3" fill="none" stroke="currentColor"/></svg>',
   py: '<svg viewBox="0 0 16 16"><path d="M8 1.8c-2.2 0-3.6.9-3.6 2.6v1.4h3.6v.6H3.3C2 6.4 1.2 7.6 1.2 9.4c0 1.9 1 2.9 2.6 2.9h1.2v-1.6c0-1.4 1-2.4 2.4-2.4h2.4c1.3 0 2.2-.9 2.2-2.2V4.4c0-1.7-1.4-2.6-4-2.6zM6.2 3a.6.6 0 1 1 0 1.2.6.6 0 0 1 0-1.2z" fill="currentColor"/><path d="M8 14.2c2.2 0 3.6-.9 3.6-2.6v-1.4H8v-.6h4.7c1.3 0 2.1-1.2 2.1-3 0-1.9-1-2.9-2.6-2.9h-1.2v1.6c0 1.4-1 2.4-2.4 2.4H6.2c-1.3 0-2.2.9-2.2 2.2v1.7c0 1.7 1.4 2.6 4 2.6zm1.8-1.2a.6.6 0 1 1 0-1.2.6.6 0 0 1 0 1.2z" fill="currentColor" opacity=".55"/></svg>',
-  file: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/></svg>'
+  file: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/></svg>',
+  md: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M5 11V7l1.5 2L8 7v4M10 7v4M9 10l1 1.4L11 10" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
+  sh: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M5 6.5l2 2-2 2M8.5 10.5h3" fill="none" stroke="currentColor"/></svg>',
+  conf: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M5 7h6M5 9.5h6M5 12h3" stroke="currentColor"/></svg>',
+  csv: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M5 6v6M5 8h6M5 11h6M8 6v6M11 6v6" fill="none" stroke="currentColor" stroke-width="1"/></svg>',
+  html: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M6.5 6.5L4.5 8l2 1.5M9.5 6.5L11.5 8l-2 1.5" fill="none" stroke="currentColor"/></svg>',
+  css: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M6 6.5l-1.5 3h1.2l.3-1.2h1.6l.3 1.2H9L7.5 6.5z" fill="currentColor" opacity=".8"/></svg>',
+  js: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M6 6.5v3.2c0 .5-.4.8-.9.8M8.5 9.6c.3.4.7.6 1.2.6.6 0 1-.3 1-.7 0-1-2.1-.6-2.1-1.7 0-.4.4-.7 1-.7.4 0 .8.2 1 .5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
+  xml: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M6.2 6.5L4.6 8l1.6 1.5M9.8 6.5L11.4 8l-1.6 1.5" fill="none" stroke="currentColor"/></svg>',
+  txt: '<svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor"/><path d="M5.5 7h5M5.5 9.5h5M5.5 12h2.5" stroke="currentColor"/></svg>'
 };
 function fileKind(name) {
   const ext = (name.split(".").pop() || "").toLowerCase();
-  if (ext === "yaml" || ext === "yml") return "yaml";
-  if (ext === "json") return "json";
-  if (ext === "py") return "py";
-  return "file";
+  return EXT_LANG[ext] || "file";
 }
 function ico(kind) {
   const s = el("span", { class: "ico ico-" + kind });
@@ -926,7 +1003,7 @@ function renderStatus() {
   } else {
     errBox.style.display = "none";
     S.errOpen = false;
-    if (langOf(tab.path) !== "plain" && tab.syntaxChecked) {
+    if (CHECKED.includes(langOf(tab.path)) && tab.syntaxChecked) {
       status.append(el("span", { class: "ok" }, t("syntax_ok")));
     }
   }
@@ -1052,7 +1129,7 @@ function dictWarnings(tab) {
 }
 
 async function checkSyntaxNow(tab) {
-  if (langOf(tab.path) === "plain") { tab.errors = []; tab.warn = []; tab.syntaxChecked = false; return []; }
+  if (!CHECKED.includes(langOf(tab.path))) { tab.errors = []; tab.warn = []; tab.syntaxChecked = false; return []; }
   try {
     const r = await api("syntax", { method: "POST", body: JSON.stringify({ path: tab.path, text: tab.text }) });
     tab.errors = r.errors || [];
@@ -2216,7 +2293,7 @@ function editCommand(kind) {
   onEdit();
 }
 
-// --- Tab / Shift+Tab / auto-indent in YAML ---
+// --- Tab / Shift+Tab / auto-indent ---
 function replaceRange(ta, start, end, text, selA, selB) {
   ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
   ta.setSelectionRange(selA, selB == null ? selA : selB);

@@ -22,8 +22,8 @@ Facilis Editor is a Home Assistant app (add-on) that opens a panel in the sideba
 ## Features
 
 - **File tree and tabs** of the configuration folder; hidden files, databases and logs stay hidden.
-- **YAML and JSON syntax** highlighting, errors with line and column while typing, line numbers, code folding.
-- **Invalid files are never saved** — the error clears as soon as it is fixed.
+- **17 file types open in the editor** — `.yaml`, `.yml`, `.json`, `.txt`, `.md`, `.py`, `.sh`, `.conf`, `.cfg`, `.ini`, `.env`, `.toml`, `.csv`, `.html`, `.css`, `.js`, `.xml` — each with **its own icon** in the tree and **syntax highlighting**.
+- **YAML and JSON are validated** while typing: errors with a line and column, and an invalid file is never saved; the other types are highlighted but never blocked.
 - **Indentation**: Tab/Shift+Tab in steps of 2 spaces, auto-indent after `key:` and `-`; guides drawn as lines, rainbow blocks or off.
 - **Config check** after every save, with the result tied to the configuration revision: stale results are marked, a series of saves triggers one check. Click the status badge to check again. Errors and warnings name a file and a line; click one to open that file at the line.
 - **Smart hints** (experimental, off by default): at the caret, the keys allowed there — Home Assistant's, zigbee2mqtt's, and those of the installed custom integrations — and the allowed values (booleans, enums, live entities, services, trigger and condition platforms). Ctrl+Space opens the list. Where the dictionary is complete, a key the schema does not know is flagged as a warning.
@@ -101,6 +101,7 @@ Images are built and published by the **Build image** workflow on every publishe
 ## Limitations
 
 - Only files inside the configuration folder are editable; `.storage`, databases and logs are refused.
+- Only the 17 text types listed above are opened (and highlighted with their own icon); syntax checking exists for YAML and JSON only — the rest are highlighted but never rejected on save.
 - Version history lives in the app's data folder (`/data/config.git`). Uninstalling the app deletes it.
 - The configuration check covers what `check_config` reports; a valid check does not guarantee the configuration does what you meant.
 

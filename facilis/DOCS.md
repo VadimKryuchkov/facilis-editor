@@ -9,7 +9,8 @@ Translations: [Русский](https://github.com/VadimKryuchkov/facilis-editor/
 ## Features
 
 - File tree of the configuration folder (hidden files, databases and logs are hidden), tabs, Ctrl+S, Ctrl+F, Alt+W.
-- YAML and JSON syntax highlighting; syntax errors with line and column are shown as you type.
+- Highlighting for every file type the editor opens: `.yaml`, `.yml`, `.json`, `.txt`, `.md`, `.py`, `.sh`, `.conf`, `.cfg`, `.ini`, `.env`, `.toml`, `.csv`, `.html`, `.css`, `.js`, `.xml` — each with its own icon in the file tree.
+- Syntax errors with line and column are shown as you type for YAML and JSON (the two types the editor validates); the other types are highlighted but never rejected on save.
 - Line numbers, code folding, Tab/Shift+Tab (2 spaces), auto-indent after `key:` and `-`.
 - Invalid YAML or JSON is never saved; the error clears as soon as it is fixed.
 - After a save the Home Assistant configuration is checked automatically; click **HA config: invalid** to see the errors, click the badge to check again.
@@ -19,7 +20,7 @@ Translations: [Русский](https://github.com/VadimKryuchkov/facilis-editor/
 - Version history: a git repository in `/data/config.git`, every save is a commit. Click the "saved"/"modified" badge in the status bar to see the history, a diff, and to restore an earlier version.
 - Apply the configuration: **Reload** (`homeassistant.reload_all`) or **Restart** — only when the configuration check passed and there are no unsaved changes.
 - Keyboard shortcuts with three sets: **VS Code** (default), **IntelliJ IDEA** and your own (a copy of the default list, one combination per action). `Ctrl+G` goes to a line, `F8`/`F2` jumps to the next config check error, `Ctrl+Shift+P` (or `?`) shows the list.
-- Python files (`.py`): icon, highlighting, folding, 4-space indent, editing and saving.
+- Python files (`.py`): icon, highlighting, folding, 4-space indent, editing and saving — the same 4-space Tab applies to `.sh` and `.js`.
 - Interface language: 23 locales (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh) — a selector in Settings or the `language` app option.
 
 ## Installation
@@ -79,7 +80,8 @@ frontend:
 ## Limitations
 
 - Only files inside the configuration folder are editable (in the container `/homeassistant`); `.storage`, databases and logs are not accessible.
-- Only text files are opened: `yaml`, `yml`, `json`, `txt`, `md`, `py`, `sh`, `conf`, `cfg`, `ini`, `env`, `toml`, `csv`, `html`, `css`, `js`, `xml`; the size limit is 16 MB. Binaries and non-UTF-8 files are refused.
+- Only text files are opened: `yaml`, `yml`, `json`, `txt`, `md`, `py`, `sh`, `conf`, `cfg`, `ini`, `env`, `toml`, `csv`, `html`, `css`, `js`, `xml` — the same 17 types that get icons and highlighting; the size limit is 16 MB. Binaries and non-UTF-8 files are refused.
+- Syntax checking exists for YAML and JSON only; the other types are highlighted and saved as they are.
 - Version history does not track databases, `.storage`, logs, `www/community`, `deps`, `tts`, `image`, `__pycache__` and tarballs (see the git repository's `info/exclude`).
 - The history is kept in the app's data folder (`/data/config.git`). Uninstalling the app, or removing its data, deletes the history. Back it up if you need it.
 - Python files are edited and syntax-checked, but there is no Python autocompletion.

@@ -9,7 +9,8 @@ Andere Sprachen: [English](https://github.com/VadimKryuchkov/facilis-editor/blob
 ## Funktionen
 
 - Dateibaum des Konfigurationsordners (versteckte Dateien, Datenbanken und Logs werden ausgeblendet), Tabs, Ctrl+S, Ctrl+F, Alt+W.
-- Syntaxhervorhebung für YAML und JSON; Syntaxfehler mit Zeile und Spalte werden beim Tippen angezeigt.
+- Hervorhebung für alle Dateitypen, die der Editor öffnet: `.yaml`, `.yml`, `.json`, `.txt`, `.md`, `.py`, `.sh`, `.conf`, `.cfg`, `.ini`, `.env`, `.toml`, `.csv`, `.html`, `.css`, `.js`, `.xml` — jeder mit eigenem Symbol im Dateibaum.
+- Syntaxfehler mit Zeile und Spalte werden beim Tippen für YAML und JSON angezeigt (die beiden geprüften Typen); die übrigen werden hervorgehoben, aber beim Speichern nie abgelehnt.
 - Zeilennummern, Code-Faltung, Tab/Umschalt+Tab (2 Leerzeichen), automatische Einrückung nach `key:` und `-`.
 - Ungültiges YAML oder JSON wird nie gespeichert; der Fehler verschwindet, sobald er behoben ist.
 - Nach dem Speichern wird die Home-Assistant-Konfiguration automatisch geprüft; klicke auf **HA-Konfig: invalid**, um die Fehler zu sehen, und auf das Abzeichen, um erneut zu prüfen.

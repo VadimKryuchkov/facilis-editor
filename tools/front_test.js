@@ -202,7 +202,7 @@ global.document.querySelector = _origQ;
 
 // --- 10. Python: lang, highlighting, folding, 4-space tab, icon ---
 assert(M.langOf("x.py") === "py", "lang py");
-assert(M.langOf("x.yaml") === "yaml" && M.langOf("x.md") === "plain", "lang yaml/plain");
+assert(M.langOf("x.yaml") === "yaml" && M.langOf("x.md") === "md" && M.langOf("x.unknown_ext") === "plain", "lang yaml/md/plain");
 const pyh = M.hlLine("def f(x):  # comment", "py");
 assert(pyh.includes('tok-k">def') && pyh.includes('tok-c"># comment'), "py hl: " + pyh);
 const pyfold = M.foldRanges(["def f():", "    a = 1", "    if a:", "        a = 2", "", "b = 3"], "py");
@@ -220,6 +220,13 @@ curTa = mkTa("def f():\n    a = 1\n", 16, 16);
 handleKey(curTa, ev({ key: "Tab", shiftKey: true }));
 assert(curTa.value === "def f():\na = 1\n", "py shift-tab cuts up to 4: " + JSON.stringify(curTa.value));
 assert(M.fileKind("x.py") === "py" && M.fileKind("x.yaml") === "yaml" && M.fileKind("a.json") === "json", "icon kind py/yaml/json");
+// all the extensions the server opens get their own icon and language (the same list as TEXT_EXT)
+for (const ext of ["yaml","yml","json","txt","md","py","sh","conf","cfg","ini","env","toml","csv","html","css","js","xml"]) {
+  const k = M.fileKind("a." + ext), l = M.langOf("a." + ext);
+  assert(k !== "file" && l !== "plain", "opened extension has icon+lang: " + ext + " -> " + k + "/" + l);
+  assert(M.hlLine("x", l) !== undefined, "hlLine runs for " + ext);
+}
+assert(M.fileKind("a.EXE") === "file" && M.langOf("a.EXE") === "plain", "unknown extension stays plain");
 // folder icon without a chevron: no .chev in the tree
 assert(!fs.readFileSync(__dirname + "/../web/app.js", "utf8").includes('class: "chev"'), "no chevron in tree");
 

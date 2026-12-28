@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.22.0
+
+- **Every file type the editor opens now has highlighting and its own icon.** The 17 types
+  (`.yaml`, `.yml`, `.json`, `.txt`, `.md`, `.py`, `.sh`, `.conf`, `.cfg`, `.ini`, `.env`,
+  `.toml`, `.csv`, `.html`, `.css`, `.js`, `.xml`) get a tree icon and a language for
+  `hlLine`: Markdown (headings, code spans, lists, quotes), shell and JavaScript (strings,
+  comments, keywords, numbers), `conf/cfg/ini/env/toml` (sections, `key = value`), CSV, HTML
+  and XML (tags, attributes, comments), CSS (selectors, properties, comments), plain text.
+- Syntax checking (errors that block a save) stays for YAML and JSON only; the rest are
+  highlighted but never rejected.
+- Docs and README list the types and say which ones are validated.
+
 ## 0.21.5
 
 - **The Ctrl+click hint is on a service and a schema key too, not only on an entity.** Their

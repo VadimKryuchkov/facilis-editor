@@ -9,7 +9,8 @@ Autres langues : [English](https://github.com/VadimKryuchkov/facilis-editor/blob
 ## Fonctionnalités
 
 - Arborescence du dossier de configuration (les fichiers cachés, les bases de données et les journaux sont masqués), onglets, Ctrl+S, Ctrl+F, Alt+W.
-- Coloration syntaxique YAML et JSON ; les erreurs de syntaxe, avec la ligne et la colonne, s’affichent pendant la frappe.
+- Coloration pour tous les types de fichiers que l’éditeur ouvre : `.yaml`, `.yml`, `.json`, `.txt`, `.md`, `.py`, `.sh`, `.conf`, `.cfg`, `.ini`, `.env`, `.toml`, `.csv`, `.html`, `.css`, `.js`, `.xml` — chacun avec son icône dans l’arborescence.
+- Les erreurs de syntaxe, avec la ligne et la colonne, s’affichent pendant la frappe pour YAML et JSON (les deux types contrôlés) ; les autres sont colorés mais jamais refusés à l’enregistrement.
 - Numéros de ligne, pliage des blocs, Tab/Maj+Tab (2 espaces), indentation automatique après `key:` et `-`.
 - Un YAML ou un JSON invalide n’est jamais enregistré ; l’erreur disparaît dès qu’elle est corrigée.
 - Après l’enregistrement, la configuration de Home Assistant est vérifiée automatiquement ; cliquez sur **Config HA : invalid** pour voir les erreurs, sur le badge pour revérifier.
