@@ -1624,6 +1624,43 @@ const __conflictTest = async () => {
 }
 
 
+// --- 46. 5f: Enter on a list key starts its "- " item ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
+  S.hints = true;
+  const enter = () => handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  // extra_module_url: (nothing after the colon) -> "  - " at the next indent
+  S.tabs = [newTab("configuration.yaml", "frontend:\n  extra_module_url:")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("frontend:\n  extra_module_url:", 29);
+  assert(enter() && curTa.value === "frontend:\n  extra_module_url:\n    - ", "list key gets the item indent: " + JSON.stringify(curTa.value));
+  assert(curTa.selectionStart === curTa.value.length, "caret after the dash: " + curTa.selectionStart);
+  // trusted_proxies: under http: -> same
+  S.tabs = [newTab("configuration.yaml", "http:\n  trusted_proxies:")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("http:\n  trusted_proxies:", 24);   // 5 + 2 + 16 + 1 = 24
+  assert(enter() && curTa.value === "http:\n  trusted_proxies:\n    - ", "trusted_proxies list indent: " + JSON.stringify(curTa.value));
+  // a key that is not a list keeps the plain newline
+  S.tabs = [newTab("configuration.yaml", "http:\n  server_port:")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("http:\n  server_port:", 20);
+  assert(enter() && curTa.value === "http:\n  server_port:\n    ", "non-list key keeps the plain indent: " + JSON.stringify(curTa.value));
+  // an existing scalar list item continues the list (another "- " at the same indent)
+  S.tabs = [newTab("configuration.yaml", "frontend:\n  extra_module_url:\n    - /local/a.js")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("frontend:\n  extra_module_url:\n    - /local/a.js", 47);
+  assert(enter() && curTa.value.endsWith("\n    - "), "scalar list item continues the list: " + JSON.stringify(curTa.value));
+  // a mapping item ("- trigger: state") keeps the deeper newline where its keys go
+  S.tabs = [newTab("a.yaml", "triggers:\n  - trigger: state")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("triggers:\n  - trigger: state", 28);
+  assert(enter() && curTa.value === "triggers:\n  - trigger: state\n    ", "mapping item keeps the deeper indent: " + JSON.stringify(curTa.value));
+  const schema = JSON.parse(require("fs").readFileSync(__dirname + "/../web/ha-schema.js", "utf8").replace(/^[^=]*=\s*/, "").replace(/;\s*$/, ""));
+  assert(schema.lists.includes("extra_module_url") && schema.lists.includes("trusted_proxies"), "lists in the schema: " + JSON.stringify(schema.lists));
+  S.tabs = [newTab("configuration.yaml", "frontend:\n  extra_module_url:")]; S.active = 0; rebuildShow(S.tabs[0]);
+  assert(global.window.AC_MODULES.yaml.isListKey("extra_module_url") === true, "isListKey for a list key");
+  assert(global.window.AC_MODULES.yaml.isListKey("server_port") === false, "isListKey for a plain key");
+
+  global.document.querySelector = _q;
+  S.ac.on = false;
+}
+
 global.__racePromise
     .then(__closeTest)
     .then(() => global.__restartTest())

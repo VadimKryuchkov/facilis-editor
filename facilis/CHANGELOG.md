@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.25.0
+
+- **Phase 5f: Enter on a list key starts its item.** Keys the dictionary marks as lists
+  (`extra_module_url`, `extra_js_url_es5`, `trusted_proxies`, `trusted_networks`,
+  `allowlist_external_dirs/urls`, `cors_allowed_origins`, plus every `kind: array` key) now
+  put `  - ` on the next line when the value after the colon is empty — the caret lands right
+  where the value hints already appear. Enter on an existing scalar item continues the list
+  at the same indent; a mapping item (`- trigger: state`) keeps its deeper newline.
+- `web/ha-schema.js` gains `lists`; `isListKey` is exposed by the YAML module.
+
 ## 0.24.5
 
 - **A click on `..` (or on a folder) keeps the picker open.** The row's mousedown bubbled to the

@@ -270,6 +270,17 @@ def main():
 
     walk("", defs["ConfigurationRoot"]["properties"], 0)
 
+    # keys whose value is a list: the editor's Enter adds the "- " item indent for them.
+    # The JSON schema has no right-hand-side shape for most of these, so the list is kept by
+    # hand: http.trusted_proxies, frontend.extra_module_url/extra_js_url_es5 (the frontend
+    # key is absent from the schema entirely — taken from the installed HA CONFIG_SCHEMA),
+    # allowlist_external_dirs/urls.
+    lists = sorted({
+        "extra_module_url", "extra_js_url_es5", "trusted_proxies", "trusted_networks",
+        "allowlist_external_dirs", "allowlist_external_urls", "cors_allowed_origins",
+        "extra_html_url", "extra_html_url_es5",
+    } | {k for k, v in kinds.items() if v == "array"})
+
     data = {
         "root": keys(defs["ConfigurationRoot"]),
         "automation": keys(defs["AutomationItem"]),
@@ -287,6 +298,7 @@ def main():
         "descs": descs,
         "descsFull": descs_full,
         "tree": tree,
+        "lists": lists,
     }
 
     js = (

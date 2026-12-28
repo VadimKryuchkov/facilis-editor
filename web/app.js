@@ -2553,6 +2553,27 @@ function handleKey(ta, e) {
     const line = v.slice(ls, a);
     const indent = (line.match(/^ */)[0] || "");
     const trimmed = line.trim();
+    // 5f: a list key (extra_module_url:, trusted_proxies:, ...) with nothing after the colon
+    // starts its list: the item indent "  - " goes in, and the value hints appear there
+    const yamlMod = lang === "yaml" ? acModule("yaml") : null;
+    const listKey = /^([\w.$@/-]+)\s*:\s*$/.exec(trimmed);
+    if (yamlMod && yamlMod.isListKey && listKey && yamlMod.isListKey(listKey[1])) {
+      e.preventDefault();
+      const ins = "\n" + indent + sp + "- ";
+      replaceRange(ta, a, b, ins, a + ins.length);
+      acUpdate("auto");
+      return true;
+    }
+    // a scalar list item ("- /local/a.js") continues the list: the next line starts another
+    // item at the same indent; a mapping item ("- trigger: state") keeps the deeper newline
+    // where its keys go
+    if (lang === "yaml" && /^-\s+[^:\s][^:]*$/.test(trimmed)) {
+      e.preventDefault();
+      const ins = "\n" + indent + "- ";
+      replaceRange(ta, a, b, ins, a + ins.length);
+      acUpdate("auto");
+      return true;
+    }
     const extra = /:$/.test(trimmed) || trimmed === "-" || /^-\s/.test(trimmed) ? sp : "";
     e.preventDefault();
     const ins = "\n" + indent + extra;

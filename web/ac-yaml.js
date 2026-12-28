@@ -347,5 +347,7 @@
     desc: (item) => (H.descs && H.descs[item]) || "",
     // the same description before it was cut to one line, for the full card
     descFull: (item) => (H.descsFull && H.descsFull[item]) || (H.descs && H.descs[item]) || "",
+    // keys whose value is a list: Enter puts the "- " item indent in (5f)
+    isListKey: (key) => !!(H.lists && H.lists.includes(key)),
   };
 })();
