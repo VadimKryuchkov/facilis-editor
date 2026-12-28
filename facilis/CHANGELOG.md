@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.3
+
+- **Updated front-end files are served fresh.** `web/*.js` and `style.css` went out without
+  any cache header, so after an add-on update the browser kept the old scripts and a new
+  feature looked absent (the new `Ctrl+click — show description` line, for one). Static
+  assets now carry `cache-control: no-cache`.
+
 ## 0.21.2
 
 - **The entity hover tip says what Ctrl+click does.** Its second line is now

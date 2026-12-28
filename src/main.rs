@@ -488,7 +488,9 @@ async fn static_asset(uri: axum::http::Uri) -> Response {
                 let html = String::from_utf8_lossy(&body).replace("__LANG__", &lang);
                 body = html.into_bytes();
             }
-            ([("content-type", mime)], body).into_response()
+            // No validators are sent, so a browser would otherwise keep an old i18n.js or app.js
+            // and a fresh binary would look like it changed nothing: always revalidate.
+            ([("content-type", mime), ("cache-control", "no-cache")], body).into_response()
         }
         None => StatusCode::NOT_FOUND.into_response(),
     }
@@ -577,6 +579,12 @@ mod tests {
         assert_eq!(v["committed"], true);
         let (_s, v) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
         assert_eq!(v["text"], "a: 9\n");
+    }
+
+    #[tokio::test]
+    async fn assets_are_not_cached_without_revalidation() {
+        let r = static_asset(axum::http::Uri::from_static("/app.js")).await;
+        assert_eq!(r.headers().get("cache-control").unwrap(), "no-cache");
     }
 
     #[tokio::test]
