@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.26.0
+
+- **Translations are one file per language.** `web/i18n.<lang>.js` (23 files, ~6 KB each)
+  replaces the single 166 KB `web/i18n.js` table; `web/i18n.js` is now the engine (`LANGS`,
+  `matchLang`, `t()`, the loader) and pulls in only the language in use, plus English as the
+  fallback. The panel loads ~160 KB less on every start, and adding a language means adding
+  one file and one entry in `LANGS`.
+- No server change: the version query (`?v=`) that `index.html` already gets is passed on to
+  the language script.
+
 ## 0.25.2
 
 - **Docs: the limits of the `www/` hints are written down.** The path-list hints list only

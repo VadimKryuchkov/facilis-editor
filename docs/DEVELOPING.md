@@ -23,7 +23,8 @@ rebuild to show up; the browser executes the scripts as they are.
 | `web/app.js` | The whole front end |
 | `web/ac-yaml.js` | YAML autocompletion module (`window.AC_MODULES.yaml`) |
 | `web/ha-schema.js`, `web/app-schemas.js` | Generated dictionaries — never edited by hand |
-| `web/i18n.js` | 23 locales; every key must exist in every locale (`front_test` enforces it) |
+| `web/i18n.js` | Translation engine: `LANGS`, `matchLang`, `t()`, and the loader that pulls in `i18n.<lang>.js` for the one language in use |
+| `web/i18n.<lang>.js` | One file per language (23): `window.I18N_STR[<lang>] = {...}`; a new language is a new file plus an entry in `LANGS`, every key must exist in every locale (`front_test` enforces it) |
 | `tools/` | Generators and tests: `ha_schema.py`, `app_schemas.py`, `front_test.js`, `build.sh` |
 | `docs/PLAN-smart-hints.md` | The working plan: phases, decisions taken, verified limitations |
 

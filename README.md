@@ -71,7 +71,7 @@ Two options on the **Configuration** tab: `log_level` (`debug`, `info`, `warning
 
 ## Translations
 
-The interface is translated into 23 languages, and the documentation into Russian, German, Dutch, French and Chinese. **All translations except Russian are machine translations and have not been reviewed by a native speaker** — wording may be off. Corrections are very welcome: `web/i18n.js` holds the interface strings, `facilis/DOCS.md` and `docs/DOCS.*.md` the documentation. A pull request with even one fixed string helps.
+The interface is translated into 23 languages, and the documentation into Russian, German, Dutch, French and Chinese. **All translations except Russian are machine translations and have not been reviewed by a native speaker** — wording may be off. Corrections are very welcome: the interface strings live in `web/i18n.<lang>.js` (one file per language, loaded for the language in use), the documentation in `facilis/DOCS.md` and `docs/DOCS.*.md`. A pull request with even one fixed string helps.
 
 ## Build from source
 
@@ -92,7 +92,7 @@ Images are built and published by the **Build image** workflow on every publishe
 | Path | What it is |
 |---|---|
 | `src/` | Rust crate: HTTP API and static files (`main.rs`), file access (`fs.rs`), YAML/JSON syntax (`syntax.rs`), git history (`git.rs`), Home Assistant API (`ha.rs`), custom integration schemas (`schema.rs`), per-user workspace (`workspace.rs`) |
-| `web/` | Front end: `index.html`, `app.js`, `i18n.js`, `style.css`, one autocompletion module per language (`ac-yaml.js`) and the generated dictionaries `ha-schema.js` (Home Assistant keys from the JSON Schema, MIT) and `app-schemas.js` (zigbee2mqtt) — embedded into the binary |
+| `web/` | Front end: `index.html`, `app.js`, `i18n.js` + `i18n.<lang>.js` (one file per language), `style.css`, one autocompletion module per language (`ac-yaml.js`) and the generated dictionaries `ha-schema.js` (Home Assistant keys from the JSON Schema, MIT) and `app-schemas.js` (zigbee2mqtt) — embedded into the binary |
 | `facilis/` | The Home Assistant app: `config.yaml`, `Dockerfile`, `rootfs/` (s6 services, binaries, icon module), `apparmor.txt`, translations, `DOCS.md`, `CHANGELOG.md`, icons and logo |
 | `docs/` | Translated documentation (`DOCS.*.md`), screenshots, the working plan (`PLAN-smart-hints.md`) and [developer notes](docs/DEVELOPING.md): architecture, HTTP API, where every hint comes from |
 | `tools/` | `build.sh` (both architectures), `front_test.js`, `ha_schema.py` and `app_schemas.py` (regenerate the dictionaries), icon and logo generators |

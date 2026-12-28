@@ -22,11 +22,19 @@ global.getComputedStyle = () => ({ lineHeight: "21px", fontSize: "14px", fontFam
 global.location = { hash: "", pathname: "/" };
 global.history = { replaceState(){} };
 const i18n = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
+const i18nLangFiles = fs.readdirSync(__dirname + "/../web").filter(f => /^i18n\..*\.js$/.test(f)).sort();
+const i18nAll = i18nLangFiles.map(f => fs.readFileSync(__dirname + "/../web/" + f, "utf8")).join("\n");
+// the whole STR table, parsed from the per-language files
+const i18nStrAll = (() => {
+  const w = {};
+  new Function("window", i18nAll)(w);
+  return w.I18N_STR;
+})();
 const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, pickupRows, pickRows, acAccept, acRender, pickState: () => pickState, acceptForTest: acAccept, drawTreeScroll, treeThumbDrag, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, editCommand, hoverInfo, wordAt, statRefs, acCloseOnOutside, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18nAll + "\n" + i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, pickupRows, pickRows, acAccept, acRender, pickState: () => pickState, acceptForTest: acAccept, drawTreeScroll, treeThumbDrag, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, editCommand, hoverInfo, wordAt, statRefs, acCloseOnOutside, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -433,23 +441,34 @@ global.__checkGotoTest = async () => {
 }
 
 
-// --- 26. Translations: all keys present in all locales, commit messages localized, "diff" via t() ---
+// --- 26. Translations: one file per language, all keys present in all locales, commit messages localized, "diff" via t() ---
 {
+  // the split: the engine carries no strings, every language in LANGS has its own file
+  const engineSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
+  assert(engineSrc.length < 5000, "i18n.js is the engine only: " + engineSrc.length);
+  assert(!/const STR = \{/.test(engineSrc) && !/title: "/.test(engineSrc), "no strings in the engine");
+  assert(/function loadLang/.test(engineSrc) && /i18n\.' \+ l \+ '\.js/.test(engineSrc), "engine loads i18n.<lang>.js");
+  const allLangs = JSON.parse(engineSrc.match(/const LANGS = (\[.*?\]);/)[1]);
+  for (const l of allLangs) {
+    assert(i18nLangFiles.includes("i18n." + l + ".js"), "language file exists: i18n." + l + ".js");
+  }
+  assert(i18nLangFiles.length === allLangs.length, "no stray language files: " + i18nLangFiles.length + " vs " + allLangs.length);
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   const i18nSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
+  const langsSrc = i18nLangFiles.map(f => fs.readFileSync(__dirname + "/../web/" + f, "utf8")).join("\n");
   const langs = JSON.parse(i18nSrc.match(/const LANGS = (\[.*?\]);/)[1]);
   assert(langs.length >= 23, "locales count: " + langs.length);
   const used = [...appSrc.matchAll(/\bt\("([a-z0-9_]+)"/g)].map(m => m[1]);
   for (const k of new Set(used)) {
     if (k === "err_") continue; // t("err_" + code) — built dynamically
     if (k === "key_") continue; // t("key_" + action) — built dynamically
-    const n = i18nSrc.split("\n").filter(l => l.trim().startsWith(k + ":")).length;
+    const n = i18nLangFiles.filter(f => fs.readFileSync(__dirname + "/../web/" + f, "utf8").split("\n").some(l => l.trim().startsWith(k + ":"))).length;
     assert(n === langs.length, "key in all locales: " + k + " (" + n + "/" + langs.length + ")");
   }
   // every shortcut action has its label in every locale
   const acts = new Function("return " + appSrc.match(/const KEY_ACTIONS = (\[[\s\S]*?\]);/)[1])();
   for (const a of acts) {
-    const n = i18nSrc.split("\n").filter(l => l.trim().startsWith("key_" + a + ":")).length;
+    const n = i18nLangFiles.filter(f => fs.readFileSync(__dirname + "/../web/" + f, "utf8").split("\n").some(l => l.trim().startsWith("key_" + a + ":"))).length;
     assert(n === langs.length, "key_" + a + " in all locales (" + n + "/" + langs.length + ")");
   }
   assert(appSrc.includes("function histMsg") && appSrc.includes('t("hist_edit"') && appSrc.includes('t("hist_baseline"'), "commit messages localized");
@@ -457,7 +476,7 @@ global.__checkGotoTest = async () => {
   assert(!/}\s*,\s*"diff"\)/.test(appSrc) && /}\s*,\s*t\("diff"\)\)/.test(appSrc), "diff button label via t()");
 // syntax error keys: syn_* from the backend
   for (const c of ["tab_indent","mapping_in_value","expected_key","bad_flow","duplicate_key","bad_json_token","eof","other"]) {
-    assert(i18nSrc.includes("syn_" + c + ":"), "syntax key syn_" + c);
+    assert(langsSrc.includes("syn_" + c + ":"), "syntax key syn_" + c);
   }
 }
 
@@ -597,9 +616,7 @@ global.__checkGotoTest = async () => {
   const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
   const code = appSrc.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map(l => l.replace(/(^|[^:"'])\/\/.*$/, "$1")).join("\n");
   assert(!/(^|[^.\w])(alert|confirm|prompt)\(/.test(code), "no native alert/confirm/prompt in app.js");
-  const i18nSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
-  const obj = i18nSrc.match(/const STR = (\{[\s\S]*?\n\});/)[1];
-  const STR = new Function("return (" + obj + ");")();
+  const STR = i18nStrAll;
   const names = Object.keys(STR);
   assert(names.length >= 23, "locales parsed: " + names.length);
   const ru = Object.keys(STR.ru), en = Object.keys(STR.en);
