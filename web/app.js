@@ -624,7 +624,7 @@ function pickRows(tag, typed) {
   if (tag.startsWith("secret")) {
     if (!S.secretKeys[file]) {
       api("stat", { method: "POST", body: JSON.stringify({ secrets: [file] }) })
-        .then(r => { Object.assign(S.secretKeys, r.secretKeys || {}); acUpdate("auto"); })
+        .then(r => { Object.assign(S.secretKeys, r.secretKeys || {}); acUpdate(true); })
         .catch(() => {});
       return [];
     }
@@ -636,7 +636,8 @@ function pickRows(tag, typed) {
   if (pickState.base !== base) pickState = { base, open: new Set() };
   // the root is loaded at boot; a subfolder is fetched on first use
   if (!S.dirCache.has(base) && base) {
-    loadDir(base).then(() => acUpdate("auto")).catch(() => {});
+    // the retry must reopen the list: "auto" would refuse because it is closed by then
+    loadDir(base).then(() => acUpdate(true)).catch(() => {});
     return [];
   }
   const ext = /^include_dir_/.test(tag) ? null : PICK_EXT;
@@ -2452,6 +2453,10 @@ function handleKey(ta, e) {
   if (S.ac.on) {
     if (e.key === "ArrowDown") { e.preventDefault(); S.ac.idx = (S.ac.idx + 1) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
     if (e.key === "ArrowUp") { e.preventDefault(); S.ac.idx = (S.ac.idx - 1 + S.ac.items.length) % S.ac.items.length; acRender(); acEnsureVisible(); return true; }
+    // the tag-argument tree: the list is the only way to pick a path, so Enter and Tab take
+    // the highlighted row (Tab is the usual "accept" in editors, Enter the other one)
+    if (S.ac.tree && (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey))) { e.preventDefault(); acAccept(); return true; }
+    if (S.ac.tree && e.key === "Tab" && e.shiftKey) { acClose(); return false; }
     // Enter accepts the highlighted item only when the list was opened on purpose (Enter /
     // Ctrl+Space) or a word is being typed; an auto-opened list never steals the newline
     if (e.key === "Enter" && (S.ac.explicit || S.ac.word)) { e.preventDefault(); acAccept(); return true; }

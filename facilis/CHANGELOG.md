@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.1
+
+- **Fixes the tag-argument picker**: the list opens right after the tag is chosen (the retry
+  after loading the folder used the "auto" mode, which refuses to reopen a closed list), and
+  the keyboard now drives it — Enter or Tab takes the highlighted row, Enter on a folder
+  opens it in place, Shift+Tab still indents out of the list.
+
 ## 0.23.0
 
 - **Phase 5b: the argument of a YAML tag is completed from the config folder.** After
