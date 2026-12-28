@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.2
+
+- **Enter on a `!secret` key inserts it.** The secret rows were plain strings, not picker
+  rows, so the list was not treated as a tree and Enter became a newline. They now have the
+  same `{text, path, isDir, depth}` shape as the folder rows, so Enter and Tab accept them.
+
 ## 0.23.1
 
 - **Fixes the tag-argument picker**: the list opens right after the tag is chosen (the retry

@@ -1504,9 +1504,11 @@ const __conflictTest = async () => {
   S.tabs = [newTab("packages/main.yaml", "  mode: !secret mq")]; S.active = 0; rebuildShow(S.tabs[0]);
   curTa = mkTa("  mode: !secret mq", 18);
   acUpdate(true);
-  assert(S.ac.on && S.ac.items.join(",") === "mqtt_pass,mqtt_user", "secret keys: " + JSON.stringify(S.ac.items));
-  M.acceptForTest();
-  assert(curTa.value === "  mode: !secret mqtt_pass", "secret key inserted: " + JSON.stringify(curTa.value));
+  assert(S.ac.on && S.ac.items.map(r => r.text).join(",") === "mqtt_pass,mqtt_user", "secret keys: " + JSON.stringify(S.ac.items));
+  assert(S.ac.tree === true && S.ac.items.every(r => typeof r === "object"), "secret rows are picker rows too (Enter accepts them): " + JSON.stringify(S.ac.items[0]));
+  // Enter on a secret row inserts it (the bug: rows were plain strings, so Enter was a newline)
+  let hs = handleKey(curTa, ev({ key: "Enter", shiftKey: false, ctrlKey: false, metaKey: false }));
+  assert(hs && curTa.value === "  mode: !secret mqtt_pass", "Enter accepts a secret row: " + JSON.stringify(curTa.value));
 
   curTa = mkTa("sensor: !include sub", 21);
   S.tabs = [newTab("packages/main.yaml", "sensor: !include sub")]; S.active = 0; rebuildShow(S.tabs[0]);

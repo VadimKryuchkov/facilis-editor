@@ -630,7 +630,8 @@ function pickRows(tag, typed) {
     }
     const keys = S.secretKeys[file] || [];
     const hit = typed ? keys.filter(k => k.startsWith(typed)) : keys;
-    return hit.slice(0, 200);
+    // the same row shape as the folder tree: that is what makes Enter/Tab accept the row
+    return hit.slice(0, 200).map(k => ({ text: k, path: k, isDir: false, depth: 0 }));
   }
   const base = tabDir();
   if (pickState.base !== base) pickState = { base, open: new Set() };
