@@ -755,6 +755,9 @@ function iconResolve(names) {
         for (const n of Object.keys(iconPaths)) if (iconChunkOf(n) === file) iconPaths[n] = iconChunks[file][n] || null;
         for (const n of [...iconWaiting]) if (iconChunkOf(n) === file) { iconPaths[n] = iconChunks[file][n] || null; iconWaiting.delete(n); }
         if (S.ac.on) acRender();
+        // the hover tip may be waiting for this path too
+        const tipEl = $("#tip");
+        if (tipEl && tipEl.style.display === "block" && lastHover) refHoverAt(lastHover);
       })
       .catch(() => { iconChunks[file] = {}; for (const n of names) { iconPaths[n] = null; iconWaiting.delete(n); } });
   }
@@ -2351,6 +2354,18 @@ function hoverInfo(tab, lineNo, col) {
     const known = refCandidates(ref).find(p => S.statPaths[p]);
     if (known) return { span, ref, main: t("tip_not_found", { path: known }), detail: hint };
   }
+  // 1b. an mdi: icon name — its preview, from the same resolver the hint uses
+  {
+    const re = /mdi:([a-z0-9-]+)/gi;
+    let m;
+    while ((m = re.exec(line))) {
+      const a = m.index, b = a + m[0].length;
+      if (col < a || col > b) continue;
+      const path = typeof window.ICON_PATH === "function" ? window.ICON_PATH(m[1]) : null;
+      if (!path) return null;
+      return { span: { start: a, end: b }, main: m[0], icon: path };
+    }
+  }
   // 2. a problem on this line (syntax error or a dictionary warning)
   const err = (tab.errors || []).find(e => e.line === lineNo + 1);
   if (err) {
@@ -2389,9 +2404,14 @@ function hoverInfo(tab, lineNo, col) {
   return null;
 }
 
+// The last hover position, so a path that arrives from Home Assistant can redraw the tip
+// without waiting for the pointer to move.
+let lastHover = null;
+
 // Hover with Ctrl held (or a plain hover, when Settings says so): underline the object under
 // the pointer and show the tip. A reference keeps the Ctrl+click hint on its second line.
 function refHoverAt(e) {
+  lastHover = { clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey, metaKey: e.metaKey };
   const ta = $("#editor"), box = $("#refHover");
   if (!ta || !box) return;
   const tab = S.tabs[S.active];
@@ -2416,7 +2436,11 @@ function refHoverAt(e) {
   ta.style.cursor = info.ref || info.card ? "pointer" : "";
   const area = $("#codeArea").getBoundingClientRect();
   tip.innerHTML = "";
-  tip.append(el("div", {}, info.main));
+  if (info.icon) {
+    const ico = el("span", { class: "tip-ico" });
+    ico.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + info.icon + '"/></svg>';
+    tip.append(el("div", { class: "tip-row" }, ico, el("span", {}, info.main)));
+  } else tip.append(el("div", {}, info.main));
   if (info.detail) tip.append(el("div", { class: "tip-detail" }, info.detail));
   tip.style.display = "block";
   // follows the pointer, clamped so it never leaves the code area

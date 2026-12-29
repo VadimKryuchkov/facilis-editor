@@ -1681,6 +1681,24 @@ const __conflictTest = async () => {
   S.ac.on = false;
 }
 
+// --- 48. hover tip shows the mdi: icon preview ---
+{
+  global.window.MDI_POPULAR = { home: "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H" };
+  const tab = newTab("a.yaml", "icon: mdi:home\nsensor:\n  - mdi:nope");
+  const info = M.hoverInfo(tab, 0, 9);
+  assert(info && info.icon === global.window.MDI_POPULAR.home, "hover on mdi:name gives the icon path: " + JSON.stringify(info));
+  assert(info.span.start === 6 && info.span.end === 14, "span covers mdi:home: " + JSON.stringify(info.span));
+  assert(info.main === "mdi:home", "title stays the name");
+  // an unknown name with no path yet: no tip (it appears once the path arrives)
+  assert(M.hoverInfo(tab, 1, 8) === null, "unknown mdi name: no tip yet");
+  // outside the token: no mdi tip
+  assert(!(M.hoverInfo(tab, 0, 2) || {}).icon, "not on the token: no mdi icon");
+  const appSrc3 = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(appSrc3.includes('class: "tip-ico"') && appSrc3.includes('<svg viewBox="0 0 24 24"><path d="'), "tip renders an svg preview");
+  assert(appSrc3.includes("lastHover") && appSrc3.includes("refHoverAt(lastHover)"), "the tip redraws when the path arrives");
+  delete global.window.MDI_POPULAR;
+}
+
 // --- 46. 5f: Enter on a list key starts its "- " item ---
 {
   const _q = global.document.querySelector;

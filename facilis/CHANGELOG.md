@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.1
+
+- **Ctrl+hover over an `mdi:` name shows the icon** in the tip, with the same preview the `icon:`
+  hint uses (built-in paths for the popular icons, Home Assistant's own `static/mdi` for the rest;
+  the tip redraws by itself when the path arrives). Nothing is requested on a plain hover.
+
 ## 0.27.0
 
 - **`icon:` hints with a preview.** Typing `icon: ` offers `mdi:*` names from the MDI list
