@@ -1641,6 +1641,46 @@ const __conflictTest = async () => {
 }
 
 
+// --- 47. 5d: icon: hints — mdi: names, preview paths (popular local, rest from HA) ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : sel === "#ac" ? (byId["#ac"] = byId["#ac"] || node()) : _q(sel);
+  S.hints = true;
+  // names come from window.AC_MDI (lazy-loaded list); stub it for the test
+  global.window.AC_MDI = () => ["home", "home-outline", "lightbulb", "motion-sensor"];
+  S.tabs = [newTab("a.yaml", "icon: mdi:")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("icon: mdi:", 10);
+  acUpdate(true);
+  assert(S.ac.on && S.ac.items.every(x => x.startsWith("mdi:")), "icon: offers mdi: names: " + JSON.stringify(S.ac.items));
+  assert(S.ac.items.includes("mdi:home") && S.ac.items.includes("mdi:lightbulb"), "mdi names listed: " + JSON.stringify(S.ac.items));
+  // typing narrows by the part after mdi:
+  curTa = mkTa("icon: mdi:li", 13);
+  S.tabs = [newTab("a.yaml", "icon: mdi:li")]; S.active = 0; rebuildShow(S.tabs[0]);
+  acUpdate(true);
+  assert(S.ac.items.includes("mdi:lightbulb") && !S.ac.items.includes("mdi:home"), "prefix filters: " + JSON.stringify(S.ac.items));
+  // the whole mdi: name is replaced on accept
+  const w = entityWord(curTa);
+  assert(w.word === "mdi:li", "the word keeps the colon: " + JSON.stringify(w));
+  M.acceptForTest();
+  assert(curTa.value === "icon: mdi:lightbulb", "mdi name inserted whole: " + JSON.stringify(curTa.value));
+  // preview: popular path comes from the local set, the rest asks HA for its chunk
+  global.window.MDI_POPULAR = { home: "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H" };
+  assert(global.window.ICON_PATH("home") === global.window.MDI_POPULAR.home, "popular path is local");
+  assert(global.window.ICON_PATH("motion-sensor") === null, "unknown path waits for HA (no throw)");
+  // the renderer draws an <svg> preview into the mdi: row (the node mock cannot hold children,
+  // so the wiring is checked on the source and the call must not throw)
+  const appSrc2 = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(appSrc2.includes("window.ICON_PATH") && appSrc2.includes('<svg viewBox="0 0 24 24"><path d="'), "mdi row renders an svg preview");
+  assert(/\.ac-item\.mdi \{ display: flex/.test(fs.readFileSync(__dirname + "/../web/style.css", "utf8")), "mdi row layout css");
+  const ac = S.ac;
+  ac.on = true; ac.idx = 0; ac.items = ["mdi:home", "lightbulb"]; ac.tree = false;
+  M.acRender();
+  delete global.window.AC_MDI;
+  delete global.window.MDI_POPULAR;
+  global.document.querySelector = _q;
+  S.ac.on = false;
+}
+
 // --- 46. 5f: Enter on a list key starts its "- " item ---
 {
   const _q = global.document.querySelector;

@@ -240,6 +240,19 @@
       }
     }
 
+    // icon: — mdi: names (lazy-loaded list, web/mdi-icons.js via app.js loadMdi)
+    const mIcon = line.match(/^\s*(?:-\s+)?icon\s*:\s*(mdi:)?([\w-]*)$/i);
+    if (mIcon && H.kinds && H.kinds.icon === "string") {
+      if (typeof window.AC_MDI === "function") {
+        const names = window.AC_MDI();
+        if (!names) return [];
+        const pref = (mIcon[2] || "").toLowerCase();
+        const hit = pref ? names.filter(n => n.startsWith(pref)) : names;
+        return (hit.length ? hit : names).slice(0, 12).map(n => "mdi:" + n);
+      }
+      return [];
+    }
+
     // a value of a known key on this line: "mode: s" -> single, "enabled: t" -> true
     const mVal = line.match(/^\s*(?:-\s+)?([\w.$@/-]+)\s*:\s*(.*)$/);
     if (mVal) {

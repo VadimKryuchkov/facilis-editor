@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.27.0
+
+- **`icon:` hints with a preview.** Typing `icon: ` offers `mdi:*` names from the MDI list
+  (7 447 names, loaded lazily on first use — `web/mdi-icons.js`, ~120 KB, so the panel start
+  does not pay for it). Each row shows the icon itself: paths of ~230 popular icons are built
+  in (`web/mdi-popular.js`, 70 KB, no network), the rest are read from Home Assistant's own
+  `static/mdi/<hash>.json` on demand (index `static/mdi/iconMetadata.json`), cached per name.
+  The whole `mdi:name` token is replaced on accept, and prefix filtering works after `mdi:`.
+- If Home Assistant's static is unreachable (older/newer layout), the row simply has no
+  preview — the names and insertion still work.
+
 ## 0.26.0
 
 - **Translations are one file per language.** `web/i18n.<lang>.js` (23 files, ~6 KB each)

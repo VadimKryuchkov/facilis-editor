@@ -694,6 +694,99 @@ function localFiles(exts) {
 }
 window.AC_LOCAL = localFiles;
 
+// MDI icon names and paths for the icon: hint (phase 5d). The names list (web/mdi-icons.js)
+// is loaded lazily on the first icon:; paths for the preview come from web/mdi-popular.js,
+// and for the rest from Home Assistant's own /static/mdi/<hash>.json (index: iconMetadata.json).
+let mdiNames = null, mdiLoading = false;
+function ensurePopular() {
+  if (window.MDI_POPULAR || window.__popLoading) return;
+  window.__popLoading = true;
+  const head = document.head || (document.querySelector && null);
+  if (!head) return;
+  const s = document.createElement("script");
+  s.src = "mdi-popular.js";
+  s.onload = () => { if (S.ac.on) acRender(); };
+  head.append(s);
+}
+window.AC_MDI = function () {
+  if (mdiNames) return mdiNames;
+  if (!mdiLoading) {
+    mdiLoading = true;
+    const head = document.head || null;
+    if (!head) { mdiLoading = false; return null; }
+    const s = document.createElement("script");
+    s.src = "mdi-icons.js";
+    // the retry must reopen the list: by then it is closed ("auto" would refuse)
+    s.onload = () => { mdiNames = window.MDI_ICONS || []; acUpdate(true); };
+    s.onerror = () => { mdiLoading = false; };
+    head.append(s);
+  }
+  return null;
+};
+
+// SVG path for mdi:<name>: the popular set first (no network), then Home Assistant.
+// Home Assistant's own static files (icon paths): the panel lives under an ingress prefix, so
+// a relative URL would hit the editor's server — the static must come from the origin root.
+function haStatic(p) {
+  return location.origin + "/static/" + p;
+}
+const iconPaths = {};         // name -> path (or null when HA does not know it)
+const iconWaiting = new Set();  // names asked for before the index arrived
+const iconChunks = {};        // file -> {name: path} already fetched
+let iconMeta = null, iconMetaLoading = false;
+function iconChunkOf(name) {
+  const parts = (iconMeta && iconMeta.parts) || [];
+  let best = parts[0] || null;
+  for (const p of parts) { if ((p.start || "") <= name) best = p; else break; }
+  return best && best.file ? best.file : null;
+}
+function iconResolve(names) {
+  let dirty = false;
+  for (const name of names) {
+    const file = iconChunkOf(name);
+    if (!file) { iconPaths[name] = null; dirty = true; continue; }
+    if (iconChunks[file]) { iconPaths[name] = iconChunks[file][name] || null; dirty = true; continue; }
+    iconChunks[file] = {};  // claim it so a second name does not start the same request
+    fetch(haStatic("mdi/" + file + ".json"))
+      .then(r => r.ok ? r.json() : {})
+      .then(d => {
+        iconChunks[file] = d || {};
+        // everything that waited for this chunk is answered at once
+        for (const n of Object.keys(iconPaths)) if (iconChunkOf(n) === file) iconPaths[n] = iconChunks[file][n] || null;
+        for (const n of [...iconWaiting]) if (iconChunkOf(n) === file) { iconPaths[n] = iconChunks[file][n] || null; iconWaiting.delete(n); }
+        if (S.ac.on) acRender();
+      })
+      .catch(() => { iconChunks[file] = {}; for (const n of names) { iconPaths[n] = null; iconWaiting.delete(n); } });
+  }
+  return dirty;
+}
+function iconPath(name) {
+  if (!window.MDI_POPULAR && !window.__popLoading) ensurePopular();
+  if (window.MDI_POPULAR && window.MDI_POPULAR[name]) return window.MDI_POPULAR[name];
+  if (name in iconPaths) return iconPaths[name];
+  if (!iconMeta) {
+    // no index yet: remember the name and fetch the index once, then answer all waiters
+    iconWaiting.add(name);
+    if (!iconMetaLoading) {
+      iconMetaLoading = true;
+      fetch(haStatic("mdi/iconMetadata.json")).then(r => r.ok ? r.json() : null)
+        .then(d => {
+          iconMeta = d || { parts: [] };
+          iconMetaLoading = false;
+          const all = [...iconWaiting];
+          iconWaiting.clear();
+          iconResolve(all);
+          if (S.ac.on) acRender();
+        })
+        .catch(() => { iconMeta = { parts: [] }; iconMetaLoading = false; for (const n of [...iconWaiting]) { iconPaths[n] = null; iconWaiting.delete(n); } });
+    }
+    return null;
+  }
+  iconResolve([name]);
+  return name in iconPaths ? iconPaths[name] : null;
+}
+window.ICON_PATH = iconPath;
+
 function dirChildren(dir) {
   const frag = document.createDocumentFragment();
   const items = S.dirCache.get(dir) || [];
@@ -1511,8 +1604,8 @@ async function refreshStat() {
 function entityWord(ta) {
   const v = ta.value, pos = ta.selectionStart;
   let s = pos;
-  // "/" is part of the word: /local/a.js and !include paths must be replaced whole
-  while (s > 0 && /[A-Za-z0-9_.!/]/.test(v[s - 1])) s--;
+  // "/" and ":" are part of the word: /local/a.js, !include paths and mdi: names are replaced whole
+  while (s > 0 && /[A-Za-z0-9_.!/:]/.test(v[s - 1])) s--;
   return { word: v.slice(s, pos), start: s, end: pos };
 }
 
@@ -1536,10 +1629,19 @@ function acRender() {
   ac.items.forEach((it, i) => {
     const isRow = typeof it === "object";
     const label = isRow ? (it.isDir && !it.up ? (it.pickAsValue ? "" : "▸ ") + it.text : it.text) : it;
+    // mdi: rows get a preview of the icon: the path from the popular set (local) or from HA
+    const mdiName = !isRow && typeof label === "string" && label.startsWith("mdi:") ? label.slice(4) : null;
+    const svgPath = mdiName && typeof window.ICON_PATH === "function" ? window.ICON_PATH(mdiName) : null;
     // the click must not bubble to the document: a folder row rebuilds the list, and
     // acCloseOnOutside would then see a detached target, decide the click was outside and
     // close the picker right after ".." or a folder was opened
-    const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : "") + (isRow && it.placeholder ? " placeholder" : ""), onmousedown: e => { e.preventDefault(); e.stopPropagation(); ac.idx = i; acAccept(); } }, label);
+    const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : "") + (isRow && it.placeholder ? " placeholder" : "") + (mdiName ? " mdi" : ""), onmousedown: e => { e.preventDefault(); e.stopPropagation(); ac.idx = i; acAccept(); } });
+    if (mdiName) {
+      const ic = el("span", { class: "ac-ico" });
+      if (svgPath) ic.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + svgPath + '"/></svg>';
+      row.append(ic);
+    }
+    row.append(label);
     list.append(row);
   });
   // one line under the list: what the selected key does (schema description, if any); the
