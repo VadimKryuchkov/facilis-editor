@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.27.2
+
+- **`docs/SCHEMA.md`**: how every dictionary and the icon data are produced — the generators
+  (`tools/ha_schema.py`, `tools/app_schemas.py`), the runtime reader for custom integrations
+  (`src/schema.rs`), the icon files (`web/mdi-icons.js`, `web/mdi-popular.js`) and how Home
+  Assistant's own `static/mdi` is used for the rest of the previews. Includes the limits that
+  are known on purpose (schema holes, `closed` tables, HA's larger MDI set).
+- `tools/mdi_icons.js` now generates both `mdi-icons.js` and `mdi-popular.js` from `@mdi/js`
+  (the popular names moved out of a throwaway script); it lists the names it could not find.
+
 ## 0.27.1
 
 - **Ctrl+hover over an `mdi:` name shows the icon** in the tip, with the same preview the `icon:`

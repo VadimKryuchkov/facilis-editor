@@ -27,6 +27,7 @@ rebuild to show up; the browser executes the scripts as they are.
 | `web/i18n.<lang>.js` | One file per language (23): `window.I18N_STR[<lang>] = {...}`; a new language is a new file plus an entry in `LANGS`, every key must exist in every locale (`front_test` enforces it) |
 | `tools/` | Generators and tests: `ha_schema.py`, `app_schemas.py`, `front_test.js`, `build.sh` |
 | `docs/PLAN-smart-hints.md` | The working plan: phases, decisions taken, verified limitations |
+| `docs/SCHEMA.md` | How the dictionaries and the icon data are made: the generators, the runtime readers, what to rerun and what the limits are |
 
 ## Request path and trust boundary
 
@@ -67,6 +68,8 @@ All routes are relative to the ingress prefix.
 | `GET /api/workspace`, `POST /api/workspace/place`, `POST /api/workspace/tabs` | Per-user tabs, caret and scroll (the two writes are deltas, so two tabs cannot wipe each other) |
 
 ## Where the data behind hints comes from
+
+Full procedure, per source, with the commands to rerun: [SCHEMA.md](SCHEMA.md).
 
 - **Static dictionary** — `tools/ha_schema.py` runs by hand, never at runtime: it downloads
   the Home Assistant configuration JSON Schema and writes `web/ha-schema.js` (`root`,

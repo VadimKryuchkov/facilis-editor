@@ -41,7 +41,7 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 4 HA validation → clickable errors | done | 0.16.4 (errors), 0.16.6 (warnings from `check_config`) |
 | 5 Extras — 5a tags, 5b tag argument, 5c Ctrl+click, 5d `icon:` → `mdi:*` with preview, 5f Enter → `  - ` — all done | done | 0.18.4, 0.19.3, 0.23.0, 0.25.0, 0.27.0 |
 | 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b editing commands · 6c object info in tooltips | done | 0.18.0, 0.19.0, 0.20.0, 0.21.x |
-| 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | not started | — |
+| 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | done | 0.27.2 (`docs/SCHEMA.md`, `tools/mdi_icons.js` owns the popular set) |
 | 9 Find in files (replace?) — search across the whole config tree | not started | — |
 | 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `POST /api/workspace/tabs`) | done | 0.17.0 |
 
