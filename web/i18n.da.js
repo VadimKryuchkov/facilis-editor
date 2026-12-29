@@ -66,6 +66,7 @@ window.I18N_STR["da"] = {
     err_check_failed: "HA returnerede en fejl",
     err_forbidden: "Adgang kun via Supervisor (ingress)",
     err_too_large: "Filen er for stor (over 16 MB)",
+    err_workspace_failed: "Kunne ikke gemme arbejdsområdet",
     err_conflict: "Filen er ændret på disken",
     confirm_overwrite: "\"{path}\" blev ændret på disken, mens den var åben (Home Assistant kan have skrevet den).\nGem alligevel og overskriv?",
     err_other: "Fejl",

@@ -66,6 +66,7 @@ window.I18N_STR["de"] = {
     err_check_failed: "HA hat einen Fehler zurückgegeben",
     err_forbidden: "Zugriff nur über Supervisor (ingress)",
     err_too_large: "Datei ist zu groß (über 16 MB)",
+    err_workspace_failed: "Arbeitsbereich konnte nicht gespeichert werden",
     err_conflict: "Datei auf der Festplatte geändert",
     confirm_overwrite: "\"{path}\" wurde auf der Festplatte geändert, während sie geöffnet war (Home Assistant hat sie möglicherweise geschrieben).\nTrotzdem speichern und überschreiben?",
     err_other: "Fehler",

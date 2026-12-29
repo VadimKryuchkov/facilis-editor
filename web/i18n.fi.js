@@ -66,6 +66,7 @@ window.I18N_STR["fi"] = {
     err_check_failed: "HA palautti virheen",
     err_forbidden: "Pääsy vain Supervisorin (ingress) kautta",
     err_too_large: "Tiedosto on liian suuri (yli 16 MB)",
+    err_workspace_failed: "Työtilaa ei voitu tallentaa",
     err_conflict: "Tiedosto muuttui levyllä",
     confirm_overwrite: "\"{path}\" muuttui levyllä sen ollessa auki (Home Assistant on voinut kirjoittaa sen).\nTallennetaanko silti ja korvataan?",
     err_other: "Virhe",

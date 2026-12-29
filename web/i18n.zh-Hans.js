@@ -66,6 +66,7 @@ window.I18N_STR["zh-Hans"] = {
     err_check_failed: "HA 返回错误",
     err_forbidden: "仅可通过 Supervisor (ingress) 访问",
     err_too_large: "文件过大（超过 16 MB）",
+    err_workspace_failed: "无法保存工作区",
     err_conflict: "磁盘上的文件已更改",
     confirm_overwrite: "“{path}”在打开期间已在磁盘上更改（可能由 Home Assistant 写入）。\n仍要保存并覆盖吗？",
     err_other: "错误",

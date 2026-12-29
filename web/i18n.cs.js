@@ -66,6 +66,7 @@ window.I18N_STR["cs"] = {
     err_check_failed: "HA vrátil chybu",
     err_forbidden: "Přístup pouze přes Supervisor (ingress)",
     err_too_large: "Soubor je příliš velký (nad 16 MB)",
+    err_workspace_failed: "Pracovní prostor se nepodařilo uložit",
     err_conflict: "Soubor se na disku změnil",
     confirm_overwrite: "Soubor \"{path}\" se na disku změnil, dokud byl otevřený (mohl ho zapsat Home Assistant).\nPřesto uložit a přepsat?",
     err_other: "Chyba",

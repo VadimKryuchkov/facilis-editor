@@ -67,7 +67,11 @@ fn yaml_error(text: &str) -> Option<serde_yaml_ng::Error> {
     // and its position points at the FIRST key, so matching only at the start of the message let
     // it through and reported the wrong lines.
     let mut first_err: Option<serde_yaml_ng::Error> = None;
-    for doc in serde_yaml_ng::Deserializer::from_str(text) {
+    // serde_yaml_ng yields no documents at all for an unfinished flow construction at the end of
+    // a text with no trailing newline (`a: [1,2`): the loop below would not run and the file
+    // would pass as valid. A trailing newline makes the parser report it; valid files are unaffected.
+    let text = if text.ends_with('\n') { text.to_string() } else { format!("{text}\n") };
+    for doc in serde_yaml_ng::Deserializer::from_str(&text) {
         if let Err(e) = serde_yaml_ng::Value::deserialize(doc) {
             if !e.to_string().contains("duplicate entry") {
                 first_err = Some(e);
@@ -108,6 +112,9 @@ pub fn check(path: &str, text: &str) -> Result<Vec<SyntaxError>, ApiError> {
             }
         };
         let code = classify(lang, &msg);
+        // the parser may point one line past the end (an unfinished flow list at the last line):
+        // report the last real line, not nothing
+        let line = if line > lines.len() && !lines.is_empty() { lines.len() } else { line };
         let idx = line.saturating_sub(1);
         // the same line twice means blanking did not move the parser on — stop
         if out.iter().any(|e| e.line == line) || idx >= lines.len() {
@@ -206,6 +213,22 @@ mod tests {
         let errs = check("a.json", "{\n  \"a\": 1,\n  \"b\" 2,\n  \"c\" 3,\n  \"d\": 4\n}").unwrap();
         assert_eq!(errs.len(), 1, "{errs:?}");
         assert_eq!(errs[0].line, 3);
+    }
+
+    #[test]
+    fn missing_newline_flow_still_errors() {
+        // an unfinished flow construction at the very end and no trailing newline: the parser
+        // yields no documents, so without the guard this came back as zero errors
+        for text in ["a: [1,2", "a: {x: 1", "- [1", "a: 1\nb: [1,2"] {
+            let errs = check("bad.yaml", text).unwrap();
+            assert!(!errs.is_empty(), "{text:?} must be an error");
+            assert_eq!(errs[0].code, "bad_flow", "{text:?} -> {errs:?}");
+        }
+        // the same text with a newline behaves the same way
+        assert_eq!(check("bad.yaml", "a: [1,2\n").unwrap()[0].code, "bad_flow");
+        // valid text without a trailing newline stays valid
+        assert!(check("ok.yaml", "a: 1").unwrap().is_empty());
+        assert!(check("ok.yaml", "a:\n  b: 1").unwrap().is_empty());
     }
 
     #[test]

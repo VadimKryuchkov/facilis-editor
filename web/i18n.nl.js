@@ -66,6 +66,7 @@ window.I18N_STR["nl"] = {
     err_check_failed: "HA gaf een fout terug",
     err_forbidden: "Alleen toegang via Supervisor (ingress)",
     err_too_large: "Bestand is te groot (meer dan 16 MB)",
+    err_workspace_failed: "Werkruimte konnt niet worden opgeslagen",
     err_conflict: "Bestand op schijf gewijzigd",
     confirm_overwrite: "\"{path}\" is op schijf gewijzigd terwijl het open was (Home Assistant heeft het mogelijk geschreven).\nToch opslaan en overschrijven?",
     err_other: "Fout",

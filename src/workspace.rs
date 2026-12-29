@@ -11,6 +11,10 @@ use serde_json::{json, Map, Value};
 
 /// Places kept per user; the least recently written entries are dropped first.
 const PLACES_CAP: usize = 200;
+/// The open tab set and a path are capped too: the whole file is read and written on every
+/// workspace call, so one huge request must not be able to bloat it for everybody.
+const TABS_CAP: usize = 100;
+const PATH_MAX: usize = 512;
 
 pub struct Store {
     pub path: PathBuf,
@@ -54,14 +58,30 @@ impl Store {
 
     /// Replace the open set: `{tabs: [{path, line, col, scroll}], active}`.
     pub fn set_tabs(&self, user: &str, body: &Value) -> Result<Value, String> {
+        let tabs = match body.get("tabs") {
+            Some(v) if v.is_array() => v.as_array().cloned().unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        if tabs.len() > TABS_CAP {
+            return Err(format!("bad_request: at most {TABS_CAP} tabs"));
+        }
+        if tabs.iter().any(|t| {
+            t.get("path").and_then(|v| v.as_str()).map(|p| p.len() > PATH_MAX).unwrap_or(false)
+        }) {
+            return Err("bad_request: tab path is too long".to_string());
+        }
+        let active = match body.get("active") {
+            Some(v) if v.is_string() => v.clone(),
+            _ => json!(""),
+        };
+        if active.as_str().map(|a| a.len() > PATH_MAX).unwrap_or(false) {
+            return Err("bad_request: active path is too long".to_string());
+        }
         let mut all = read_all(&self.path);
         let out;
         {
             let e = user_mut(&mut all, user);
-            e["tabs"] = match body.get("tabs") {
-                Some(v) if v.is_array() => v.clone(),
-                _ => json!([]),
-            };
+            e["tabs"] = Value::Array(tabs);
             e["active"] = match body.get("active") {
                 Some(v) if v.is_string() => v.clone(),
                 _ => json!(""),
@@ -78,6 +98,9 @@ impl Store {
         let path = body.get("path").and_then(|v| v.as_str()).unwrap_or("").to_string();
         if path.is_empty() {
             return Err("bad_request".to_string());
+        }
+        if path.len() > PATH_MAX {
+            return Err("bad_request: path is too long".to_string());
         }
         let at = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -175,6 +198,26 @@ mod tests {
         assert_eq!(places.len(), PLACES_CAP);
         assert!(!places.contains_key("f0.yaml"), "the oldest entry is gone");
         assert!(places.contains_key(&format!("f{}.yaml", PLACES_CAP + 4)));
+    }
+
+    #[test]
+    fn tabs_and_paths_are_capped() {
+        let (_d, s) = store();
+        let many: Vec<Value> = (0..=TABS_CAP).map(|i| json!({"path": format!("f{i}.yaml")})).collect();
+        let e = s.set_tabs("u1", &json!({"tabs": many, "active": "f0.yaml"})).unwrap_err();
+        assert!(e.starts_with("bad_request"), "{e}");
+        // the cap itself is accepted, the one over it is not written at all
+        let at_cap: Vec<Value> = (0..TABS_CAP).map(|i| json!({"path": format!("f{i}.yaml")})).collect();
+        s.set_tabs("u1", &json!({"tabs": at_cap, "active": "f0.yaml"})).unwrap();
+        assert_eq!(s.get("u1")["tabs"].as_array().unwrap().len(), TABS_CAP);
+        // a path over the limit is refused, both in tabs and in place
+        let long = "x".repeat(PATH_MAX + 1);
+        assert!(s.set_tabs("u1", &json!({"tabs":[{"path": long}], "active": ""})).is_err());
+        assert!(s.set_tabs("u1", &json!({"tabs":[], "active": long})).is_err());
+        assert!(s.set_place("u1", &json!({"path": long, "line": 1})).is_err());
+        // the file on disk did not grow from the refused requests
+        let raw = std::fs::read_to_string(&s.path).unwrap();
+        assert!(!raw.contains("xxxxxxx"), "refused paths are not stored");
     }
 
     #[test]

@@ -66,6 +66,7 @@ window.I18N_STR["zh-Hant"] = {
     err_check_failed: "HA 回傳錯誤",
     err_forbidden: "僅可透過 Supervisor (ingress) 存取",
     err_too_large: "檔案過大（超過 16 MB）",
+    err_workspace_failed: "無法儲存工作區",
     err_conflict: "磁碟上的檔案已變更",
     confirm_overwrite: "「{path}」在開啟期間已在磁碟上變更（可能由 Home Assistant 寫入）。\n仍要儲存並覆寫嗎？",
     err_other: "錯誤",

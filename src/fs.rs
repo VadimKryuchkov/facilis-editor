@@ -161,6 +161,18 @@ pub fn resolve(root: &Path, rel: &str) -> Result<(String, PathBuf), ApiError> {
     if !pc.starts_with(&canon_root) {
         return Err(ApiError::new("denied"));
     }
+    // A symlink folder in the config (pkg2 -> .storage) would let a new file be created in an
+    // excluded path: check the canonical parent, not only the name the user typed.
+    if let Ok(prel) = pc.strip_prefix(&canon_root) {
+        let mut crel = prel.to_string_lossy().replace('\\', "/");
+        if !crel.is_empty() {
+            crel.push('/');
+        }
+        crel.push_str(&name.to_string_lossy());
+        if is_excluded_rel(&crel) {
+            return Err(ApiError::new("denied"));
+        }
+    }
     Ok((rel, pc.join(name)))
 }
 
@@ -543,6 +555,25 @@ mod tests {
             assert!(!s.exists, "{p} must not exist");
             assert_eq!(s.is_dir, false);
         }
+    }
+
+    #[test]
+    fn symlink_dir_into_excluded_refuses_new_paths() {
+        // pkg2 -> .storage: a new file, folder or renamed file must not land in an excluded path
+        let d = setup();
+        std::os::unix::fs::symlink(d.path().join(".storage"), d.path().join("pkg2")).unwrap();
+        assert_eq!(write(d.path(), "pkg2/injected.yaml", "pwn: 1\n").unwrap_err().code, "denied");
+        assert_eq!(mkdir(d.path(), "pkg2/sub").unwrap_err().code, "denied");
+        assert_eq!(rename(d.path(), "packages/a.yaml", "pkg2/moved.yaml").unwrap_err().code, "denied");
+        // and nothing appeared through the link
+        assert!(!d.path().join(".storage/injected.yaml").exists());
+        assert!(!d.path().join(".storage/sub").exists());
+        assert!(d.path().join("packages/a.yaml").exists(), "the source stayed in place");
+        // an ordinary folder through a symlink is still writable
+        std::fs::create_dir_all(d.path().join("real")).unwrap();
+        std::os::unix::fs::symlink(d.path().join("real"), d.path().join("linked")).unwrap();
+        write(d.path(), "linked/ok.yaml", "a: 1\n").unwrap();
+        assert!(d.path().join("real/ok.yaml").exists());
     }
 
     #[test]

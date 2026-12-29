@@ -66,6 +66,7 @@ window.I18N_STR["ja"] = {
     err_check_failed: "HA がエラーを返しました",
     err_forbidden: "Supervisor (ingress) 経由でのみアクセス可能",
     err_too_large: "ファイルが大きすぎます（16 MB 超）",
+    err_workspace_failed: "ワークスペースを保存できませんでした",
     err_conflict: "ディスク上のファイルが変更されました",
     confirm_overwrite: "「{path}」は開いている間にディスク上で変更されました（Home Assistant が書き込んだ可能性があります）。\nこのまま保存して上書きしますか？",
     err_other: "エラー",

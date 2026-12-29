@@ -66,6 +66,7 @@ window.I18N_STR["ko"] = {
     err_check_failed: "HA가 오류를 반환했습니다",
     err_forbidden: "Supervisor(ingress)를 통해서만 접근 가능",
     err_too_large: "파일이 너무 큽니다(16MB 초과)",
+    err_workspace_failed: "작업 공간을 저장하지 못했습니다",
     err_conflict: "디스크의 파일이 변경되었습니다",
     confirm_overwrite: "\"{path}\" 파일이 열려 있는 동안 디스크에서 변경되었습니다(Home Assistant가 기록했을 수 있음).\n그래도 저장하고 덮어쓰시겠습니까?",
     err_other: "오류",

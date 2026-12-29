@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Tests: 86 backend (was 80) and 8110 front-end assertions (was 7581).** The XSS surface is
+  now covered: every `innerHTML` in `app.js` is either empty, a constant icon table or the MDI
+  svg path, and the path is filtered by `svgPathOk` (path-data alphabet only) before it reaches
+  the DOM — a payload like `M0 0"/><img onerror=…>` is dropped. Highlighting, the error block and
+  the schema warnings keep user text escaped. Report: `docs/tests-2026-12-29.md`.
+- **A new file can no longer be created inside an excluded path through a symlink folder.**
+  `fs::resolve` now checks the canonical parent against `is_excluded_rel`, so `pkg2 -> .storage`
+  refuses write/mkdir/rename (it used to answer 200 and create the file).
+- **Invalid YAML at the end of a file without a trailing newline is reported again**
+  (`a: [1,2` returned zero errors and was saved); the reported line is clamped to the last real
+  line.
+- **`/api/workspace/tabs` and `workspace/place` are capped** (100 tabs, 512-char paths) with
+  400 `bad_request`; `err_workspace_failed` is translated in all 23 languages.
+- `POST /api/stat` and `GET /api/custom-schemas` have tests now (they had none).
+
 ## 0.27.2
 
 - **`docs/SCHEMA.md`**: how every dictionary and the icon data are produced — the generators

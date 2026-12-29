@@ -66,6 +66,7 @@ window.I18N_STR["tlh"] = {
     err_check_failed: "HA Qagh ja'",
     err_forbidden: "Supervisor (ingress) lo' neH",
     err_too_large: "ghItlh tInqu' (16 MB vo' Qu')",
+    err_workspace_failed: "workspace lujlaHbe'",
     err_conflict: "ghItlh choHlu' diskDaq",
     confirm_overwrite: "\"{path}\" choHlu' diskDaq (Home Assistant ghItlhlaH).\npol 'ej chu'qa'?",
     err_other: "Qagh",

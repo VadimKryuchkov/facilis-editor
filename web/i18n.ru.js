@@ -66,6 +66,7 @@ window.I18N_STR["ru"] = {
     err_check_failed: "HA ответил ошибкой",
     err_forbidden: "Доступ только через Supervisor (ingress)",
     err_too_large: "Файл слишком большой (больше 16 МБ)",
+    err_workspace_failed: "Не удалось сохранить рабочее пространство",
     err_conflict: "Файл изменился на диске",
     confirm_overwrite: "Файл «{path}» изменился на диске, пока он был открыт (например, его записал Home Assistant).\nВсё равно сохранить и перезаписать?",
     err_other: "Ошибка",

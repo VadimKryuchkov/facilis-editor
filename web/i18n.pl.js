@@ -66,6 +66,7 @@ window.I18N_STR["pl"] = {
     err_check_failed: "HA zwróciło błąd",
     err_forbidden: "Dostęp tylko przez Supervisor (ingress)",
     err_too_large: "Plik jest za duży (ponad 16 MB)",
+    err_workspace_failed: "Nie udało się zapisać obszaru roboczego",
     err_conflict: "Plik zmienił się na dysku",
     confirm_overwrite: "\"{path}\" zmienił się na dysku, gdy był otwarty (Home Assistant mógł go zapisać).\nZapisać mimo to i nadpisać?",
     err_other: "Błąd",

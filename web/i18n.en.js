@@ -66,6 +66,7 @@ window.I18N_STR["en"] = {
     err_check_failed: "HA returned an error",
     err_forbidden: "Access only via Supervisor (ingress)",
     err_too_large: "File is too large (over 16 MB)",
+    err_workspace_failed: "Could not save the workspace",
     err_conflict: "File changed on disk",
     confirm_overwrite: "\"{path}\" changed on disk while it was open (Home Assistant may have written it).\nSave anyway and overwrite?",
     err_other: "Error",

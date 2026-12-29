@@ -66,6 +66,7 @@ window.I18N_STR["fr"] = {
     err_check_failed: "HA a renvoyé une erreur",
     err_forbidden: "Accès uniquement via Supervisor (ingress)",
     err_too_large: "Fichier trop volumineux (plus de 16 Mo)",
+    err_workspace_failed: "Impossible d'enregistrer l'espace de travail",
     err_conflict: "Fichier modifié sur le disque",
     confirm_overwrite: "« {path} » a été modifié sur le disque pendant qu'il était ouvert (Home Assistant l'a peut-être écrit).\nEnregistrer quand même et écraser ?",
     err_other: "Erreur",

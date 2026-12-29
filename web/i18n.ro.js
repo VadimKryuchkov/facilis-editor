@@ -66,6 +66,7 @@ window.I18N_STR["ro"] = {
     err_check_failed: "HA a returnat o eroare",
     err_forbidden: "Acces doar prin Supervisor (ingress)",
     err_too_large: "Fișierul este prea mare (peste 16 MB)",
+    err_workspace_failed: "Spațiul de lucru nu a putut fi salvat",
     err_conflict: "Fișierul s-a schimbat pe disc",
     confirm_overwrite: "„{path}” s-a schimbat pe disc în timp ce era deschis (posibil scris de Home Assistant).\nSalvezi oricum și suprascrii?",
     err_other: "Eroare",

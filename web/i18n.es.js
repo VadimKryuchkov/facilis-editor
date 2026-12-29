@@ -66,6 +66,7 @@ window.I18N_STR["es"] = {
     err_check_failed: "HA devolvió un error",
     err_forbidden: "Acceso solo vía Supervisor (ingress)",
     err_too_large: "El archivo es demasiado grande (más de 16 MB)",
+    err_workspace_failed: "No se pudo guardar el espacio de trabajo",
     err_conflict: "El archivo cambió en el disco",
     confirm_overwrite: "\"{path}\" cambió en el disco mientras estaba abierto (puede que Home Assistant lo haya escrito).\n¿Guardar igualmente y sobrescribir?",
     err_other: "Error",

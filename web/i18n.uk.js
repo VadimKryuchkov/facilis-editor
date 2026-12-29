@@ -66,6 +66,7 @@ window.I18N_STR["uk"] = {
     err_check_failed: "HA повернув помилку",
     err_forbidden: "Доступ лише через Supervisor (ingress)",
     err_too_large: "Файл завеликий (понад 16 МБ)",
+    err_workspace_failed: "Не вдалося зберегти робочий простір",
     err_conflict: "Файл змінився на диску",
     confirm_overwrite: "Файл «{path}» змінився на диску, поки був відкритий (напр., його записав Home Assistant).\nВсе одно зберегти й перезаписати?",
     err_other: "Помилка",

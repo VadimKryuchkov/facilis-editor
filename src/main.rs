@@ -440,7 +440,8 @@ async fn workspace_place(
     let store = st.workspace.path.clone();
     match block(move || workspace::Store::new(store).set_place(&user, &b)).await {
         Ok(v) => Json(v).into_response(),
-        Err(_) => ApiError::new("bad_request").into_response(),
+        Err(e) if e.starts_with("bad_request") => ApiError::with("bad_request", e).into_response(),
+        Err(_) => ApiError::new("workspace_failed").into_response(),
     }
 }
 
@@ -461,6 +462,7 @@ async fn workspace_tabs(
     let store = st.workspace.path.clone();
     match block(move || workspace::Store::new(store).set_tabs(&user, &b)).await {
         Ok(v) => Json(v).into_response(),
+        Err(e) if e.starts_with("bad_request") => ApiError::with("bad_request", e).into_response(),
         Err(_) => ApiError::new("workspace_failed").into_response(),
     }
 }
@@ -842,6 +844,74 @@ mod tests {
         let (_, v) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
         let msg = v.as_array().unwrap()[0]["message"].as_str().unwrap().to_string();
         assert_eq!(msg, format!("restore configuration.yaml to {}", &base[..7]));
+    }
+
+    #[tokio::test]
+    async fn stat_endpoint_reports_paths_and_secret_names() {
+        let (r, _d, st) = state();
+        std::fs::write(r.path().join("secrets.yaml"), "api_key: super-secret\n").unwrap();
+        let (s, v) = call(&st, "POST", "/api/stat", Some(serde_json::json!({
+            "paths": ["configuration.yaml", "nope.yaml", "../x", ".storage/core"],
+            "secrets": ["secrets.yaml"]
+        }))).await;
+        assert_eq!(s, 200);
+        assert_eq!(v["paths"]["configuration.yaml"]["exists"], true);
+        assert_eq!(v["paths"]["configuration.yaml"]["is_dir"], false);
+        assert!(v["paths"]["configuration.yaml"]["size"].as_u64().unwrap() > 0);
+        assert_eq!(v["paths"]["nope.yaml"]["exists"], false);
+        // an escape and an excluded path are simply "no such thing", the request itself stays 200
+        assert_eq!(v["paths"]["../x"]["exists"], false);
+        assert_eq!(v["paths"][".storage/core"]["exists"], false);
+        // the secret value never leaves the server, only its key name
+        assert_eq!(v["secretKeys"]["secrets.yaml"], serde_json::json!(["api_key"]));
+        assert!(!v.to_string().contains("super-secret"), "the value leaked: {v}");
+        // no body at all is a bad request, not a panic
+        let req = Request::builder().method("POST").uri("/api/stat").body(Body::empty()).unwrap();
+        let resp = app(st.clone()).oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn custom_schemas_lists_installed_integrations() {
+        let (r, _d, st) = state();
+        let (s, v) = call(&st, "GET", "/api/custom-schemas", None).await;
+        assert_eq!(s, 200);
+        assert_eq!(v, serde_json::json!([]), "no custom_components yet");
+        // a real integration (config/const.py + config/schema.py) is listed with its keys
+        let ints = r.path().join("custom_components/myint");
+        std::fs::create_dir_all(ints.join("config")).unwrap();
+        std::fs::write(ints.join("config/const.py"), "DOMAIN = \"myint\"\nCLIENT_ID = \"client_id\"\n").unwrap();
+        std::fs::write(
+            ints.join("config/schema.py"),
+            "CONFIG_SCHEMA = vol.Schema(\n    {\n        DOMAIN: vol.Schema(\n            {\n                vol.Required(CLIENT_ID): vol.Coerce(str),\n            }\n        )\n    },\n)\n",
+        ).unwrap();
+        let (s, v) = call(&st, "GET", "/api/custom-schemas", None).await;
+        assert_eq!(s, 200);
+        assert_eq!(v[0]["name"], "myint", "{v}");
+        assert_eq!(v[0]["root"], serde_json::json!(["client_id"]), "{v}");
+        // an integration whose schema cannot be read is skipped, not an error
+        std::fs::create_dir_all(r.path().join("custom_components/broken")).unwrap();
+        let (s, v) = call(&st, "GET", "/api/custom-schemas", None).await;
+        assert_eq!(s, 200);
+        assert_eq!(v.as_array().unwrap().len(), 1, "{v}");
+    }
+
+    #[tokio::test]
+    async fn workspace_tabs_are_capped_at_the_api() {
+        let (_r, _d, st) = state();
+        let many: Vec<serde_json::Value> = (0..101).map(|i| serde_json::json!({"path": format!("f{i}.yaml")})).collect();
+        let (s, v) = call_as(&st, "POST", "/api/workspace/tabs", Some(serde_json::json!({"tabs": many, "active": ""})), Some("u1")).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+        assert_eq!(v["code"], "bad_request");
+        // the limit itself fits and the answer is the stored record
+        let ok: Vec<serde_json::Value> = (0..100).map(|i| serde_json::json!({"path": format!("f{i}.yaml")})).collect();
+        let (s, v) = call_as(&st, "POST", "/api/workspace/tabs", Some(serde_json::json!({"tabs": ok, "active": "f0.yaml"})), Some("u1")).await;
+        assert_eq!(s, 200, "{v}");
+        assert_eq!(v["tabs"].as_array().unwrap().len(), 100);
+        // a huge path is refused as well
+        let long = "x".repeat(600);
+        let (s, _) = call_as(&st, "POST", "/api/workspace/place", Some(serde_json::json!({"path": long, "line": 1})), Some("u1")).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]

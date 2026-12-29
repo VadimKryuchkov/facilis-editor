@@ -66,6 +66,7 @@ window.I18N_STR["hu"] = {
     err_check_failed: "A HA hibát adott vissza",
     err_forbidden: "Hozzáférés csak Supervisoron (ingress) keresztül",
     err_too_large: "A fájl túl nagy (több mint 16 MB)",
+    err_workspace_failed: "A munkaterület nem menthető el",
     err_conflict: "A fájl megváltozott a lemezen",
     confirm_overwrite: "A(z) „{path}” megváltozott a lemezen, miközben nyitva volt (előfordulhat, hogy a Home Assistant írta).\nMenti mindenképp és felülírja?",
     err_other: "Hiba",

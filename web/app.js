@@ -789,6 +789,12 @@ function iconPath(name) {
   return name in iconPaths ? iconPaths[name] : null;
 }
 window.ICON_PATH = iconPath;
+// The only strings that ever go into innerHTML are the MDI svg paths. They come from our own
+// data files and from Home Assistant's static folder, but the value lands inside an attribute
+// (d="..."), so anything that is not plain path data is refused rather than escaped.
+function svgPathOk(p) {
+  return typeof p === "string" && p.length > 0 && /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]+$/.test(p);
+}
 
 function dirChildren(dir) {
   const frag = document.createDocumentFragment();
@@ -1635,13 +1641,14 @@ function acRender() {
     // mdi: rows get a preview of the icon: the path from the popular set (local) or from HA
     const mdiName = !isRow && typeof label === "string" && label.startsWith("mdi:") ? label.slice(4) : null;
     const svgPath = mdiName && typeof window.ICON_PATH === "function" ? window.ICON_PATH(mdiName) : null;
+    const okPath = svgPath && svgPathOk(svgPath) ? svgPath : null;
     // the click must not bubble to the document: a folder row rebuilds the list, and
     // acCloseOnOutside would then see a detached target, decide the click was outside and
     // close the picker right after ".." or a folder was opened
     const row = el("div", { class: "ac-item" + (i === ac.idx ? " sel" : "") + (isRow && it.placeholder ? " placeholder" : "") + (mdiName ? " mdi" : ""), onmousedown: e => { e.preventDefault(); e.stopPropagation(); ac.idx = i; acAccept(); } });
     if (mdiName) {
       const ic = el("span", { class: "ac-ico" });
-      if (svgPath) ic.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + svgPath + '"/></svg>';
+      if (okPath) ic.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + okPath + '"/></svg>';
       row.append(ic);
     }
     row.append(label);
@@ -2436,7 +2443,7 @@ function refHoverAt(e) {
   ta.style.cursor = info.ref || info.card ? "pointer" : "";
   const area = $("#codeArea").getBoundingClientRect();
   tip.innerHTML = "";
-  if (info.icon) {
+  if (info.icon && svgPathOk(info.icon)) {
     const ico = el("span", { class: "tip-ico" });
     ico.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + info.icon + '"/></svg>';
     tip.append(el("div", { class: "tip-row" }, ico, el("span", {}, info.main)));

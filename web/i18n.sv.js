@@ -66,6 +66,7 @@ window.I18N_STR["sv"] = {
     err_check_failed: "HA returnerade ett fel",
     err_forbidden: "Åtkomst endast via Supervisor (ingress)",
     err_too_large: "Filen är för stor (över 16 MB)",
+    err_workspace_failed: "Det gick inte att spara arbetsytan",
     err_conflict: "Filen ändrades på disk",
     confirm_overwrite: "\"{path}\" ändrades på disk medan den var öppen (Home Assistant kan ha skrivit den).\nSpara ändå och skriv över?",
     err_other: "Fel",

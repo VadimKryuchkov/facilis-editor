@@ -34,7 +34,7 @@ const haSchema = fs.readFileSync(__dirname + "/../web/ha-schema.js", "utf8");
 const appSchemas = fs.readFileSync(__dirname + "/../web/app-schemas.js", "utf8");
 const acYaml = fs.readFileSync(__dirname + "/../web/ac-yaml.js", "utf8");
 const app = fs.readFileSync(__dirname + "/../web/app.js", "utf8").replace(/boot\(\);\s*$/, "");
-const factory = new Function("document", "localStorage", "navigator", "location", i18nAll + "\n" + i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, pickupRows, pickRows, acAccept, acRender, pickState: () => pickState, acceptForTest: acAccept, drawTreeScroll, treeThumbDrag, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, editCommand, hoverInfo, wordAt, statRefs, acCloseOnOutside, haRevs: () => ({ haRev, haCheckedRev }) };");
+const factory = new Function("document", "localStorage", "navigator", "location", i18nAll + "\n" + i18n + "\n" + haSchema + "\n" + appSchemas + "\n" + acYaml + "\n" + app + "\nreturn { handleKey, pickupRows, pickRows, acAccept, acRender, pickState: () => pickState, acceptForTest: acAccept, drawTreeScroll, treeThumbDrag, foldRanges, applyEditToModel, rebuildShow, S, t, langOf, toggleFold, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, hlLine, paintHighlight, fileKind, saveActive, haRelevant, removeTabAt, applyTheme, findJump, closeTab, persistOpen, renderRestartBlock, checkHA, haTouched, matchLang, renderStatus, gotoErrLine, markActiveError, toggleErrBox, syncSchema, checkErrors, checkWarnings, gotoCheckError, showCheckPopup, noteCaret, noteScroll, restoreCaret, loadWorkspace, savePlace, newTab, showEditor, keyId, keymap, setKeymap, actionForKey, runAction, prettyKey, switchTab, showShortcuts, KEY_ACTIONS, KEYMAPS, problemList, nextCheckError, refToken, jumpToKeyLine, GESTURES, delLine, dupLine, toggleComment, formatDoc, lineRange, editCommand, hoverInfo, wordAt, statRefs, acCloseOnOutside, svgPathOk, haRevs: () => ({ haRev, haCheckedRev }) };");
 const M = factory(global.document, global.localStorage, global.navigator, global.location);
 const { handleKey, foldRanges, applyEditToModel, rebuildShow, S, guideHtml, undo, redo, entityWord, acUpdate, pushUndo, removeTabAt, matchLang } = M;
 let ok = 0, fail = 0;
@@ -610,6 +610,170 @@ global.__checkGotoTest = async () => {
   assert(matchLang("zh-TW") === "zh-Hant" && matchLang("zh-HK") === "zh-Hant" && matchLang("zh-Hant") === "zh-Hant", "matchLang zh-Hant");
   assert(matchLang("xx") === "" && matchLang("") === "" && matchLang(null) === "", "matchLang unknown → empty");
 }
+
+// --- 49e. Secret picker: key names from the stat answer, never values; filter and empty state ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#ac", "#acList", "#acThumb", "#acHThumb", "#codeArea"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q(sel));
+  const prevFetch = global.fetch;
+  let asked = null;
+  global.fetch = (url, opts) => {
+    if (String(url).includes("api/stat")) {
+      asked = JSON.parse(opts.body);
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ paths: {}, secretKeys: { "secrets.yaml": ["mqtt_pass", "api_key"] } }) });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({}) });
+  };
+  S.secretKeys = {};
+  // no keys cached yet: asks the server for the names, returns nothing for now
+  const first = M.pickRows("secret", "");
+  assert(asked && asked.secrets && asked.secrets[0] === "secrets.yaml", "asks for the secret key names: " + JSON.stringify(asked));
+  assert(first.length === 0, "no rows before the names arrive: " + JSON.stringify(first));
+  // rows come back after the answer
+  S.secretKeys = { "secrets.yaml": ["mqtt_pass", "api_key"] };
+  const all = M.pickRows("secret", "");
+  assert(all.map(r => r.text).join(",") === "mqtt_pass,api_key", "every key is a row: " + JSON.stringify(all));
+  const filt = M.pickRows("secret", "api");
+  assert(filt.length === 1 && filt[0].text === "api_key", "typed prefix filters: " + JSON.stringify(filt));
+  const none = M.pickRows("secret", "zzz");
+  assert(none.length === 1 && none[0].placeholder && !none[0].text.includes("zzz"), "no match is a placeholder row: " + JSON.stringify(none));
+  // a named secrets file is asked for by its own name
+  asked = null;
+  S.secretKeys = { "secret.other": ["k"] };
+  const named = M.pickRows("secret.other", "");
+  assert(asked === null, "a known secrets file is not asked again");
+  assert(named.length === 1 && named[0].text === "k", "rows come from the named file: " + JSON.stringify(named));
+  global.fetch = prevFetch;
+  global.document.querySelector = _q;
+}
+
+// --- 49f. Problems walk (nextCheckError): the open tab first, then config-check entries ---
+{
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#highlight", "#gutter", "#errbox", "#status", "#codeArea", "#docH", "#docV"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q(sel));
+  const tab = newTab("x.yaml", "a: 1\nb: 2\nc: 3\nd: 4\n");
+  tab.errors = [{ line: 2, column: 1, code: "tab_indent", message: "tab" }];
+  S.tabs = [tab]; S.active = 0; rebuildShow(tab);
+  curTa = mkTa(tab.text, 0);
+  S.haCheck = { result: "invalid", errors: "Invalid config for 'a' at packages/y.yaml, line 3: bad\nInvalid config for 'b' at x.yaml, line 4: bad", warnings: "" };
+  const list = M.problemList();
+  assert(list.some(p => p.file === "x.yaml" && p.line === 2) && list.some(p => p.file === "x.yaml" && p.line === 4) && list.some(p => p.file === "packages/y.yaml" && p.line === 3), "problems from both sources: " + JSON.stringify(list));
+  // forward from the top: the open file's own line 2 comes before anything else
+  M.nextCheckError(1);
+  const lineOf = (ta) => ta.value.slice(0, ta.selectionStart).split("\n").length;
+  assert(lineOf(curTa) === 2, "next goes to the open tab's error first: line " + lineOf(curTa));
+  M.nextCheckError(1);
+  assert(lineOf(curTa) === 4, "then the next problem in the same file: line " + lineOf(curTa));
+  // warnings are in the same list
+  S.haCheck = { result: "valid", errors: "", warnings: "Unknown key 'foo' at x.yaml, line 3" };
+  const w = M.checkWarnings();
+  assert(w.length === 1 && w[0].file === "x.yaml" && w[0].line === 3, "warning parsed with its place: " + JSON.stringify(w));
+  assert(M.problemList().some(p => p.file === "x.yaml" && p.line === 3), "a config-check warning is a problem too");
+  // a check text with no place is one entry with no file
+  S.haCheck = { result: "invalid", errors: "Duplicate key 'a'\nsecond line", warnings: "" };
+  const np = M.checkErrors();
+  assert(np.length === 1 && np[0].file === "" && np[0].line === 0, "no-place message stays one entry: " + JSON.stringify(np));
+  S.haCheck = null;
+  global.document.querySelector = _q;
+}
+
+// --- 49g. lineRange: the lines touched by a selection (start/end inclusive, clamped) ---
+{
+  const v = "a\nb\nc\nd";
+  assert(M.lineRange(v, 0, 0).start === 0 && M.lineRange(v, 0, 0).end === 0, "a caret in line 0 touches one line");
+  assert(M.lineRange(v, 2, 5).start === 1 && M.lineRange(v, 2, 5).end === 2, "a selection over 2..5 covers lines 1-2");
+  assert(M.lineRange(v, 6, 1000).end === 3, "an end past the text clamps to the last line");
+  assert(M.lineRange(v, 0, 6).lines.length === 4, "the line list comes back whole");
+}
+
+// --- 49h. switchTab: wraps around the open tabs and keeps the caret bookkeeping ---
+{
+  S.tabs = [newTab("a.yaml", "a: 1\n"), newTab("b.yaml", "b: 2\n"), newTab("c.yaml", "c: 3\n")];
+  S.active = 0; rebuildShow(S.tabs[0]); curTa = mkTa("a: 1\n", 0);
+  M.switchTab(1);
+  assert(S.active === 1 && S.tabs[S.active].path === "b.yaml", "next tab: " + S.active);
+  M.switchTab(-1);
+  assert(S.active === 0, "previous tab back to 0: " + S.active);
+  M.switchTab(-1);
+  assert(S.active === 2, "previous from the first wraps to the last: " + S.active);
+  M.switchTab(1);
+  assert(S.active === 0, "next from the last wraps to the first: " + S.active);
+  // one tab: switching does nothing
+  S.tabs = [newTab("a.yaml", "a: 1\n")]; S.active = 0;
+  M.switchTab(1);
+  assert(S.active === 0, "a single tab does not switch");
+}
+
+// --- 49i. runAction: every keymap action has a handler and the common ones do what they say ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  const acts = new Function("return " + appSrc.match(/const KEY_ACTIONS = (\[[\s\S]*?\]);/)[1])();
+  const handled = [...appSrc.matchAll(/case "([a-zA-Z]+)":/g)].map(m => m[1]);
+  for (const a of acts) assert(handled.includes(a), "runAction handles " + a);
+  // "delLine" goes through editCommand and really deletes the line under the caret
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : (["#highlight", "#gutter", "#errbox", "#status"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q(sel));
+  S.tabs = [newTab("d.yaml", "a: 1\nb: 2\nc: 3\n")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("a: 1\nb: 2\nc: 3\n", 1);
+  M.runAction("delLine");
+  assert(S.tabs[0].text === "b: 2\nc: 3\n", "runAction(delLine) removed the line: " + JSON.stringify(S.tabs[0].text));
+  assert(curTa.value === "b: 2\nc: 3\n", "the textarea follows: " + JSON.stringify(curTa.value));
+  global.document.querySelector = _q;
+}
+
+// --- 35c. Error-code contract: every backend ApiError code has err_<code> in every locale ---
+{
+  const backend = ["src/fs.rs", "src/main.rs", "src/git.rs", "src/ha.rs", "src/syntax.rs", "src/workspace.rs", "src/schema.rs"]
+    .map(f => fs.readFileSync(__dirname + "/../" + f, "utf8")).join("\n");
+  const codes = new Set();
+  for (const m of backend.matchAll(/ApiError::(?:new|with)\(\s*"([a-z_]+)"/g)) codes.add(m[1]);
+  for (const m of backend.matchAll(/"code":\s*"([a-z_]+)"/g)) codes.add(m[1]);
+  assert(codes.size >= 14, "codes found in the backend: " + codes.size);
+  const STR = i18nStrAll;
+  for (const c of codes) {
+    assert(STR.en["err_" + c] !== undefined, "err_" + c + " exists in en");
+    for (const l of Object.keys(STR)) {
+      assert(typeof STR[l]["err_" + c] === "string" && STR[l]["err_" + c].trim(), "err_" + c + " in " + l);
+    }
+  }
+  // the same for the syntax codes the backend classifies
+  const synSrc = fs.readFileSync(__dirname + "/../src/syntax.rs", "utf8");
+  const synCodes = new Set([...synSrc.matchAll(/return\s+"([a-z_]+)"/g)].map(m => m[1]));
+  // the catch-all "other" is what a message without a guess maps to
+  for (const c of synCodes) assert(STR.en["syn_" + c] !== undefined, "syn_" + c + " exists in en");
+  assert(typeof STR.en["syn_other"] === "string", "syn_other exists");
+  // a code with no translation would be shown raw: api() falls back to err_other, never the bare key
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  assert(appSrc.includes('t("err_" + code) || t("err_other")'), "api() falls back to err_other");
+}
+
+// --- 35d. A rejected request shows the translated error, not the code ---
+const __errorUiTest = async () => {
+  const _q = global.document.querySelector;
+  const seen = [];
+  const _ct = global.document.createTextNode;
+  global.document.createTextNode = (v) => { seen.push(String(v)); return _ct(v); };
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa : (sel === "#tree" ? (byId[sel] = byId[sel] || node()) : _q(sel));
+  const prevFetch = global.fetch;
+  let sent = null;
+  global.fetch = (url, opts) => {
+    if (String(url).includes("api/file")) {
+      sent = opts && opts.body ? JSON.parse(opts.body) : null;
+      return Promise.resolve({ ok: false, status: 409, json: () => Promise.resolve({ code: "exists" }) });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ errors: [] }) });
+  };
+  S.tabs = [newTab("x.yaml", "a: 1\n")]; S.active = 0; rebuildShow(S.tabs[0]);
+  curTa = mkTa("a: 1\n", 0);
+  try { await M.saveActive(); } catch (_) {}
+  const text = seen.join(" | ");
+  const wanted = [i18nStrAll.en.err_exists, i18nStrAll.ru.err_exists, i18nStrAll.de.err_exists];
+  assert(wanted.some(w => text.includes(w)), "a 409 shows the translated message: " + text.slice(0, 160));
+  assert(!/err_exists/.test(text), "the raw code is not shown");
+  global.document.createTextNode = _ct;
+  global.document.querySelector = _q;
+  global.fetch = prevFetch;
+};
 
 // --- 36. No browser alert/confirm/prompt (FR-028) and full ru/en key parity (FR-013) ---
 {
@@ -1754,11 +1918,102 @@ const __conflictTest = async () => {
   S.ac.on = false;
 }
 
+// --- 49. XSS: user text never reaches HTML, only text nodes; the single innerHTML source (svg paths) is filtered ---
+{
+  const appSrc = fs.readFileSync(__dirname + "/../web/app.js", "utf8");
+  const XSS = '<img src=x onerror="alert(1)"><script>window.__pwn=1</script>';
+
+  // 49a. every innerHTML assignment in app.js is "" , a constant table, or the filtered svg path
+  const assignments = [...appSrc.matchAll(/(\w+(?:\.\w+)?)\.innerHTML\s*=\s*([^;]+);/g)].map(m => m[2].trim());
+  const allowed = [
+    /^""$/,
+    /^ICONS\[/,
+    /^ST_ICONS\[/,
+    /^UI_ICONS\[/,
+    /^lines\.map\(/,
+    /^'<svg viewBox="0 0 24 24"><path d="' \+ (okPath|info\.icon) \+ '"\/><\/svg>'$/,
+  ];
+  for (const a of assignments) {
+    if (a === "") continue;
+    const ok = allowed.some(re => re.test(a));
+    assert(ok, "innerHTML assignment is a known constant or the svg path: " + a.slice(0, 90));
+  }
+  assert(!/\b(eval|new Function)\s*\(/.test(appSrc), "no eval / new Function in app.js");
+  assert(!/insertAdjacentHTML|outerHTML\s*=|document\.write\s*\([^)]*\b(S|tab|info)/.test(appSrc), "no other html sinks");
+  // document.write appears only in the i18n loader, with a literal list of languages
+  const i18nSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
+  assert(/document\.write\('\+*\s*'<script src="i18n\.' \+ l \+ '\.js'/.test(i18nSrc) || i18nSrc.includes(`document.write('<script src="i18n.' + l + '.js`), "document.write only loads a language file");
+  assert(!/window\.eval|setTimeout\(\s*["'].*["']/.test(appSrc), "no string setTimeout");
+
+  // 49a-bis. behavioural: an icon path that is not plain path data is dropped before innerHTML
+  assert(M.svgPathOk("M10,20V14H14V20H19V12H22L12,3L2,12H5V20H") === true, "a real path passes");
+  assert(M.svgPathOk('M0 0"/><img src=x onerror=alert(1)>') === false, "a path with a tag is refused");
+  assert(M.svgPathOk('javascript:alert(1)') === false, "a script url is refused");
+  assert(M.svgPathOk("") === false && M.svgPathOk(null) === false, "empty and null are refused");
+  {
+    const _q = global.document.querySelector;
+    const seen = [];
+    const _ce = global.document.createElement;
+    global.document.createElement = (tag) => { const n = _ce(tag); seen.push(n); return n; };
+    global.document.querySelector = (sel) => sel === "#editor" ? curTa
+      : (["#ac", "#acList", "#acThumb", "#acHThumb", "#codeArea"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q(sel));
+    global.window.MDI_POPULAR = { evil: 'M0 0"/><img src=x onerror=alert(1)>', home: "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H" };
+    S.ac.on = true; S.ac.idx = 0; S.ac.tree = false; S.ac.items = ["mdi:evil", "mdi:home"];
+    M.acRender();
+    const bad = seen.filter(n => /<img/i.test(String(n.innerHTML)));
+    assert(bad.length === 0, "acRender never writes an svg path with markup: " + bad.map(n => n.innerHTML).join(" | "));
+    assert(seen.some(n => /<svg viewBox/.test(String(n.innerHTML))), "a good path is still rendered");
+    delete global.window.MDI_POPULAR;
+    S.ac.on = false;
+    global.document.createElement = _ce;
+    global.document.querySelector = _q;
+  }
+
+  // 49b. esc() escapes the three characters that matter inside an element, and nothing is
+  // inserted into an attribute from esc() — checked on the escapes themselves
+  const escSrc = appSrc.match(/function esc\(s\) \{ (.*) \}/)[1];
+  assert(escSrc.includes("&amp;") && escSrc.includes("&lt;") && escSrc.includes("&gt;"), "esc escapes & < >");
+  assert(!/"\s*\+/.test(appSrc.match(/const el = \([\s\S]*?\n\};/)[0]), "el() does not build an attribute string");
+  assert(appSrc.includes('n.setAttribute(k, v)') && appSrc.includes('document.createTextNode(String(k))'), "el() sets attributes via setAttribute and children as text nodes");
+
+  // both svg interpolations are guarded by svgPathOk: a value outside the path alphabet is dropped
+  assert((appSrc.match(/\+ okPath \+/g) || []).length === 1, "acRender interpolates the checked path");
+  assert(/if \(info\.icon && svgPathOk\(info\.icon\)\)/.test(appSrc), "refHoverAt checks info.icon before innerHTML");
+  assert(typeof global.window.ICON_PATH === "function", "ICON_PATH exported");
+
+  // 49c. a highlighted line with markup in it comes back escaped, never as tags
+  const h = M.hlLine(XSS, "yaml");
+  assert(!/<img|<script/i.test(h), "hlLine escapes markup: " + h.slice(0, 120));
+  assert(h.includes("&lt;img") && h.includes("&lt;script&gt;"), "hlLine shows the text escaped");
+  for (const l of ["json", "py", "md", "sh"]) {
+    const hl = M.hlLine(XSS, l);
+    assert(!/<img|<script/i.test(hl), "hlLine " + l + " escapes markup");
+  }
+
+  // 49d. paintHighlight on a tab whose text is an XSS payload: the #highlight html has no live tag
+  const _q = global.document.querySelector;
+  global.document.querySelector = (sel) => sel === "#editor" ? curTa
+    : (["#highlight", "#gutter", "#status", "#errbox"].includes(sel) ? (byId[sel] = byId[sel] || node()) : _q(sel));
+  const tab = newTab("evil.yaml", XSS + "\n  " + XSS + "\n");
+  S.tabs = [tab]; S.active = 0; rebuildShow(tab);
+  curTa = mkTa(tab.text, 0);
+  M.paintHighlight();
+  const html = document.querySelector("#highlight").innerHTML;
+  assert(!/<img|<script/i.test(html), "paintHighlight leaves no live tag: " + html.slice(0, 160));
+  assert(html.includes("&lt;img"), "payload is visible as text");
+  // a schema-warning key with markup is not html either
+  tab.warn = [{ line: 1, column: 1, key: XSS }];
+  M.renderStatus();
+  assert(!/<img|<script/i.test(document.querySelector("#errbox").innerHTML.replace(/&lt;[^&]*&gt;/g, "")), "errbox keeps the payload escaped");
+  global.document.querySelector = _q;
+}
+
 global.__racePromise
     .then(__closeTest)
     .then(() => global.__restartTest())
     .then(() => global.__checkGotoTest())
     .then(() => global.__undoSaveTest())
+    .then(() => __errorUiTest())
     .then(__conflictTest)
     .then(() => {
       console.log(`ok=${ok} fail=${fail}`);
