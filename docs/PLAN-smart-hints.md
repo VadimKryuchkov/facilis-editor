@@ -43,6 +43,8 @@ not offer entities). Moving the caret (including a newline) is the trigger.
 | 6 Hotkeys — keymap profiles (VS Code default, IDEA, custom), go-to-line, next error, tab switch, shortcut list (Ctrl+Shift+P) · 6b editing commands · 6c object info in tooltips | done | 0.18.0, 0.19.0, 0.20.0, 0.21.x |
 | 8 How our dictionaries are filled — a written procedure + discuss covering every HA schema | done | 0.27.2 (`docs/SCHEMA.md`, `tools/mdi_icons.js` owns the popular set) |
 | 9 Find in files (replace?) — search across the whole config tree | not started | — |
+| 10 Full descriptions for keys and entities — parse the HA docs, keep the files on GitHub, lazy-load | not started | — |
+| 11 Hints for boolean keys — explain the flag at the value position, not just true/false | not started | — |
 | 7 Caret and scroll memory — server-side per HA user (`/data/workspace.json`, `GET /api/workspace`, `POST /api/workspace/place`, `POST /api/workspace/tabs`) | done | 0.17.0 |
 
 Fixes shipped after 0.20.0 (all in 0.21.x):
@@ -276,6 +278,38 @@ Added beyond the original plan, in this branch:
      added here as well (to all three sets, like the other actions) — 6b does not carry it.
    - **Out of scope for the first version**: regex, whole-word, glob filters, replace preview
      with diff, searching inside history/git commits.
+
+10. **Full descriptions for keys and entities** (added 29.12.2026, from the user). Today a
+   description is one line taken from the JSON Schema (`descs`, cut at 140 chars) and the
+   whole text of those 28 cut ones (`descsFull`); entities get only their live state.
+   What is wanted is the real documentation text for a key and for an entity — the way the
+   HA docs explain it:
+   - **Parse the Home Assistant documentation** (the docs site / its Markdown sources, the
+     integration pages, `services.yaml`, `translations/en.json`) into per-key and
+     per-entity texts; put the parsed files on GitHub (own repository or a `data/` branch),
+     so they are versioned and can be fetched by the generator instead of being scraped at
+     build time;
+   - the dictionary keeps only structure today (`ha-schema.js` is 112 KB); full texts are
+     large, so they must be a separate file, loaded lazily (like `mdi-icons.js`) or served
+     from the GitHub copy — decide the split and the size budget first;
+   - the card that opens on Ctrl+click (`showCard`) is the natural place to show a long
+     description; the one-line `descs` stays for the suggestion list;
+   - **open questions**: which docs source is stable enough (the docs repo vs the rendered
+     site), how to match a docs section to a schema key (titles vs anchors), licensing and
+     attribution of the text, how entity descriptions are keyed (by domain, by device
+     class, by attribute?).
+
+11. **Hints for boolean keys** (added 29.12.2026, from the user). Where a key's `kind` is
+   `bool` the value position gets a list of `true` / `false` (already there) — but nothing
+   says what the flag *does*: the suggestion list shows only the two literals and, at best,
+   the key's own one-line description. Wanted: when the caret is on the value of a boolean
+   key, the list (and the tip) explains the key, and a bare `key:` with no value offers
+   `true` / `false` with a short reason for each where the schema or the docs give one
+   (e.g. "true — the entity is hidden from the UI").
+   - check whether HA's own docs or `translations/en.json` carry per-value texts; if not,
+     the text is the key's description and the two literals only need to be reachable
+     without typing (Enter on `key:` already adds `- ` for lists — the same for bools);
+   - the same question for `enum` values (each literal could carry its own line).
 
 ## Not possible (verified)
 
