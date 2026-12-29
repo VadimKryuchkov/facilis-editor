@@ -2098,7 +2098,16 @@ async function showHistory() {
     const restoreBtn = el("button", { onclick: async () => {
       if (!(await uiConfirm(t("restore_confirm", { path: tab.path, hash: c.hash.slice(0, 7) })))) return;
       try {
-        const r = await api("restore", { method: "POST", body: JSON.stringify({ path: tab.path, hash: c.hash }) });
+        const send = async expect => api("restore", { method: "POST", body: JSON.stringify({ path: tab.path, hash: c.hash, expect }) });
+        let r;
+        try {
+          r = await send(tab.saved);
+        } catch (e) {
+          if (e.code !== "conflict") throw e;
+          // the file changed on disk after the tab was opened (Home Assistant or another session)
+          if (!(await uiConfirm(t("confirm_restore_overwrite", { path: tab.path, hash: c.hash.slice(0, 7) })))) return;
+          r = await send(null);
+        }
         tab.text = r.text; tab.saved = r.text; tab.errors = []; tab.folded = new Set();
         tab.hist = [{ text: r.text, a: 0, b: 0 }]; tab.redo = [];
         haTouched(tab.path);

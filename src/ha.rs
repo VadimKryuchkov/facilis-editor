@@ -1,6 +1,7 @@
 use serde::Serialize;
 
 use crate::fs::ApiError;
+use crate::log;
 
 #[derive(Debug, Serialize, PartialEq)]
 pub struct CheckResult {
@@ -21,7 +22,7 @@ pub fn check_config(base_url: &str, token: &str) -> Result<CheckResult, ApiError
         .timeout(std::time::Duration::from_secs(30))
         .send_string("{}")
         .map_err(|e| {
-            eprintln!("check_config: {e}");
+            log::warn(&format!("check_config: {e}"));
             match e {
                 ureq::Error::Status(_, _) => ApiError::new("check_failed"),
                 _ => ApiError::new("check_unavailable"),
@@ -54,7 +55,7 @@ pub fn apply(base_url: &str, token: &str, mode: &str) -> Result<(), ApiError> {
         .timeout(std::time::Duration::from_secs(60))
         .send_string("{}")
         .map_err(|e| {
-            eprintln!("apply {svc}: {e}");
+            log::warn(&format!("apply {svc}: {e}"));
             match e {
                 ureq::Error::Status(_, _) => ApiError::new("check_failed"),
                 _ => ApiError::new("check_unavailable"),
@@ -97,7 +98,7 @@ pub fn lists(base_url: &str, token: &str) -> Result<HaLists, ApiError> {
     }
     let url = ws_url(base_url);
     let (mut ws, _) = connect(url.as_str()).map_err(|e| {
-        eprintln!("ws connect {url}: {e}");
+        log::warn(&format!("ws connect {url}: {e}"));
         ApiError::new("check_unavailable")
     })?;
     if let tungstenite::stream::MaybeTlsStream::Plain(s) = ws.get_mut() {
@@ -207,7 +208,7 @@ pub fn states(base_url: &str, token: &str) -> Result<StatesInfo, ApiError> {
         .timeout(std::time::Duration::from_secs(20))
         .call()
         .map_err(|e| {
-            eprintln!("states: {e}");
+            log::warn(&format!("states: {e}"));
             match e {
                 ureq::Error::Status(_, _) => ApiError::new("check_failed"),
                 _ => ApiError::new("check_unavailable"),

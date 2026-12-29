@@ -69,6 +69,7 @@ window.I18N_STR["ro"] = {
     err_workspace_failed: "Spațiul de lucru nu a putut fi salvat",
     err_conflict: "Fișierul s-a schimbat pe disc",
     confirm_overwrite: "„{path}” s-a schimbat pe disc în timp ce era deschis (posibil scris de Home Assistant).\nSalvezi oricum și suprascrii?",
+    confirm_restore_overwrite: "Restaurarea {path} la {hash} suprascrie fișierul așa cum este acum pe disc (Home Assistant l-a putut scrie de la deschiderea filei).\nRestauzi oricum?",
     err_other: "Eroare",
     err_syntax_error: "Nesalvat: corectează mai întâi erorile de sintaxă",
     save_blocked: "Nesalvat: corectează mai întâi erorile de sintaxă",

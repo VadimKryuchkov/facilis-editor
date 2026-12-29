@@ -69,6 +69,7 @@ window.I18N_STR["es"] = {
     err_workspace_failed: "No se pudo guardar el espacio de trabajo",
     err_conflict: "El archivo cambió en el disco",
     confirm_overwrite: "\"{path}\" cambió en el disco mientras estaba abierto (puede que Home Assistant lo haya escrito).\n¿Guardar igualmente y sobrescribir?",
+    confirm_restore_overwrite: "Restaurar {path} a {hash} sobrescribe el archivo tal como está ahora en el disco (puede que Home Assistant lo haya escrito desde que se abrió la pestaña).\n¿Restaurar de todos modos?",
     err_other: "Error",
     err_syntax_error: "No guardado: corrige primero los errores de sintaxis",
     save_blocked: "No guardado: corrige primero los errores de sintaxis",

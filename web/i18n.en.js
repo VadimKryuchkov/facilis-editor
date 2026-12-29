@@ -69,6 +69,7 @@ window.I18N_STR["en"] = {
     err_workspace_failed: "Could not save the workspace",
     err_conflict: "File changed on disk",
     confirm_overwrite: "\"{path}\" changed on disk while it was open (Home Assistant may have written it).\nSave anyway and overwrite?",
+    confirm_restore_overwrite: "Restoring \"{path}\" to {hash} overwrites the file as it is on disk now (Home Assistant may have written it since the tab was opened).\nRestore anyway?",
     err_other: "Error",
     err_syntax_error: "Not saved: fix syntax errors first",
     save_blocked: "Not saved: fix syntax errors first",

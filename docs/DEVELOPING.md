@@ -19,7 +19,8 @@ rebuild to show up; the browser executes the scripts as they are.
 | `src/git.rs` | The history repo under `/data/config.git`: commit on save, `history`, `diff`, `restore` |
 | `src/ha.rs` | Home Assistant API: `check_config`, `apply` (reload/restart), `states`, `lists` (WebSocket) |
 | `src/schema.rs` | Custom integration schemas read from `custom_components/*` |
-| `src/workspace.rs` | Per-user workspace file (`/data/workspace.json`): tabs, caret, scroll |
+| `src/workspace.rs` | Per-user workspace file (`/data/workspace.json`): tabs, caret, scroll; written atomically (tmp + rename) under its own mutex |
+| `src/log.rs` | The `log_level` option: a tiny stderr logger that drops lines below the configured threshold |
 | `web/app.js` | The whole front end |
 | `web/ac-yaml.js` | YAML autocompletion module (`window.AC_MODULES.yaml`) |
 | `web/ha-schema.js`, `web/app-schemas.js` | Generated dictionaries — never edited by hand |
@@ -55,10 +56,10 @@ All routes are relative to the ingress prefix.
 | `GET /health` | `ok` |
 | `GET /api/tree?path=` | One folder: `[{name, is_dir}]` |
 | `GET /api/file?path=` | `{path, text}` |
-| `POST /api/file` | `{path, text, expect?}` — save; `expect` is the text the tab was opened with, a mismatch is `409 conflict` |
+| `POST /api/file` | `{path, text, expect?}` — save; `expect` is the text the tab was opened with, a mismatch is `409 conflict`; the commit carries the text sent, not the disk state |
 | `POST /api/syntax` | `{path, text}` → `{errors: [{line, column, code, message}]}` |
 | `POST /api/mkdir`, `/api/rename`, `/api/delete` | File management |
-| `GET /api/history?path=`, `/api/diff`, `POST /api/restore` | Git history |
+| `GET /api/history?path=`, `/api/diff`, `POST /api/restore` | Git history; `restore` takes `{path, hash, expect?}` and answers `409 conflict` on a stale `expect`, `404 not_found` for an unknown hash |
 | `POST /api/check` | `check_config` → `{result, errors, warnings}` |
 | `GET /api/states` | `{entities: [id], states: {id: {state, name?, unit?, changed?}}}` — live from Home Assistant, cached 30 s in the browser |
 | `GET /api/lists` | `{services: [name], service_desc: {name: text}, triggers: [name], conditions: [name]}` — one WebSocket round trip (`get_services` + platform subscriptions) |

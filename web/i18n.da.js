@@ -69,6 +69,7 @@ window.I18N_STR["da"] = {
     err_workspace_failed: "Kunne ikke gemme arbejdsområdet",
     err_conflict: "Filen er ændret på disken",
     confirm_overwrite: "\"{path}\" blev ændret på disken, mens den var åben (Home Assistant kan have skrevet den).\nGem alligevel og overskriv?",
+    confirm_restore_overwrite: "Gendannelse af {path} til {hash} overskriver filen, som den ligger på disken nu (Home Assistant kan have skrevet den, siden fanen blev åbnet).\nGendan alligevel?",
     err_other: "Fejl",
     err_syntax_error: "Ikke gemt: ret syntaksfejl først",
     save_blocked: "Ikke gemt: ret syntaksfejl først",

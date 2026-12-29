@@ -1990,6 +1990,16 @@ const __conflictTest = async () => {
     assert(!/<img|<script/i.test(hl), "hlLine " + l + " escapes markup");
   }
 
+  // 49e. the restore button sends the tab's saved text as expect: a 409 asks before
+  // overwriting edits Home Assistant made after the tab was opened
+  {
+    const src = appSrc.match(/const restoreBtn = el\("button", \{ onclick: async \(\) => \{[\s\S]*?\} \}, t\("restore"\)\);/)[0];
+    assert(src.includes("confirm_restore_overwrite"), "restore asks again on a conflict");
+    assert(/r = await send\(tab\.saved\)/.test(src), "restore sends the tab's saved text as expect");
+    assert(/r = await send\(null\)/.test(src), "restore retry drops expect");
+    for (const l of Object.keys(i18nStrAll)) assert(typeof i18nStrAll[l].confirm_restore_overwrite === "string", "confirm_restore_overwrite in " + l);
+  }
+
   // 49d. paintHighlight on a tab whose text is an XSS payload: the #highlight html has no live tag
   const _q = global.document.querySelector;
   global.document.querySelector = (sel) => sel === "#editor" ? curTa

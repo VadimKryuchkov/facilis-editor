@@ -69,6 +69,7 @@ window.I18N_STR["pt-BR"] = {
     err_workspace_failed: "Não foi possível salvar a área de trabalho",
     err_conflict: "O arquivo mudou no disco",
     confirm_overwrite: "\"{path}\" mudou no disco enquanto estava aberto (o Home Assistant pode tê-lo gravado).\nSalvar mesmo assim e sobrescrever?",
+    confirm_restore_overwrite: "Restaurar {path} para {hash} sobrescreve o arquivo como está agora no disco (o Home Assistant pode tê-lo gravado desde que a aba foi aberta).\nRestaurar mesmo assim?",
     err_other: "Erro",
     err_syntax_error: "Não salvo: corrija os erros de sintaxe primeiro",
     save_blocked: "Não salvo: corrija os erros de sintaxe",

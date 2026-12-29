@@ -69,6 +69,7 @@ window.I18N_STR["sv"] = {
     err_workspace_failed: "Det gick inte att spara arbetsytan",
     err_conflict: "Filen ändrades på disk",
     confirm_overwrite: "\"{path}\" ändrades på disk medan den var öppen (Home Assistant kan ha skrivit den).\nSpara ändå och skriv över?",
+    confirm_restore_overwrite: "Att återställa {path} till {hash} skriver över filen som den ser ut på disken nu (Home Assistant kan ha skrivit den sedan fliken öppnades).\nÅterställa ändå?",
     err_other: "Fel",
     err_syntax_error: "Inte sparad: åtgärda syntaxfel först",
     save_blocked: "Inte sparad: åtgärda syntaxfel först",

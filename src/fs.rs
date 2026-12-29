@@ -528,7 +528,7 @@ mod tests {
         let rest: Vec<&String> = got.iter().filter(|x| !x.1).map(|x| &x.0).collect();
         assert!(dirs.contains(&&"zz".to_string()));
         assert!(rest.windows(2).all(|w| w[0] <= w[1]), "files sorted: {rest:?}");
-        assert_eq!(got[0].1, true, "dirs first");
+        assert!(got[0].1, "dirs first");
     }
 
     #[test]
@@ -553,7 +553,7 @@ mod tests {
         for p in ["nope.yaml", ".storage/core", "../etc/passwd", "home-assistant_v2.db"] {
             let s = stat(d.path(), p);
             assert!(!s.exists, "{p} must not exist");
-            assert_eq!(s.is_dir, false);
+            assert!(!s.is_dir);
         }
     }
 

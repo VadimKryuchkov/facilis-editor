@@ -69,6 +69,7 @@ window.I18N_STR["cs"] = {
     err_workspace_failed: "Pracovní prostor se nepodařilo uložit",
     err_conflict: "Soubor se na disku změnil",
     confirm_overwrite: "Soubor \"{path}\" se na disku změnil, dokud byl otevřený (mohl ho zapsat Home Assistant).\nPřesto uložit a přepsat?",
+    confirm_restore_overwrite: "Obnovení {path} na {hash} přepíše soubor tak, jak je aktuálně na disku (Home Assistant ho mohl od otevření karty zapsat).\nPřesto obnovit?",
     err_other: "Chyba",
     err_syntax_error: "Neuloženo: nejprve opravte chyby syntaxe",
     save_blocked: "Neuloženo: opravte chyby syntaxe",

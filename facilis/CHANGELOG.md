@@ -2,7 +2,34 @@
 
 ## Unreleased
 
-- **Tests: 86 backend (was 80) and 8110 front-end assertions (was 7581).** The XSS surface is
+## 0.28.0
+
+Review fixes (`docs/review-2026-12-29.md`) and the test-coverage pass of 29.12; backend tests 95,
+front-end 8183.
+
+- **A save commits the text the editor wrote, not whatever is on disk when git runs.** A save
+  now builds its commit in a private index from HEAD plus that one blob (`Git::commit_blob`);
+  a Home Assistant write between our file write and the commit stays unstaged instead of
+  slipping into the history under our message.
+- **`POST /api/restore` takes `expect` like a save** and answers `409 conflict` when the file
+  on disk changed since the tab was opened; the history dialog asks before overwriting.
+- **An unknown commit hash is `404 not_found`** instead of `500 git_failed` (restore and diff
+  with a bogus or pruned hash).
+- **`sync_exclude` commits the dot-file removal from a temporary index** built from HEAD, so an
+  already-staged change elsewhere is not taken into the migration commit.
+- **`log_level` now does something**: a small stderr logger (`src/log.rs`) drops lines below
+  the configured threshold (`debug` adds startup details, `info` keeps the single start line,
+  `warning`/`error` quiet the rest); the Home Assistant call failures are `warning` lines.
+- **The workspace has its own mutex and is written atomically** (tmp + rename) — a slow config
+  check or reload no longer blocks caret and tab saves, and a torn write cannot lose every
+  user's workspace.
+- **`GET /api/custom-schemas` reads the disk off the tokio worker** (`block()`), like every
+  other handler.
+- **Static assets obey the ingress rule too** (`static_fallback` runs the same guard as the
+  API: a LAN address gets 403, not the HTML).
+- CI: `clippy -D warnings` in the test job, `feature/**` branches trigger CI, and a test keeps
+  `facilis/config.yaml`, `Cargo.toml` and `Cargo.lock` on the same version.
+- Tests: 86 backend (was 80) and 8110 front-end assertions (was 7581). The XSS surface is
   now covered: every `innerHTML` in `app.js` is either empty, a constant icon table or the MDI
   svg path, and the path is filtered by `svgPathOk` (path-data alphabet only) before it reaches
   the DOM — a payload like `M0 0"/><img onerror=…>` is dropped. Highlighting, the error block and

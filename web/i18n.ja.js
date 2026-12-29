@@ -69,6 +69,7 @@ window.I18N_STR["ja"] = {
     err_workspace_failed: "ワークスペースを保存できませんでした",
     err_conflict: "ディスク上のファイルが変更されました",
     confirm_overwrite: "「{path}」は開いている間にディスク上で変更されました（Home Assistant が書き込んだ可能性があります）。\nこのまま保存して上書きしますか？",
+    confirm_restore_overwrite: "{path} を {hash} に戻すと、現在ディスク上にあるファイル（タブを開いた後に Home Assistant が書き込んだ可能性があります）を上書きします。\nそれでも戻しますか？",
     err_other: "エラー",
     err_syntax_error: "保存されていません: まず構文エラーを修正してください",
     save_blocked: "保存されていません: 構文エラーを修正してください",

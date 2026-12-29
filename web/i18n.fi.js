@@ -69,6 +69,7 @@ window.I18N_STR["fi"] = {
     err_workspace_failed: "Työtilaa ei voitu tallentaa",
     err_conflict: "Tiedosto muuttui levyllä",
     confirm_overwrite: "\"{path}\" muuttui levyllä sen ollessa auki (Home Assistant on voinut kirjoittaa sen).\nTallennetaanko silti ja korvataan?",
+    confirm_restore_overwrite: "{path} palauttaminen tilaan {hash} korvaa tiedoston sellaisena kuin se nyt levyllä on (Home Assistant on voinut kirjoittaa sen välilehden avaamisen jälkeen).\nPalautetaanko silti?",
     err_other: "Virhe",
     err_syntax_error: "Ei tallennettu: korjaa ensin syntaksivirheet",
     save_blocked: "Ei tallennettu: korjaa syntaksivirheet",

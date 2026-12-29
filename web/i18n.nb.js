@@ -69,6 +69,7 @@ window.I18N_STR["nb"] = {
     err_workspace_failed: "Kunne ikke lagre arbeidsområdet",
     err_conflict: "Filen er endret på disk",
     confirm_overwrite: "\"{path}\" ble endret på disk mens den var åpen (Home Assistant kan ha skrevet den).\nLagre likevel og overskriv?",
+    confirm_restore_overwrite: "Å gjenopprette {path} til {hash} overskriver filen slik den ligger på disken nå (Home Assistant kan ha skrevet den siden fanen ble åpnet).\nGjenopprette likevel?",
     err_other: "Feil",
     err_syntax_error: "Ikke lagret: rett syntaksfeil først",
     save_blocked: "Ikke lagret: rett syntaksfeil først",

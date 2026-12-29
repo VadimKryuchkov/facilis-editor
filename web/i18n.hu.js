@@ -69,6 +69,7 @@ window.I18N_STR["hu"] = {
     err_workspace_failed: "A munkaterület nem menthető el",
     err_conflict: "A fájl megváltozott a lemezen",
     confirm_overwrite: "A(z) „{path}” megváltozott a lemezen, miközben nyitva volt (előfordulhat, hogy a Home Assistant írta).\nMenti mindenképp és felülírja?",
+    confirm_restore_overwrite: "A(z) {path} visszaállítása erre: {hash} felülírja a fájlt úgy, ahogy most a lemezen van (előfordulhat, hogy a Home Assistant írta a lap megnyitása óta).\nVisszaállítja mindenképp?",
     err_other: "Hiba",
     err_syntax_error: "Nincs mentve: előbb javítsa a szintaxishibákat",
     save_blocked: "Nincs mentve: javítsa a szintaxishibákat",

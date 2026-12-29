@@ -14,6 +14,7 @@ use tokio::sync::Mutex;
 mod fs;
 mod git;
 mod ha;
+mod log;
 mod schema;
 mod syntax;
 mod workspace;
@@ -28,7 +29,11 @@ struct Assets;
 pub struct AppState {
     pub root: PathBuf,
     pub git: Git,
+    /// Files, git and Home Assistant calls; held across a whole save or `/api/apply`.
     pub lock: Mutex<()>,
+    /// The workspace file only: its own mutex, so a slow config check or reload does not make
+    /// every caret save and tab switch wait behind it.
+    pub ws_lock: Mutex<()>,
     pub ha_base: String,
     pub ha_token: String,
     pub workspace: workspace::Store,
@@ -39,7 +44,7 @@ pub fn build_state(root: PathBuf, git_dir: PathBuf, ha_base: String, ha_token: S
     let _ = git.ensure_repo();
     // the workspace lives next to the git history: /data/config.git → /data/workspace.json
     let ws_path = git.dir.parent().map(|p| p.join("workspace.json")).unwrap_or_else(|| PathBuf::from("/data/workspace.json"));
-    Arc::new(AppState { root, git, lock: Mutex::new(()), ha_base, ha_token, workspace: workspace::Store::new(ws_path) })
+    Arc::new(AppState { root, git, lock: Mutex::new(()), ws_lock: Mutex::new(()), ha_base, ha_token, workspace: workspace::Store::new(ws_path) })
 }
 
 pub fn app(state: Arc<AppState>) -> Router {
@@ -65,7 +70,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/api/workspace/tabs", post(workspace_tabs))
         // The axum default limit is 2 MB: a large YAML/JSON file failed to save with a vague error.
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))
-        .fallback(static_asset)
+        .fallback(static_fallback)
         .with_state(state)
 }
 
@@ -174,7 +179,9 @@ async fn save_file(State(st): State<Arc<AppState>>, info: Peer, body: Result<Jso
             return e.into_response();
         }
         let rel = fs::rel_norm(&b.path).unwrap_or_default();
-        let committed = git.commit_paths(&format!("edit {rel}"), &[rel.as_str()]).unwrap_or(false);
+        // Commit the text we wrote, not whatever the file holds when git runs: Home Assistant
+        // may rewrite the same file between our write and the commit.
+        let committed = git.commit_blob(&format!("edit {rel}"), &rel, &b.text).unwrap_or(false);
         Json(serde_json::json!({ "ok": true, "committed": committed })).into_response()
     }).await
 }
@@ -289,6 +296,11 @@ async fn diff(State(st): State<Arc<AppState>>, info: Peer, Query(q): Query<DiffQ
 struct RestoreBody {
     path: String,
     hash: String,
+    /// Same contract as `POST /api/file`: the text the tab was opened with. Restoring an old
+    /// version over edits Home Assistant made after the tab was opened needs the caller to
+    /// confirm — a 409 makes the front end ask, instead of silently overwriting.
+    #[serde(default)]
+    expect: Option<String>,
 }
 
 async fn restore(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<RestoreBody>) -> Response {
@@ -300,6 +312,16 @@ async fn restore(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<Rest
             Ok((rel, _)) => rel,
             Err(e) => return e.into_response(),
         };
+        if let Some(expect) = &b.expect {
+            match fs::read(&root, &rel) {
+                Ok(disk) if disk != *expect => {
+                    return (StatusCode::CONFLICT, Json(serde_json::json!({ "code": "conflict" }))).into_response();
+                }
+                Ok(_) => {}
+                Err(e) if e.code == "not_found" => {}
+                Err(_) => {}
+            }
+        }
         let text = match git.show(&rel, &b.hash) {
             Ok(t) => t,
             Err(e) => return e.into_response(),
@@ -307,7 +329,7 @@ async fn restore(State(st): State<Arc<AppState>>, info: Peer, Json(b): Json<Rest
         if let Err(e) = fs::write(&root, &rel, &text) {
             return e.into_response();
         }
-        let _ = git.commit_paths(&format!("restore {rel} to {}", &b.hash[..b.hash.len().min(7)]), &[rel.as_str()]).ok();
+        let _ = git.commit_blob(&format!("restore {rel} to {}", &b.hash[..b.hash.len().min(7)]), &rel, &text).ok();
         Json(serde_json::json!({ "ok": true, "text": text })).into_response()
     }).await
 }
@@ -344,7 +366,9 @@ struct ApplyBody {
 async fn custom_schemas(State(st): State<Arc<AppState>>, info: Peer) -> Response {
     guard!(info);
     let root = st.root.clone();
-    Json(schema::custom_components(&root)).into_response()
+    // it walks custom_components/ and reads schema.py/const.py of every integration: disk
+    // work belongs off the tokio worker like every other handler here
+    Json(block(move || schema::custom_components(&root)).await).into_response()
 }
 
 /// Live lists from the Home Assistant WebSocket API: services, trigger and condition platforms.
@@ -419,6 +443,7 @@ fn ws_user(headers: &axum::http::HeaderMap) -> String {
 async fn workspace_get(State(st): State<Arc<AppState>>, info: Peer, headers: axum::http::HeaderMap) -> Response {
     guard!(info);
     let user = ws_user(&headers);
+    let _g = st.ws_lock.lock().await;
     let store = st.workspace.path.clone();
     block(move || Json(workspace::Store::new(store).get(&user))).await.into_response()
 }
@@ -436,7 +461,7 @@ async fn workspace_place(
         Ok(Json(b)) => b,
         Err(_) => return ApiError::new("bad_request").into_response(),
     };
-    let _g = st.lock.lock().await;
+    let _g = st.ws_lock.lock().await;
     let store = st.workspace.path.clone();
     match block(move || workspace::Store::new(store).set_place(&user, &b)).await {
         Ok(v) => Json(v).into_response(),
@@ -458,13 +483,20 @@ async fn workspace_tabs(
         Ok(Json(b)) => b,
         Err(_) => return ApiError::new("bad_request").into_response(),
     };
-    let _g = st.lock.lock().await;
+    let _g = st.ws_lock.lock().await;
     let store = st.workspace.path.clone();
     match block(move || workspace::Store::new(store).set_tabs(&user, &b)).await {
         Ok(v) => Json(v).into_response(),
         Err(e) if e.starts_with("bad_request") => ApiError::with("bad_request", e).into_response(),
         Err(_) => ApiError::new("workspace_failed").into_response(),
     }
+}
+
+/// The fallback route: same ingress-only rule as the API. A static file from a LAN address
+/// would otherwise answer 200 while every API call answers 403.
+async fn static_fallback(info: Peer, uri: axum::http::Uri) -> Response {
+    guard!(info);
+    static_asset(uri).await
 }
 
 async fn static_asset(uri: axum::http::Uri) -> Response {
@@ -520,8 +552,22 @@ async fn main() {
     let git_dir = std::env::var("GIT_DIR_FACILIS").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/data/config.git"));
     let ha_base = std::env::var("HA_API_BASE").unwrap_or_else(|_| "http://172.30.32.2/core/api".to_string());
     let ha_token = std::env::var("SUPERVISOR_TOKEN").unwrap_or_default();
+    let level = log_level();
+    log::init(&level);
     let state = build_state(root, git_dir, ha_base, ha_token);
-    println!("[{}] Facilis starting: config={}, git={}, port={}", log_level(), state.root.display(), state.git.dir.display(), port);
+    log::info(&format!(
+        "Facilis starting: config={}, git={}, port={}, log_level={}",
+        state.root.display(),
+        state.git.dir.display(),
+        port,
+        level
+    ));
+    log::debug(&format!(
+        "workspace={}, ha_api={}, supervisor_token={}",
+        state.workspace.path.display(),
+        state.ha_base,
+        if state.ha_token.is_empty() { "missing" } else { "present" }
+    ));
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.expect("bind");
     // Clean shutdown on SIGTERM/SIGINT so the Supervisor does not log "default signal handler".
     let shutdown = async {
@@ -587,6 +633,28 @@ mod tests {
         assert_eq!(v["committed"], true);
         let (_s, v) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
         assert_eq!(v["text"], "a: 9\n");
+    }
+
+    #[tokio::test]
+    async fn static_assets_require_ingress_too() {
+        // a request that carries a non-ingress peer address must not get the HTML/JS
+        let st = state().2;
+        let req = Request::builder().uri("/app.js").body(Body::empty()).unwrap();
+        let mut req = req;
+        req.extensions_mut().insert(axum::extract::ConnectInfo(SocketAddr::from(([192, 168, 10, 50], 40000))));
+        let resp = app(st).oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn version_matches_between_config_yaml_and_cargo_toml() {
+        // three places carry the number (config.yaml, Cargo.toml, Cargo.lock) plus the release
+        // tag: a mismatch here ships a repeat release under an old version
+        let cfg = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/facilis/config.yaml")).unwrap();
+        let v_cfg = cfg.lines().find_map(|l| l.strip_prefix("version:")).map(|v| v.trim().trim_matches('"').to_string()).unwrap();
+        let lock = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.lock")).unwrap();
+        assert_eq!(v_cfg, env!("CARGO_PKG_VERSION"), "config.yaml vs Cargo.toml");
+        assert!(lock.contains(&format!("name = \"facilis\"\nversion = \"{}\"", env!("CARGO_PKG_VERSION"))), "Cargo.lock facilis entry");
     }
 
     #[tokio::test]
@@ -711,6 +779,47 @@ mod tests {
         assert_eq!(v["code"], "syntax_error");
         let (s, _) = call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"notes.md","text":"not: [yaml"}))).await;
         assert_eq!(s, 200);
+    }
+
+    #[tokio::test]
+    async fn restore_checks_expect_and_conflicts() {
+        let (_r, _d, st) = state();
+        // a second version exists, so there is something to restore to
+        call(&st, "POST", "/api/file", Some(serde_json::json!({"path":"configuration.yaml","text":"a: 2\n"}))).await;
+        let (_, v) = call(&st, "GET", "/api/history?path=configuration.yaml", None).await;
+        let base_hash = v.as_array().unwrap()[1]["hash"].as_str().unwrap().to_string();
+        // Home Assistant changed the file after the tab was opened: 409, nothing written
+        let (s, v) = call(&st, "POST", "/api/restore", Some(serde_json::json!({
+            "path": "configuration.yaml", "hash": base_hash, "expect": "stale: 0\n"
+        }))).await;
+        assert_eq!(s, 409, "{v}");
+        assert_eq!(v["code"], "conflict");
+        let (_, f) = call(&st, "GET", "/api/file?path=configuration.yaml", None).await;
+        assert_eq!(f["text"], "a: 2\n", "the disk content is untouched");
+        // the client's view matches: restore goes through
+        let (s, v) = call(&st, "POST", "/api/restore", Some(serde_json::json!({
+            "path": "configuration.yaml", "hash": base_hash, "expect": "a: 2\n"
+        }))).await;
+        assert_eq!(s, 200, "{v}");
+        assert_eq!(v["text"], "a: 1\n");
+        // without expect (the old contract) it still works
+        let (s, _) = call(&st, "POST", "/api/restore", Some(serde_json::json!({
+            "path": "configuration.yaml", "hash": base_hash
+        }))).await;
+        assert_eq!(s, 200);
+    }
+
+    #[tokio::test]
+    async fn restore_bogus_hash_is_not_found() {
+        let (_r, _d, st) = state();
+        let (s, v) = call(&st, "POST", "/api/restore", Some(serde_json::json!({
+            "path": "configuration.yaml", "hash": "abcdef1"
+        }))).await;
+        assert_eq!(s, 404, "{v}");
+        assert_eq!(v["code"], "not_found");
+        let (s, v) = call(&st, "GET", "/api/diff?path=configuration.yaml&hash=abcdef1", None).await;
+        assert_eq!(s, 404, "{v}");
+        assert_eq!(v["code"], "not_found");
     }
 
     #[tokio::test]

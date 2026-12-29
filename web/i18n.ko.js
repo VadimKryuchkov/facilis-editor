@@ -69,6 +69,7 @@ window.I18N_STR["ko"] = {
     err_workspace_failed: "작업 공간을 저장하지 못했습니다",
     err_conflict: "디스크의 파일이 변경되었습니다",
     confirm_overwrite: "\"{path}\" 파일이 열려 있는 동안 디스크에서 변경되었습니다(Home Assistant가 기록했을 수 있음).\n그래도 저장하고 덮어쓰시겠습니까?",
+    confirm_restore_overwrite: "{path} 파일을 {hash}(으)로 복원하면 탭을 연 뒤 Home Assistant가 기록했을 수 있는 현재 디스크의 파일을 덮어씁니다.\n그래도 복원하시겠습니까?",
     err_other: "오류",
     err_syntax_error: "저장되지 않음: 먼저 구문 오류를 수정하세요",
     save_blocked: "저장되지 않음: 구문 오류를 수정하세요",

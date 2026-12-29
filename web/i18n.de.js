@@ -69,6 +69,7 @@ window.I18N_STR["de"] = {
     err_workspace_failed: "Arbeitsbereich konnte nicht gespeichert werden",
     err_conflict: "Datei auf der Festplatte geändert",
     confirm_overwrite: "\"{path}\" wurde auf der Festplatte geändert, während sie geöffnet war (Home Assistant hat sie möglicherweise geschrieben).\nTrotzdem speichern und überschreiben?",
+    confirm_restore_overwrite: "Das Wiederherstellen von {path} auf {hash} überschreibt die Datei so, wie sie jetzt auf der Festplatte steht (Home Assistant hat sie seit dem Öffnen möglicherweise geschrieben).\nTrotzdem wiederherstellen?",
     err_other: "Fehler",
     err_syntax_error: "Nicht gespeichert: zuerst Syntaxfehler beheben",
     save_blocked: "Nicht gespeichert: zuerst Syntaxfehler beheben",

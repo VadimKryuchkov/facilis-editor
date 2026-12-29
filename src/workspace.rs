@@ -35,7 +35,11 @@ fn read_all(path: &PathBuf) -> Map<String, Value> {
 
 fn write_all(path: &PathBuf, all: &Map<String, Value>) -> Result<(), String> {
     let text = serde_json::to_string(all).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| e.to_string())
+    // tmp + rename like fs::write: a torn write here would lose every user's workspace
+    let tmp = path.with_extension(format!("json.tmp-{}", std::process::id()));
+    std::fs::write(&tmp, &text).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 fn user_mut<'a>(all: &'a mut Map<String, Value>, user: &str) -> &'a mut Map<String, Value> {

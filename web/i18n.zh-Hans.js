@@ -69,6 +69,7 @@ window.I18N_STR["zh-Hans"] = {
     err_workspace_failed: "无法保存工作区",
     err_conflict: "磁盘上的文件已更改",
     confirm_overwrite: "“{path}”在打开期间已在磁盘上更改（可能由 Home Assistant 写入）。\n仍要保存并覆盖吗？",
+    confirm_restore_overwrite: "将 {path} 恢复到 {hash} 会覆盖磁盘上当前的该文件（自打开标签页以来 Home Assistant 可能已写入）。\n仍要恢复吗？",
     err_other: "错误",
     err_syntax_error: "未保存：请先修复语法错误",
     save_blocked: "未保存：请先修复语法错误",

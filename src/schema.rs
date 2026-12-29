@@ -84,8 +84,7 @@ pub fn parse_schema(text: &str, consts: &BTreeMap<String, String>) -> BTreeMap<S
             }
             // then its value if it wraps over the following lines (a nested vol.Schema block is
             // not a wrapped value: its body is parsed on the following lines)
-            loop {
-                let Some((_, rhs_part)) = joined_lines.split_once("):") else { break };
+            while let Some((_, rhs_part)) = joined_lines.split_once("):") {
                 if rhs_part.contains("vol.Schema(") {
                     break;
                 }
@@ -154,8 +153,8 @@ pub fn parse_schema(text: &str, consts: &BTreeMap<String, String>) -> BTreeMap<S
         // the value may wrap over the next lines: vol.Coerce(\n bool\n)
         let mut joined = rhs.to_string();
         if rhs.matches('(').count() > rhs.matches(')').count() {
-            for j in i + 1..(i + 4).min(lines.len()) {
-                let t = lines[j].trim();
+            for line in lines.iter().take((i + 4).min(lines.len())).skip(i + 1) {
+                let t = line.trim();
                 if t.starts_with("vol.Optional") || t.starts_with("vol.Required") {
                     break;
                 }

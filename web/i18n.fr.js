@@ -69,6 +69,7 @@ window.I18N_STR["fr"] = {
     err_workspace_failed: "Impossible d'enregistrer l'espace de travail",
     err_conflict: "Fichier modifié sur le disque",
     confirm_overwrite: "« {path} » a été modifié sur le disque pendant qu'il était ouvert (Home Assistant l'a peut-être écrit).\nEnregistrer quand même et écraser ?",
+    confirm_restore_overwrite: "Restaurer {path} vers {hash} écrase le fichier tel qu'il est actuellement sur le disque (Home Assistant l'a peut-être écrit depuis l'ouverture de l'onglet).\nRestaurer quand même ?",
     err_other: "Erreur",
     err_syntax_error: "Non enregistré : corriger d'abord les erreurs de syntaxe",
     save_blocked: "Non enregistré : corriger d'abord les erreurs de syntaxe",

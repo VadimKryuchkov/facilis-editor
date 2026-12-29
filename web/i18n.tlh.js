@@ -69,6 +69,7 @@ window.I18N_STR["tlh"] = {
     err_workspace_failed: "workspace lujlaHbe'",
     err_conflict: "ghItlh choHlu' diskDaq",
     confirm_overwrite: "\"{path}\" choHlu' diskDaq (Home Assistant ghItlhlaH).\npol 'ej chu'qa'?",
+    confirm_restore_overwrite: "{path} {hash} HIvqa' qach wa' Hab.\nHab 'e'?",
     err_other: "Qagh",
     err_syntax_error: "polbe'lu': mIwmey Qagh yItay'",
     save_blocked: "polbe'lu': mIwmey Qagh yItay'",

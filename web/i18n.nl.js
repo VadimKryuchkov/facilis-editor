@@ -69,6 +69,7 @@ window.I18N_STR["nl"] = {
     err_workspace_failed: "Werkruimte konnt niet worden opgeslagen",
     err_conflict: "Bestand op schijf gewijzigd",
     confirm_overwrite: "\"{path}\" is op schijf gewijzigd terwijl het open was (Home Assistant heeft het mogelijk geschreven).\nToch opslaan en overschrijven?",
+    confirm_restore_overwrite: "{path} herstellen naar {hash} overschrijft het bestand zoals het nu op schijf staat (Home Assistant heeft het mogelijk geschreven sinds het tabblad werd geopend).\nToch herstellen?",
     err_other: "Fout",
     err_syntax_error: "Niet opgeslagen: eerst syntaxisfouten oplossen",
     save_blocked: "Niet opgeslagen: eerst syntaxisfouten oplossen",

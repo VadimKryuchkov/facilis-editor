@@ -69,6 +69,7 @@ window.I18N_STR["zh-Hant"] = {
     err_workspace_failed: "無法儲存工作區",
     err_conflict: "磁碟上的檔案已變更",
     confirm_overwrite: "「{path}」在開啟期間已在磁碟上變更（可能由 Home Assistant 寫入）。\n仍要儲存並覆寫嗎？",
+    confirm_restore_overwrite: "將 {path} 還原到 {hash} 會覆寫磁碟上目前的該檔案（自開啟分頁以來 Home Assistant 可能已寫入）。\n仍要還原嗎？",
     err_other: "錯誤",
     err_syntax_error: "未儲存：請先修正語法錯誤",
     save_blocked: "未儲存：請先修正語法錯誤",

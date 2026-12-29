@@ -15,11 +15,12 @@ Open an issue with the app version, the Home Assistant version and the app log
 
 ```bash
 cargo test --locked          # Rust tests
+cargo clippy --locked --all-targets -- -D warnings   # lints, same as CI
 node tools/front_test.js     # front-end tests
 tools/build.sh               # both binaries into facilis/rootfs/usr/bin/
 ```
 
-The CI workflow runs the same tests plus hadolint, yamllint and ShellCheck on the
+The CI workflow runs the same tests plus clippy, hadolint, yamllint and ShellCheck on the
 app files; run them before opening a pull request:
 
 ```bash

@@ -69,6 +69,7 @@ window.I18N_STR["pl"] = {
     err_workspace_failed: "Nie udało się zapisać obszaru roboczego",
     err_conflict: "Plik zmienił się na dysku",
     confirm_overwrite: "\"{path}\" zmienił się na dysku, gdy był otwarty (Home Assistant mógł go zapisać).\nZapisać mimo to i nadpisać?",
+    confirm_restore_overwrite: "Przywrócenie {path} do {hash} nadpisze plik w stanie obecnie na dysku (Home Assistant mógł go zapisać od otwarcia karty).\nPrzywrócić mimo to?",
     err_other: "Błąd",
     err_syntax_error: "Nie zapisano: najpierw popraw błędy składni",
     save_blocked: "Nie zapisano: popraw błędy składni",
