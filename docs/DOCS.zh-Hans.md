@@ -14,13 +14,16 @@
 - 行号、代码折叠、Tab/Shift+Tab（2 个空格）、在 `key:` 和 `-` 之后自动缩进。
 - 无效的 YAML 或 JSON 不会保存；改好后错误立即消失。
 - 保存后自动检查 Home Assistant 配置；点击 **HA config: invalid** 查看错误，点击徽标可重新检查。
-- 智能提示（**设置**中的实验性选项）：光标处会列出此处允许的键——Home Assistant、zigbee2mqtt 以及已安装的自定义集成——并给出布尔字段、枚举值和实体的可选值；服务和触发/条件平台来自正在运行的 Home Assistant。Ctrl+Space 打开列表。在词典完整的地方（zigbee2mqtt、自定义集成），模式中不存在的键会显示为警告。
+- 智能提示（**设置**中的实验性选项）：光标处会列出此处允许的键——Home Assistant、zigbee2mqtt 以及已安装的自定义集成——并给出布尔字段、枚举值和实体的可选值；服务和触发/条件平台来自正在运行的 Home Assistant。Ctrl+Space 打开列表。在词典完整的地方（zigbee2mqtt、自定义集成），模式中不存在的键会显示为警告。 在 `icon:` 之后列出 `mdi:` 图标名并显示图标预览（常用图标内嵌，其余来自 Home Assistant），按住 Ctrl 悬停在任意 `mdi:` 名称上也显示同样的预览。
 - 从你的 Home Assistant 补全实体（`entity_id`）、撤销/重做（Ctrl+Z / Ctrl+Shift+Z）、缩进参考线、跟随应用的主题、恢复上次打开的标签页。
 - 工作区跟随你的 Home Assistant 用户：打开的标签页、当前标签页以及每个文件中的光标位置和滚动位置保存在服务器（`/data/workspace.json`），因此在另一台设备上打开面板会回到相同的标签页和行。
 - 版本历史：git 仓库位于 `/data/config.git`，每次保存都是一个提交。点击状态栏中的“已保存/已修改”徽标可查看历史、diff 并恢复旧版本。
 - 应用配置：**重新加载**（`homeassistant.reload_all`）或**重启** —— 只有在配置检查通过且没有未保存的修改时才可用。
 - 三套快捷键：**VS Code**（默认）、**IntelliJ IDEA** 和自定义（默认列表的副本，每个操作一个组合键）。`Ctrl+G` 转到行，`F8`/`F2` 跳到下一个配置检查错误，`Ctrl+Shift+P`（或 `?`）显示列表。
-- Python 文件（`.py`）：图标、高亮、折叠、4 空格缩进、编辑和保存。
+- 悬停提示（**设置**中的选项：按住 Ctrl 或立即显示）：悬停在实体、服务或模式键上时显示其实时状态、单位和最后变更，或词典中的描述；Ctrl+点击以卡片打开完整描述。
+- Ctrl+点击跳到来源：`!secret name` 打开 `secrets.yaml` 中该键的位置，`!include file.yaml` 打开文件，`!include_dir_* folder` 在文件树中展开文件夹，`filename:` 打开该文件。引用不存在时提示会说明；悬停（或按住 Ctrl 悬停）显示文件或键是否存在、大小和修改时间。
+- 键盘编辑命令：删除行、复制行、切换注释（YAML 和 Python）以及格式化文档（JSON 重新缩进，YAML 去掉行尾空白）——按键见快捷键列表。
+- Python 文件（`.py`）：图标、高亮、折叠、4 空格缩进、编辑和保存；四个空格缩进同样适用于 `.sh` 和 `.js`。
 - 界面语言：23 种语言（ru、en、de、nl、fr、es、it、pl、pt、pt-BR、sv、cs、da、nb、ro、uk、hu、fi、zh-Hans、zh-Hant、ja、ko、tlh）—— 在设置中选择，或用 `language` 选项。
 
 ## 安装
@@ -84,6 +87,8 @@ frontend:
 - 版本历史不跟踪数据库、`.storage`、日志、`www/community`、`deps`、`tts`、`image`、`__pycache__` 和压缩包（见 git 仓库的 `info/exclude`）。
 - 历史保存在应用的数据文件夹（`/data/config.git`）。卸载应用或删除其数据会删除历史。需要时请备份。
 - Python 文件可以编辑并做语法检查，但没有 Python 补全。
+- `extra_module_url`（以及其他路径列表键）的提示只列出 `www/` 直接目录下的文件：放在 `www/` 子文件夹中的模块不会出现。该列表每个面板会话只读一次，因此之后加入 `www/` 的文件需要重新加载面板才会出现。
+- 只有 YAML 和 JSON 做语法检查；其余类型只高亮，原样保存。
 - 配置检查显示的是 `check_config` 报告的结果；检查通过并不能保证配置做的正是你想要的事。
 
 ## 帮助与支持

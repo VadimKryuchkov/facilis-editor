@@ -20,6 +20,9 @@ Translations: [Русский](https://github.com/VadimKryuchkov/facilis-editor/
 - Version history: a git repository in `/data/config.git`, every save is a commit. Click the "saved"/"modified" badge in the status bar to see the history, a diff, and to restore an earlier version.
 - Apply the configuration: **Reload** (`homeassistant.reload_all`) or **Restart** — only when the configuration check passed and there are no unsaved changes.
 - Keyboard shortcuts with three sets: **VS Code** (default), **IntelliJ IDEA** and your own (a copy of the default list, one combination per action). `Ctrl+G` goes to a line, `F8`/`F2` jumps to the next config check error, `Ctrl+Shift+P` (or `?`) shows the list.
+- Hover tips (a setting in **Settings**: hold Ctrl, or show at once): over an entity, a service or a schema key it shows the live state, unit and last change, or the description from the dictionary; Ctrl+click opens the full description in a card.
+- Ctrl+click to the source: `!secret name` opens `secrets.yaml` at that key, `!include file.yaml` opens the file, `!include_dir_* folder` opens the folder in the tree, `filename:` opens the file. Where the reference is missing the tip says so; plain hover (or Ctrl+hover) shows whether the file or key exists, its size and modification time.
+- Editing commands with keys: delete line, duplicate line, toggle comment (YAML and Python) and format document (JSON re-indented, in YAML trailing blanks trimmed) — keys in the shortcut list.
 - Python files (`.py`): icon, highlighting, folding, 4-space indent, editing and saving — the same 4-space Tab applies to `.sh` and `.js`.
 - Interface language: 23 locales (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh) — a selector in Settings or the `language` app option.
 

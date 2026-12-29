@@ -14,13 +14,16 @@ Andere talen: [English](https://github.com/VadimKryuchkov/facilis-editor/blob/ma
 - Regelnummers, codevouwing, Tab/Shift+Tab (2 spaties), automatische inspringing na `key:` en `-`.
 - Ongeldige YAML of JSON wordt nooit opgeslagen; de fout verdwijnt zodra die is opgelost.
 - Na opslaan wordt de Home Assistant-configuratie automatisch gecontroleerd; klik op **HA-config: invalid** om de fouten te zien en op de badge om opnieuw te controleren.
-- Slimme suggesties (een experimentele instelling in **Instellingen**): op de cursorpositie biedt de editor de daar toegestane sleutels aan — van Home Assistant, van zigbee2mqtt en van de geïnstalleerde eigen integraties — en de toegestane waarden voor ja/nee-velden, opsommingen en entiteiten; services en trigger-/conditieplatforms komen uit je draaiende Home Assistant. Ctrl+Space opent de lijst. Waar het woordenboek volledig is (zigbee2mqtt, eigen integraties) verschijnt een sleutel die het schema niet kent als waarschuwing.
+- Slimme suggesties (een experimentele instelling in **Instellingen**): op de cursorpositie biedt de editor de daar toegestane sleutels aan — van Home Assistant, van zigbee2mqtt en van de geïnstalleerde eigen integraties — en de toegestane waarden voor ja/nee-velden, opsommingen en entiteiten; services en trigger-/conditieplatforms komen uit je draaiende Home Assistant. Ctrl+Space opent de lijst. Waar het woordenboek volledig is (zigbee2mqtt, eigen integraties) verschijnt een sleutel die het schema niet kent als waarschuwing. Na `icon:` toont de lijst de `mdi:`-namen met een voorbeeld van het pictogram (de populairste zijn ingebouwd, de rest komt uit Home Assistant), en Ctrl+muis erover op een `mdi:`-naam toont hetzelfde voorbeeld.
 - Aanvulling van entiteiten (`entity_id`) uit jouw Home Assistant, ongedaan maken/opnieuw (Ctrl+Z / Ctrl+Shift+Z), inspringhulpen, thema zoals in de app, de laatst geopende tabbladen worden hersteld.
 - De werkplek volgt je Home Assistant-gebruiker: open tabbladen, het actieve tabblad en de cursorpositie en de scrollpositie in elk bestand staan op de server (`/data/workspace.json`), zodat de panel op een ander apparaat dezelfde tabbladen op dezelfde regels opent.
 - Versiegeschiedenis: een git-repository in `/data/config.git`, elke opslag is een commit. Klik op de badge „opgeslagen“/„gewijzigd“ in de statusbalk om de geschiedenis en de diff te zien en een eerdere versie terug te zetten.
 - Configuratie toepassen: **Herladen** (`homeassistant.reload_all`) of **Herstarten** — alleen als de configuratiecontrole geslaagd is en er geen niet-opgeslagen wijzigingen zijn.
 - Sneltoetsen in drie sets: **VS Code** (standaard), **IntelliJ IDEA** en een eigen set (kopie van de standaardlijst, één combinatie per actie). `Ctrl+G` gaat naar een regel, `F8`/`F2` naar de volgende configuratiecontrolefout, `Ctrl+Shift+P` (of `?`) toont de lijst.
-- Python-bestanden (`.py`): pictogram, markering, vouwing, inspringing van 4 spaties, bewerken en opslaan.
+- Hints bij muis erover (een instelling in **Instellingen**: met Ctrl of direct): boven een entiteit, een service of een schemasleutel toont het de actuele stand, de eenheid en de laatste wijziging, of de beschrijving uit het woordenboek; Ctrl+klik opent de volledige beschrijving in een kaart.
+- Ctrl+klik naar de bron: `!secret name` opent `secrets.yaml` bij die sleutel, `!include file.yaml` opent het bestand, `!include_dir_* folder` de map in de boom, `filename:` het bestand. Ontbreekt de verwijzing, dan zegt de hint dat; hover (of Ctrl+hover) toont of het bestand of de sleutel bestaat, met grootte en wijzigingstijd.
+- Bewerkingscommando's op toetsen: regel verwijderen, regel dupliceren, commentaar omschakelen (YAML en Python) en document opmaken (JSON opnieuw ingesprongen, in YAML spaties aan het regeleinde weg) — toetsen in de sneltoetsenlijst.
+- Python-bestanden (`.py`): pictogram, markering, vouwing, inspringing van 4 spaties, bewerken en opslaan; dezelfde inspringing van 4 spaties met Tab geldt voor `.sh` en `.js`.
 - Taal van de interface: 23 talen (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh) — te kiezen in de instellingen of met de app-optie `language`.
 
 ## Installatie
@@ -84,6 +87,8 @@ frontend:
 - De versiegeschiedenis volgt geen databases, `.storage`, logs, `www/community`, `deps`, `tts`, `image`, `__pycache__` en archieven (zie `info/exclude` van de git-repository).
 - De geschiedenis staat in de datamap van de app (`/data/config.git`). De app verwijderen of de data wissen wist ook de geschiedenis. Maak een back-up als je die nodig hebt.
 - Python-bestanden kun je bewerken en op syntaxis controleren, maar aanvulling voor Python is er niet.
+- Hints voor `extra_module_url` (en de andere padenlijst-sleutels) tonen alleen de bestanden direct in `www/`: een module in een submap van `www/` wordt niet aangeboden. De lijst wordt één keer per sessie van het paneel gelezen, dus een later toegevoegd bestand in `www/` verschijnt pas na het herladen van het paneel.
+- Syntaxiscontrole bestaat alleen voor YAML en JSON; de overige typen worden gemarkeerd en ongewijzigd opgeslagen.
 - De configuratiecontrole toont wat `check_config` meldt; een geslaagde controle garandeert niet dat de configuratie doet wat je bedoelde.
 
 ## Hulp en ondersteuning

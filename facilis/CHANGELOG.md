@@ -43,6 +43,12 @@ front-end 8183.
 - **`/api/workspace/tabs` and `workspace/place` are capped** (100 tabs, 512-char paths) with
   400 `bad_request`; `err_workspace_failed` is translated in all 23 languages.
 - `POST /api/stat` and `GET /api/custom-schemas` have tests now (they had none).
+- **Docs catch up with the features**: hover tips (entity state, service and schema-key
+  description, `Ctrl+click` card), the `Ctrl+click` reference jump and the editing commands
+  (delete/duplicate line, comment, format) are in the feature list; the `icon:`/`mdi:`
+  preview sentence and the `www/` and syntax-check limits are now in all six DOCS files
+  (de/fr/nl/zh-Hans were missing them). README got the hover tips, editing commands and the
+  `mdi:` preview mention too.
 
 ## 0.27.2
 

@@ -14,13 +14,16 @@ Andere Sprachen: [English](https://github.com/VadimKryuchkov/facilis-editor/blob
 - Zeilennummern, Code-Faltung, Tab/Umschalt+Tab (2 Leerzeichen), automatische Einrückung nach `key:` und `-`.
 - Ungültiges YAML oder JSON wird nie gespeichert; der Fehler verschwindet, sobald er behoben ist.
 - Nach dem Speichern wird die Home-Assistant-Konfiguration automatisch geprüft; klicke auf **HA-Konfig: invalid**, um die Fehler zu sehen, und auf das Abzeichen, um erneut zu prüfen.
-- Intelligente Vorschläge (eine experimentelle Einstellung in den **Einstellungen**): an der Schreibmarke bietet der Editor die dort erlaubten Schlüssel an — die von Home Assistant, von zigbee2mqtt und der installierten eigenen Integrationen — sowie die erlaubten Werte für Ja/Nein-Felder, Aufzählungen und Entitäten; Dienste und Trigger-/Bedingungsplattformen kommen aus deinem laufenden Home Assistant. Ctrl+Space öffnet die Liste. Wo das Wörterbuch vollständig ist (zigbee2mqtt, eigene Integrationen), wird ein Schlüssel, den das Schema nicht kennt, als Warnung angezeigt.
+- Intelligente Vorschläge (eine experimentelle Einstellung in den **Einstellungen**): an der Schreibmarke bietet der Editor die dort erlaubten Schlüssel an — die von Home Assistant, von zigbee2mqtt und der installierten eigenen Integrationen — sowie die erlaubten Werte für Ja/Nein-Felder, Aufzählungen und Entitäten; Dienste und Trigger-/Bedingungsplattformen kommen aus deinem laufenden Home Assistant. Ctrl+Space öffnet die Liste. Wo das Wörterbuch vollständig ist (zigbee2mqtt, eigene Integrationen), wird ein Schlüssel, den das Schema nicht kennt, als Warnung angezeigt. Nach `icon:` zeigt die Liste die `mdi:`-Symbolnamen mit Vorschau des Symbols (die beliebten sind eingebaut, der Rest kommt aus Home Assistant), und über einem `mdi:`-Namen zeigt Strg dieselbe Vorschau.
 - Autovervollständigung von Entitäten (`entity_id`) aus deinem Home Assistant, Rückgängig/Wiederholen (Ctrl+Z / Ctrl+Shift+Z), Einrückhilfen, Design wie in der App, die zuletzt offenen Tabs werden wiederhergestellt.
 - Der Arbeitsplatz folgt deinem Home-Assistant-Benutzer: offene Tabs, der aktive Tab und die Schreibmarke und die Scrollposition in jeder Datei liegen auf dem Server (`/data/workspace.json`), sodass die Leiste auf einem anderen Gerät dieselben Tabs an denselben Zeilen öffnet.
 - Versionsgeschichte: ein Git-Repository in `/data/config.git`, jedes Speichern ist ein Commit. Klicke auf das Abzeichen „gespeichert“/„geändert“ in der Statusleiste, um Verlauf, Diff zu sehen und eine frühere Version zurückzuholen.
 - Konfiguration anwenden: **Neu laden** (`homeassistant.reload_all`) oder **Neu starten** — nur wenn die Konfigurationsprüfung bestanden ist und keine ungespeicherten Änderungen offen sind.
 - Tastenkürzel in drei Sätzen: **VS Code** (Standard), **IntelliJ IDEA** und ein eigener (Kopie der Standardliste, eine Kombination pro Aktion). `Ctrl+G` springt zur Zeile, `F8`/`F2` zur nächsten Prüfungsfehlermeldung, `Ctrl+Shift+P` (oder `?`) zeigt die Liste.
-- Python-Dateien (`.py`): Symbol, Hervorhebung, Faltung, 4 Leerzeichen Einrückung, Bearbeiten und Speichern.
+- Tipps beim Überfahren (eine Einstellung in den **Einstellungen**: mit Strg oder sofort): über einer Entität, einem Dienst oder einem Schema-Schlüssel zeigt es den aktuellen Zustand, die Einheit und die letzte Änderung, oder die Beschreibung aus dem Wörterbuch; Strg+Klick öffnet die vollständige Beschreibung in einer Karte.
+- Strg+Klick zur Quelle: `!secret name` öffnet `secrets.yaml` an diesem Schlüssel, `!include file.yaml` öffnet die Datei, `!include_dir_* folder` den Ordner im Baum, `filename:` die Datei. Fehlt die Referenz, sagt es der Tipp; Überfahren (oder Strg+Überfahren) zeigt, ob Datei oder Schlüssel existiert, samt Größe und Änderungszeit.
+- Bearbeitungsbefehle auf Tasten: Zeile löschen, Zeile duplizieren, Kommentar umschalten (YAML und Python) und Dokument formatieren (JSON neu eingerückt, in YAML Leerzeichen am Zeilenende entfernt) — Tasten in der Kürzelliste.
+- Python-Dateien (`.py`): Symbol, Hervorhebung, Faltung, 4 Leerzeichen Einrückung, Bearbeiten und Speichern; dieselbe 4-Leerzeichen-Einrückung per Tab gilt für `.sh` und `.js`.
 - Oberflächensprache: 23 Sprachen (ru, en, de, nl, fr, es, it, pl, pt, pt-BR, sv, cs, da, nb, ro, uk, hu, fi, zh-Hans, zh-Hant, ja, ko, tlh) — Auswahl in den Einstellungen oder App-Option `language`.
 
 ## Installation
@@ -84,6 +87,8 @@ frontend:
 - Die Versionsgeschichte verfolgt keine Datenbanken, kein `.storage`, keine Logs, kein `www/community`, `deps`, `tts`, `image`, `__pycache__` und keine Archive (siehe `info/exclude` im Git-Repository).
 - Die Geschichte liegt im Datenordner der App (`/data/config.git`). Deinstallation der App oder Löschen ihrer Daten löscht die Geschichte. Sichere sie, wenn du sie brauchst.
 - Python-Dateien lassen sich bearbeiten und syntaktisch prüfen, eine Autovervollständigung für Python gibt es aber nicht.
+- Hinweise für `extra_module_url` (und die anderen Pfadlisten-Schlüssel) zeigen nur die Dateien direkt in `www/`: ein Modul in einem Unterordner von `www/` wird nicht angeboten. Die Liste wird einmal pro Sitzung der Leiste gelesen, daher erscheinen später in `www/` hinzugefügte Dateien erst nach dem Neuladen der Leiste.
+- Syntaxprüfung gibt es nur für YAML und JSON; die übrigen Typen werden hervorgehoben und unverändert gespeichert.
 - Die Konfigurationsprüfung zeigt, was `check_config` meldet; eine bestandene Prüfung garantiert nicht, dass die Konfiguration das tut, was du gemeint hast.
 
 ## Hilfe und Support
