@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Docs: the installation section now states the requirement — Home Assistant 2026.12 or newer
+  (`homeassistant: 2026.12.0`), and that older versions (2025.8+) lose the live trigger and
+  condition platform lists, so the smart hints fall back to the built-in dictionary.
+
 ## 0.28.0
 
 Review fixes and the test-coverage pass of 29.12; backend tests 95,

@@ -45,6 +45,8 @@ Facilis Editor is a Home Assistant app (add-on) that opens a panel in the sideba
 
 ## Installation
 
+Requires **Home Assistant 2026.12 or newer** (`homeassistant: 2026.12.0` in the app config, so the Supervisor will not install it on an older Core). On older versions (2025.8 and above) the editor still runs, but the live trigger and condition platform lists come back empty, so the hints are limited to the built-in dictionary — the full smart hints need 2026.12.
+
 ### Quick install
 
 [![Open your Home Assistant instance and show the add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FVadimKryuchkov%2Ffacilis-editor)

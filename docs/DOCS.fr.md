@@ -34,6 +34,8 @@ Autres langues : [English](https://github.com/VadimKryuchkov/facilis-editor/blob
 
 L’application n’a besoin de rien d’autre : la connexion est assurée par `ingress` et le dossier de configuration est monté en lecture-écriture.
 
+Nécessite **Home Assistant 2026.12 ou plus récent** : l’application déclare `homeassistant: 2026.12.0`, le Supervisor refuse donc l’installation ou la mise à jour sur un Core plus ancien. Sur les versions plus anciennes (2025.8 et au-delà) l’éditeur fonctionne, mais les listes en direct des plateformes trigger et condition y reviennent vides : les suggestions se limitent au dictionnaire intégré, les suggestions intelligentes complètes demandent 2026.12.
+
 ## Configuration
 
 L’application a deux options, réglées dans l’onglet **Configuration** de l’application. Exemple du bloc `options` :

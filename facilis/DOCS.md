@@ -34,6 +34,8 @@ Translations: [Русский](https://github.com/VadimKryuchkov/facilis-editor/
 
 The app needs nothing else: `ingress` provides the login, and the configuration folder is mapped read-write.
 
+Requires **Home Assistant 2026.12 or newer**: the app declares `homeassistant: 2026.12.0`, so the Supervisor refuses to install or update it on an older Core. Older versions (2025.8 and above) still run the editor, but the live trigger and condition platforms come back empty there, so the hints are limited to the built-in dictionary — the full smart hints need 2026.12.
+
 ## Configuration
 
 The app has two options, set on the **Configuration** tab of the app. Example of the `options` block:

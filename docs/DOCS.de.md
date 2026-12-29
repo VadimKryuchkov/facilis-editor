@@ -34,6 +34,8 @@ Andere Sprachen: [English](https://github.com/VadimKryuchkov/facilis-editor/blob
 
 Die App braucht sonst nichts: die Anmeldung übernimmt `ingress`, der Konfigurationsordner ist les- und schreibbar eingebunden.
 
+Benötigt **Home Assistant 2026.12 oder neuer**: die App deklariert `homeassistant: 2026.12.0`, daher verweigert der Supervisor die Installation oder das Update auf einer älteren Core. Auf älteren Versionen (ab 2025.8) läuft der Editor, aber die Live-Listen der Trigger- und Condition-Plattformen kommen dort leer zurück — die Hinweise bleiben auf das eingebaute Wörterbuch beschränkt; für die vollen intelligenten Hinweise braucht es 2026.12.
+
 ## Konfiguration
 
 Die App hat zwei Optionen, sie stehen im Tab **Configuration** der App. Beispiel des Blocks `options`:
