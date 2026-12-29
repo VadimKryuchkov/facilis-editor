@@ -4,7 +4,7 @@
 
 ## 0.28.0
 
-Review fixes (`docs/review-2026-12-29.md`) and the test-coverage pass of 29.12; backend tests 95,
+Review fixes and the test-coverage pass of 29.12; backend tests 95,
 front-end 8183.
 
 - **A save commits the text the editor wrote, not whatever is on disk when git runs.** A save
@@ -33,7 +33,7 @@ front-end 8183.
   now covered: every `innerHTML` in `app.js` is either empty, a constant icon table or the MDI
   svg path, and the path is filtered by `svgPathOk` (path-data alphabet only) before it reaches
   the DOM — a payload like `M0 0"/><img onerror=…>` is dropped. Highlighting, the error block and
-  the schema warnings keep user text escaped. Report: `docs/tests-2026-12-29.md`.
+  the schema warnings keep user text escaped.
 - **A new file can no longer be created inside an excluded path through a symlink folder.**
   `fs::resolve` now checks the canonical parent against `is_excluded_rel`, so `pkg2 -> .storage`
   refuses write/mkdir/rename (it used to answer 200 and create the file).

@@ -1,3 +1,7 @@
 target/
 facilis/facilis
 __pycache__/
+
+# Review and test reports stay out of the public repository
+docs/review*.md
+docs/tests*.md
