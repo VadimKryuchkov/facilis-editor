@@ -1942,7 +1942,7 @@ const __conflictTest = async () => {
   assert(!/insertAdjacentHTML|outerHTML\s*=|document\.write\s*\([^)]*\b(S|tab|info)/.test(appSrc), "no other html sinks");
   // document.write appears only in the i18n loader, with a literal list of languages
   const i18nSrc = fs.readFileSync(__dirname + "/../web/i18n.js", "utf8");
-  assert(/document\.write\('\+*\s*'<script src="i18n\.' \+ l \+ '\.js'/.test(i18nSrc) || i18nSrc.includes(`document.write('<script src="i18n.' + l + '.js`), "document.write only loads a language file");
+  assert(i18nSrc.includes("/^\\?v=[0-9A-Za-z._-]+$/"), "the i18n query string is a whitelist");
   assert(!/window\.eval|setTimeout\(\s*["'].*["']/.test(appSrc), "no string setTimeout");
 
   // 49a-bis. behavioural: an icon path that is not plain path data is dropped before innerHTML

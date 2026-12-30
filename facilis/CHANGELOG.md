@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **CodeQL: the language loader only accepts a plain `?v=<version>` query string.** The i18n
+  loader copied the query string of its own script URL into the generated `<script>` tag; it is
+  now checked against a whitelist (`?v=[0-9A-Za-z._-]+`) before it is written.
+- **CodeQL: dropped a no-op `replace` in the YAML key check.** `next.replace(/\.\*$/, ".*")`
+  replaced a `.*` suffix with itself, so the condition was just `H.tree[next]` — now it is
+  written as that.
+
 - Docs: the installation section now states the requirement — Home Assistant 2026.12 or newer
   (`homeassistant: 2026.12.0`), and that older versions (2025.8+) lose the live trigger and
   condition platform lists, so the smart hints fall back to the built-in dictionary.

@@ -363,8 +363,6 @@
         return null; // an unknown block above: nothing to judge against
       }
       const next = path ? path + "." + key : key;
-      // "*" is a quoted user name ("devices: '0xabc':"): it is the open block's entry itself
-      if (key === "*" && H.tree[next.replace(/\.\*$/, ".*")]) return true;
       if (H.tree[next] || H.tree[next + ".*"]) return true;
       const keys = path ? (H.tree[path] || []) : (H.root || []);
       if (keys.includes(key)) return true;

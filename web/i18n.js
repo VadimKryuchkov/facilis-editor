@@ -35,8 +35,10 @@ function loadLang(l) {
   if (STR[l]) return true;
   // the version comes from this script's own URL (the server adds .js?v=<version> in index.html)
   const cur = document.currentScript;
-  const q = cur && cur.src ? cur.src.slice(cur.src.indexOf("?")) : "";
-  document.write('<script src="i18n.' + l + '.js' + (q.startsWith("?v=") ? q : "") + '"><\/script>');
+  const raw = cur && cur.src ? cur.src.slice(cur.src.indexOf("?")) : "";
+  // only a plain ?v=<version> goes into the tag: the URL comes from the DOM
+  const q = /^\?v=[0-9A-Za-z._-]+$/.test(raw) ? raw : "";
+  document.write('<script src="i18n.' + l + '.js' + q + '"><\/script>');
   return !!STR[l];
 }
 loadLang(lang);
